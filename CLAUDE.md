@@ -79,7 +79,12 @@ Never report something as working without having run it. If tests fail or someth
 - **Bioinformatics CLIs** (PLINK, bcftools, …): record versions; check that they are installed and give a clear error if not.
 - **MCP server:** tools live in `src/`; keep the tool set small and focused.
 - **Paths:** use `pathlib`, no hard-coded absolute paths (the director works on Windows).
-- **Commands:** _[to be filled once set up: install, test, lint, run QC, run evals]_
+- **Commands** (from the repo root, Git Bash):
+  - Install: `py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest ruff`
+  - Test: `.venv/Scripts/python -m pytest`
+  - Lint and format: `.venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .`
+  - R: 4.6.2 at `C:\Program Files\R\R-4.6.2`, on the Windows PATH (`Rscript --version`). Shells opened before PATH was changed may not see it; restart them.
+  - Run QC, run evals: _[to be filled once built]_
 
 ## Repository map
 
