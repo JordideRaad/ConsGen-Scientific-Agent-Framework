@@ -1,0 +1,85 @@
+"""Record where a result came from (CLAUDE.md rule 9): input files with checksums, the
+thresholds, software versions and the git commit of this code."""
+
+import hashlib
+import json
+import platform
+import subprocess
+from datetime import UTC, datetime
+from importlib import metadata
+from pathlib import Path
+
+# Packages whose versions can change a result. PLINK 2 is added once it is used (ticket 02).
+PACKAGES = ["sciagent", "numpy", "msprime", "tskit", "matplotlib"]
+
+
+def now() -> str:
+    """The current time in UTC, as an ISO 8601 string (sorts correctly as text)."""
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def sha256(path: Path) -> str:
+    """SHA-256 checksum of a file, read in chunks so large VCFs do not fill memory."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _package_versions() -> dict[str, str]:
+    versions = {}
+    for name in PACKAGES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = "not installed"
+    return versions
+
+
+def _git_state() -> dict[str, object]:
+    """The commit of the code that ran, and whether it had uncommitted changes.
+
+    Looks in the folder of this source file, so it reports the code's repository even
+    when the QC run is started from somewhere else. "unknown" if git is not available.
+    """
+    code_dir = Path(__file__).resolve().parent
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(code_dir), *args], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    try:
+        return {
+            "commit": git("rev-parse", "HEAD"),
+            "uncommitted_changes": git("status", "--porcelain") != "",
+        }
+    except (OSError, subprocess.CalledProcessError):
+        return {"commit": "unknown", "uncommitted_changes": False}
+
+
+def write_provenance(
+    path: Path,
+    inputs: dict[str, Path],
+    thresholds: dict[str, float | int],
+    started: str,
+) -> Path:
+    """Write the provenance record as JSON and return its path.
+
+    inputs: role (for example "vcf") -> file path.
+    started: when the run started (from now()).
+    """
+    record = {
+        "inputs": [
+            {"role": role, "path": str(file.resolve()), "sha256": sha256(file)}
+            for role, file in inputs.items()
+        ],
+        "thresholds": thresholds,
+        "software": {"python": platform.python_version(), "packages": _package_versions()},
+        "git": _git_state(),
+        "started": started,
+        "finished": now(),
+    }
+    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    return path

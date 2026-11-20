@@ -1,0 +1,20 @@
+# QC thresholds for Slice 1: starting values from specs/slice1-genomics-qc.md.
+# Every value is a PARAMETER (DECISION G-Q13, G-Q17: starting values approved 2026-11-20).
+# Change values here, never in code. The T-numbers match the spec's threshold table.
+
+[thresholds]
+min_genotype_depth = 5            # T1: genotypes with DP below this are set to missing
+max_site_depth_multiplier = 2.0   # T2: drop sites with mean depth > this x median mean site depth
+min_site_call_rate = 0.90         # T3: drop sites called in fewer than this share of samples
+min_maf = 0.02                    # T4: drop sites with minor allele frequency below this
+het_excess_p = 0.001              # T5: drop sites with heterozygote excess (mid-p) below this in any sampling group
+lax_sample_missingness = 0.50     # T6: samples above this are left out of site statistics (still checked)
+max_sample_missingness = 0.20     # T7: flag samples with missingness above this
+het_outlier_mads = 3.0            # T8: flag heterozygosity outside median +/- this many MADs within the sampling group
+king_duplicate_min = 0.354        # T9: KING degree bins (Manichaikul et al. 2010, STANDARD)
+king_first_degree_min = 0.177     # T9
+king_second_degree_min = 0.0884   # T9
+king_third_degree_min = 0.0442    # T9
+min_replicate_concordance = 0.95  # T10: share of identical non-missing genotypes for "same individual"
+extreme_kinship_median = -0.05    # T11: flag samples whose median kinship to all others is below this
+min_group_size = 5                # T12: sampling groups smaller than this are "too small to assess"

@@ -1,0 +1,81 @@
+"""The QC run: the main entry point of Slice 1 (spec seam 1)."""
+
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from sciagent.config import load_config
+from sciagent.provenance import now, write_provenance
+from sciagent.report import ReportInputs, write_report
+from sciagent.samplesheet import read_sample_sheet
+from sciagent.vcf import MISSING, read_vcf
+
+
+@dataclass
+class QcResult:
+    """What a QC run found, and where it wrote its files.
+
+    sample_missingness: for each sample (VCF column), the share of sites where its
+        genotype is missing, before any filtering.
+    report_path: the Markdown report.
+    provenance_path: the provenance record (JSON).
+    """
+
+    sample_missingness: dict[str, float]
+    report_path: Path
+    provenance_path: Path
+
+
+def dataset_name(vcf: Path) -> str:
+    """The VCF file name without .vcf or .vcf.gz, used to name the report."""
+    name = vcf.name
+    for suffix in (".vcf.gz", ".vcf"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return vcf.stem
+
+
+def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResult:
+    """Run QC on a VCF and its sample sheet, using the thresholds in the config file.
+
+    Inputs are only read. All output is written into `out_dir`, which is created if needed.
+    """
+    started = now()
+    vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
+    thresholds = load_config(config)
+    read_sample_sheet(sample_sheet)
+    data = read_vcf(vcf)
+
+    # A genotype is missing when its first allele is missing (half-calls are refused
+    # by the reader, so both alleles are then missing).
+    is_missing = data.genotypes[:, :, 0] == MISSING
+    missing_share = is_missing.mean(axis=0)  # average over sites, per sample
+    sample_missingness = {
+        name: float(share) for name, share in zip(data.samples, missing_share, strict=True)
+    }
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    name = dataset_name(vcf)
+    report_path = write_report(
+        ReportInputs(
+            dataset=name,
+            vcf=vcf,
+            sample_sheet=sample_sheet,
+            config=config,
+            n_sites=len(data.pos),
+            sample_missingness=sample_missingness,
+            thresholds=thresholds,
+        ),
+        out_dir / f"qc_{name}_{date.today().isoformat()}.md",
+    )
+    provenance_path = write_provenance(
+        out_dir / "provenance.json",
+        inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
+        thresholds=thresholds,
+        started=started,
+    )
+    return QcResult(
+        sample_missingness=sample_missingness,
+        report_path=report_path,
+        provenance_path=provenance_path,
+    )
