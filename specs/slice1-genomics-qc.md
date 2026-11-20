@@ -1,6 +1,6 @@
 # Spec: Slice 1, genomics QC (deterministic core)
 
-- Status: draft, awaiting director approval
+- Status: approved by the director, 2026-11-20
 - Date: 2026-11-20
 - Target: 28 November 2026
 - Decisions from: grill-with-docs session on Slice 1, 2026-11-20 (questions Q1 to Q22,
@@ -249,7 +249,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 - How PLINK 2's `--vcf-min-dp` treats a missing DP field is undocumented (ADR 0001). The
   depth mask is applied by our own code, from the DP values our reader returns, so the
   behaviour is defined and tested by us; a missing DP is treated as missing genotype
-  (ASSUMPTION, to confirm with the director).
+  (DECISION, director, spec review 2026-11-20).
 
 ### Thresholds (starting values; all PARAMETER; DECISION G-Q13, G-Q17)
 
@@ -268,8 +268,9 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T11 | Extreme kinship pattern: median kinship to all other samples | < −0.05 | ASSUMPTION; weakest value, no published basis |
 | T12 | Minimum sampling group size for HWE and heterozygosity checks | 5 | ASSUMPTION |
 
-The cited sources must be checked by the director before the spec is approved: the
-references are from memory and the exact values each source recommends may differ.
+The cited sources were given from memory and are accepted as correct for now
+(ASSUMPTION, director, spec review 2026-11-20). Verify each reference and the exact value it
+recommends before any results are published.
 
 **Sensitivity analysis** (DECISION, G-Q13, G-Q17): T1, T4, T5, T8 and T11, one at a time,
 each halved and doubled; report the change in catch rates, false-positive rates and the
@@ -416,12 +417,14 @@ Progress check with the director on 24 November.
 
 ## Further Notes
 
-- **Open items for the director** (to settle before or during the tickets):
-  1. Check the threshold sources in the table above (cited from memory).
-  2. Confirm that a genotype with a missing DP field is treated as missing.
-  3. Confirm the expected check per planted error in the scoring table, in particular
-     "heterozygosity outlier" for contamination and the two-way split for swaps between
-     groups.
+- **Spec review, 2026-11-20 (director):**
+  1. Threshold sources: assumed correct for now; still to be verified (open).
+  2. A genotype with a missing DP field is treated as missing: agreed.
+  3. Contamination is expected to be caught by the heterozygosity outlier check, and swaps
+     between groups are scored separately for swapped samples with and without a replicate
+     or close relative in their true group: agreed.
+  4. Paralog scoring as the share of planted sites removed (no pass mark), and a duplicate
+     requiring both KING at duplicate level and concordance at or above T10: agreed.
 - **Risk: relatives in the simulation.** The finer behaviour of msprime's fixed-pedigree
   model combined with a three-group demography was not confirmed (ADR 0001 research). The
   fallback, our own Mendelian transmission from simulated founders, is simpler to explain
