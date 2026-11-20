@@ -83,7 +83,7 @@ Never report something as working without having run it. If tests fail or someth
   - Install: `py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest ruff`
   - Test: `.venv/Scripts/python -m pytest`
   - Lint and format: `.venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .`
-  - R: installed at `C:\Program Files\R\R-4.6.2` but not on PATH; call `Rscript` by full path or add `bin/` to PATH.
+  - R: 4.6.2 at `C:\Program Files\R\R-4.6.2`, on the Windows PATH (`Rscript --version`). Shells opened before PATH was changed may not see it; restart them.
   - Run QC, run evals: _[to be filled once built]_
 
 ## Repository map
