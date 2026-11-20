@@ -9,7 +9,12 @@ description = "Scientific Agent Framework: AI decision support for conservation 
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "numpy>=2",
+    "msprime>=1.4",
+    "tskit>=1.0",
+    "matplotlib>=3.9",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
