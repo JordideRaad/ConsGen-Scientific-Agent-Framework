@@ -37,3 +37,15 @@ venv/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# PLINK 2 binary files and run outputs (never commit)
+*.pgen
+*.pvar
+*.psam
+
+# Local tool binaries (see tools/README.md)
+tools/*
+!tools/README.md
+
+# QC reports from local runs (eval summaries go in evals/results/)
+reports/
