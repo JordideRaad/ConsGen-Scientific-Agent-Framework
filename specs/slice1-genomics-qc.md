@@ -1,0 +1,433 @@
+# Spec: Slice 1, genomics QC (deterministic core)
+
+- Status: draft, awaiting director approval
+- Date: 2026-11-20
+- Target: 28 November 2026
+- Decisions from: grill-with-docs session on Slice 1, 2026-11-20 (questions Q1 to Q22,
+  cited below as "G-Qn"), ADR 0001, `knowledge/GLOSSARY.md`
+
+Every analytical choice is labelled `DECISION`, `STANDARD`, `ASSUMPTION` or `PARAMETER`
+(CLAUDE.md rule 2). Terms in *italics* are defined in the glossary.
+
+## Problem Statement
+
+A conservation geneticist receives a population-genomic SNP dataset (a VCF plus a sample
+sheet) and must decide whether the data can be trusted before using it for kinship,
+inbreeding or breeding decisions. Problems such as a sample swap, an undeclared
+*duplicate*, a contaminated library, a failed low-depth *sample* or collapsed paralogous
+loci do not crash any script. They silently change heterozygosity, kinship and, later, a
+breeding recommendation. Doing the checks by hand is slow, easy to do inconsistently and
+hard to trace afterwards. There is also no measured evidence of how often a given set of
+checks actually catches each kind of problem.
+
+## Solution
+
+One command runs a fixed, deterministic QC workflow on a VCF and a sample sheet. It
+validates the sample sheet, applies variant-level filters, runs sample-level and
+pair-level checks, and writes a Markdown report with figures and a provenance record. The
+report flags samples and pairs with the evidence and the threshold used, never removes a
+sample, labels every analytical choice, and ends with a section that needs the director's
+approval.
+
+A second command runs an eval suite: it simulates datasets with known relatives and
+deliberately planted errors, runs the QC workflow on each, and reports per error type how
+often the problem was caught, and how often clean data was flagged by mistake.
+
+The MCP server and the agent that investigates flagged samples are not part of this spec;
+they come after 28 November and will be measured against this baseline (DECISION, G-Q1).
+
+## User Stories
+
+### Running QC
+
+1. As the director, I want to run QC with one command on a VCF, a sample sheet and a config
+   file, so that every dataset is checked the same way.
+2. As the director, I want all thresholds in a single config file, so that I can see and
+   change every PARAMETER without editing code.
+3. As the director, I want the run to stop with a clear message when an input file is
+   missing, unreadable or in the wrong format, so that I know exactly what to fix.
+4. As the director, I want the run to stop with a clear message when PLINK 2 cannot be
+   found, naming the three places it looked, so that I can fix the set-up quickly.
+5. As the director, I want the run to write only into the output folder I choose and never
+   touch the input files, so that raw data stays read-only.
+6. As the director, I want the same inputs and config to give the same outputs every time,
+   so that results are reproducible.
+
+### Sample-sheet validation
+
+7. As the director, I want the tool to check that the sample sheet has the required columns
+   (`sample_id`, `individual_id`, `sampling_group`), so that a malformed sheet is caught
+   before any analysis.
+8. As the director, I want samples that are in the VCF but not in the sheet, and samples
+   that are in the sheet but not in the VCF, to be listed, so that ID mismatches are found
+   immediately.
+9. As the director, I want empty and duplicated `sample_id` values to be reported, so that
+   ambiguous sample identities are caught.
+10. As the director, I want samples that share an `individual_id` to be recognised as
+    declared *replicates*, so that the tool knows which pairs should match.
+11. As the director, I want optional `sex` and `batch` columns to be validated (allowed
+    values, empty fields) and summarised, so that metadata problems are visible even though
+    they are not genetically tested in this slice.
+12. As the director, I want *sampling groups* with fewer samples than the minimum group
+    size to be reported as "too small to assess", so that their samples are not silently
+    flagged or silently passed.
+
+### Variant QC
+
+13. As the director, I want only biallelic SNPs to be kept, so that the downstream
+    statistics have a clear meaning.
+14. As the director, I want genotypes with depth below the minimum to be set to missing,
+    so that unreliable calls do not distort heterozygosity or kinship.
+15. As the director, I want site filters (call rate, minor allele frequency, heterozygote
+    excess per sampling group, maximum mean depth) to be computed without samples whose
+    missingness is extreme, so that a few failed samples do not decide which sites are
+    kept.
+16. As the director, I want a table of how many sites each filter removed, in the order
+    applied, so that I can judge whether a filter is too strict or too lax.
+17. As the director, I want heterozygote excess to be tested within each sampling group,
+    so that population structure does not create false HWE failures (Wahlund effect).
+18. As the director, I want the report to state which variant-level properties of the
+    input remain (for example linkage between nearby SNPs), so that I know what could still
+    bias heterozygosity and kinship.
+
+### Sample checks
+
+19. As the director, I want each sample's missingness reported and flagged above the
+    threshold, so that failed or low-quality libraries are visible.
+20. As the director, I want each sample's mean depth reported, so that I can relate
+    missingness and heterozygosity to sequencing effort.
+21. As the director, I want heterozygosity outliers judged against the sample's own
+    sampling group, using that group's allele frequencies, so that genuine differences in
+    diversity between groups are not flagged as errors.
+22. As the director, I want every flag to show the sample, the check, the value, the
+    threshold and the evidence, so that I can verify each flag myself.
+
+### Pair checks (relatedness sanity)
+
+23. As the director, I want KING-robust kinship for all sample pairs, classified into
+    degree bins, so that duplicates and close relatives are identified with an established
+    method.
+24. As the director, I want genotype concordance for declared replicate pairs and for any
+    pair at duplicate level, so that a second, independent line of evidence supports each
+    duplicate or replicate finding.
+25. As the director, I want undeclared duplicate-level pairs flagged as a *duplicate*
+    finding, so that one individual entered twice, or a swap, is caught.
+26. As the director, I want declared replicate pairs that do not match flagged as a
+    *replicate discordance* finding, so that swaps and contamination among replicates are
+    caught.
+27. As the director, I want first- or second-degree pairs that span different sampling
+    groups flagged as "needs review", so that I can check whether they reflect a
+    translocation or exchange, or an error.
+28. As the director, I want samples with an extreme kinship pattern (strongly negative
+    kinship to many others) flagged as "needs review", so that possible contamination or
+    unexpected structure is examined.
+29. As the director, I want first- and second-degree pairs within a sampling group listed
+    for information but not flagged, so that expected family structure is not presented as
+    a problem.
+
+### Report and provenance
+
+30. As the director, I want a Markdown report with a fixed set of sections, so that every
+    report can be read and compared the same way.
+31. As the director, I want figures (for example heterozygosity against missingness, the
+    kinship distribution, depth per sample), so that patterns are visible at a glance.
+32. As the director, I want the report to list every analytical choice with its label
+    (DECISION, STANDARD, ASSUMPTION, PARAMETER), so that I can see what still needs
+    validation.
+33. As the director, I want the report to end with a "Needs director approval" section, so
+    that nothing leaves the system without my sign-off.
+34. As the director, I want a provenance record with input file checksums, all parameters,
+    the PLINK 2 build string, Python and package versions and the git commit, so that every
+    result can be traced and reproduced.
+35. As the director, I want the report to say plainly when a check could not run (for
+    example a group too small), so that a missing check is never mistaken for a pass.
+
+### Simulation
+
+36. As the director, I want simulated datasets with three sampling groups, known relatives
+    and declared replicates, so that the correct answer is known for every check.
+37. As the director, I want read-level simulation (depth per genotype, reads per allele,
+    then a genotype call), so that depth-dependent errors, contamination and low-depth
+    samples behave realistically.
+38. As the director, I want every simulated dataset to come with a truth file listing the
+    pedigree, the replicates and each planted error with its strength, so that eval scoring
+    is objective.
+39. As the director, I want simulation sizes and rates in a config file and every dataset
+    reproducible from its seed, so that datasets never need to be committed.
+40. As the director, I want each planted error type to be switchable on its own, so that
+    each error can be measured without interference from others.
+
+### Evals
+
+41. As the director, I want one command to run the full eval suite, so that catch rates
+    can be re-measured after any change.
+42. As the director, I want each error type run on 10 seeds, so that catch rates reflect
+    variation between datasets rather than a single lucky case.
+43. As the director, I want a planted error counted as caught only when the expected check
+    flagged the planted sample or pair, and flags from other checks counted separately, so
+    that the right check gets the credit.
+44. As the director, I want false-positive rates measured on clean datasets, so that I
+    know the cost of each threshold.
+45. As the director, I want two strength levels for contamination and low depth, so that I
+    can see where detection starts to fail.
+46. As the director, I want a within-group swap included as a known-undetectable control,
+    so that the eval documents the limits of this slice honestly.
+47. As the director, I want eval summary tables with provenance committed to the
+    repository and linked from the README, so that the results are published.
+48. As the director, I want a one-at-a-time sensitivity analysis on the most uncertain
+    thresholds, so that I can see how much the results depend on them.
+
+### Development and maintenance
+
+49. As the director, I want every check to have a known-answer test and a planted-error
+    test, so that I can trust each check independently.
+50. As the director, I want tests that need PLINK 2 to be skipped with a clear message
+    (not passed) when PLINK 2 is missing, with the skip count visible, so that a missing
+    tool never looks like a passing test.
+51. As the director, I want the code to be readable enough to explain line by line in a job
+    interview, so that I fully own the analysis.
+
+## Implementation Decisions
+
+### Overall shape
+
+- A fixed workflow, not an agent (DECISION, G-Q1; README principle 2).
+- Command line: `sciagent qc --vcf --samples --config --out` and
+  `sciagent eval --config` (DECISION, G-Q22). Each command is a thin wrapper around one
+  Python function (see Testing Decisions, seams).
+- Thresholds live in a TOML config file; simulation and eval settings in their own TOML
+  config files (DECISION, G-Q14, G-Q22).
+
+### Modules
+
+1. **PLINK 2 locator and runner.** Finds the binary in this order: the `PLINK2`
+   environment variable, the project's local tools folder, then `PATH` (DECISION, G-Q19,
+   ADR 0001). Runs PLINK 2 with explicit arguments, captures its log, records the build
+   string, and turns a non-zero exit into an error message that quotes the relevant log
+   lines.
+2. **VCF reader.** Our own small parser for plain and gzipped VCF that reads sample names,
+   CHROM, POS, REF, ALT and the FORMAT fields GT, DP and AD (DECISION, G-Q12). No indexed
+   access. Returns genotype, depth and allele-depth arrays (numpy).
+3. **Sample-sheet validator.** Reads the CSV and returns a list of findings (missing
+   columns, ID mismatches with the VCF, empty or duplicated IDs, invalid optional values,
+   groups below the minimum size). Required columns `sample_id`, `individual_id`,
+   `sampling_group`; optional `sex` (M, F, unknown) and `batch` (DECISION, G-Q11).
+4. **Variant QC.** Runs the two-stage procedure below and returns the filtered variant set
+   (written to the output folder) and the per-filter removal counts.
+5. **Sample checks.** Missingness, mean depth and heterozygosity per sample.
+6. **Pair checks.** KING-robust kinship via PLINK 2, degree bins, genotype concordance and
+   the four pair flags.
+7. **Report writer.** Builds the Markdown report and figures (matplotlib) from the QC
+   result. Contains no calculations of its own.
+8. **Provenance recorder.** Writes the provenance record for every run.
+9. **Simulator.** Produces a VCF, a sample sheet and a truth file from a simulation config
+   and a seed.
+10. **Eval runner.** Simulates, runs QC, scores against the truth, and writes summary
+    tables.
+
+### QC procedure (two-stage; DECISION, G-Q5 option B, G-Q7, G-Q8 option B)
+
+1. Keep biallelic SNPs only. Set genotypes with DP below T1 to missing.
+2. Compute sample missingness on these sites.
+3. Compute the site filters using only samples with missingness at or below T6:
+   site call rate (T3), minor allele frequency (T4), heterozygote excess per sampling
+   group (T5, tested only in groups of at least T12 samples) and maximum mean site depth
+   (T2). Record the sites removed by each filter, in order.
+4. Run all sample and pair checks on the retained sites, using all samples. No sample is
+   ever removed from the output (CLAUDE.md rule 4); leaving a sample out of the site
+   statistics in step 3 is an analytical step and is stated in the report.
+
+- One SNP per RAD locus, or LD pruning, is not applied (ASSUMPTION, G-Q7). KING-robust
+  does not strictly require pruning, and the simulated data has no RAD loci. Revisit with
+  the Baer's Pochard data.
+- Heterozygosity is computed per sampling group, with allele frequencies from that group's
+  samples retained in step 3, passed to PLINK 2 (`--freq`, then `--read-freq`), with the
+  small-sample correction (DECISION, G-Q18). Relatives are kept in the frequency
+  calculation (ASSUMPTION, G-Q18): removing them would shrink the groups too far.
+- The VCF carries no pedigree, so PLINK 2 treats all samples as founders. This is
+  intended.
+- How PLINK 2's `--vcf-min-dp` treats a missing DP field is undocumented (ADR 0001). The
+  depth mask is applied by our own code, from the DP values our reader returns, so the
+  behaviour is defined and tested by us; a missing DP is treated as missing genotype
+  (ASSUMPTION, to confirm with the director).
+
+### Thresholds (starting values; all PARAMETER; DECISION G-Q13, G-Q17)
+
+| ID | Threshold | Start value | Basis |
+|---|---|---|---|
+| T1 | Minimum genotype depth (DP); below it the call is masked | 5 | O'Leary et al. 2018 (Mol Ecol 27:3193) discuss genotype depth filters in RAD data. ASSUMPTION for the exact value |
+| T2 | Maximum mean site depth | > 2 × the median of mean site depth | O'Leary et al. 2018 (high depth as a paralog signal). ASSUMPTION for the multiplier |
+| T3 | Minimum site call rate | 0.90 | Chaille et al. 2024 (J Hered 115:19); PLINK 2 `--geno` default 0.1 |
+| T4 | Minimum minor allele frequency | 0.02 | Chaille et al. 2024 |
+| T5 | Heterozygote excess per sampling group (exact test, mid-p) | p < 0.001 in any group | ASSUMPTION. Paralog filtering via heterozygote excess: O'Leary et al. 2018; McKinney et al. 2017 (Mol Ecol Resour 17:656) |
+| T6 | Lax sample missingness: excluded from site statistics only | > 0.50 | ASSUMPTION |
+| T7 | Sample missingness flag | > 0.20 | Anderson et al. 2010 (Nat Protoc 5:1564); Marees et al. 2018 (Int J Methods Psychiatr Res 27:e1608) |
+| T8 | Heterozygosity outlier, within the sampling group | outside median ± 3 MAD | Robust version of the ± 3 SD rule in Anderson et al. 2010 and Marees et al. 2018. ASSUMPTION |
+| T9 | KING degree bins | 0.354 / 0.177 / 0.0884 / 0.0442 | Manichaikul et al. 2010 (Bioinformatics 26:2867). STANDARD |
+| T10 | Replicate concordance: share of identical non-missing genotypes | ≥ 0.95 counts as the same individual | ASSUMPTION; used together with KING |
+| T11 | Extreme kinship pattern: median kinship to all other samples | < −0.05 | ASSUMPTION; weakest value, no published basis |
+| T12 | Minimum sampling group size for HWE and heterozygosity checks | 5 | ASSUMPTION |
+
+The cited sources must be checked by the director before the spec is approved: the
+references are from memory and the exact values each source recommends may differ.
+
+**Sensitivity analysis** (DECISION, G-Q13, G-Q17): T1, T4, T5, T8 and T11, one at a time,
+each halved and doubled; report the change in catch rates, false-positive rates and the
+number of flagged samples.
+
+### Flags
+
+- **Findings** (an error is likely): sample-sheet errors, sample missingness above T7,
+  heterozygosity outlier (T8), *duplicate* (KING at or above the duplicate bin and
+  concordance at or above T10, not declared), *replicate discordance* (declared replicates
+  below the duplicate bin or below T10).
+- **Needs review** (DECISION, G-Q9): a first- or second-degree pair spanning different
+  sampling groups; a sample with an extreme kinship pattern (T11).
+- **Listed, not flagged:** first- and second-degree pairs within a sampling group.
+- **Could not be assessed:** checks skipped for groups smaller than T12.
+
+### QC result (contract of the main function)
+
+The main function returns a result containing: the sample-sheet findings; the per-filter
+site removal counts; a per-sample table (missingness, mean depth, heterozygosity, flags
+with value, threshold and evidence); a pair table (kinship, degree bin, concordance where
+computed, flag); the list of checks that could not run; and the paths of the files written
+(report, figures, filtered variant set, provenance record).
+
+### Report (DECISION, G-Q16)
+
+One Markdown report per run, with these sections: 1 Summary; 2 Inputs and provenance;
+3 Sample-sheet validation; 4 Variant QC (sites removed per filter, in order); 5 Sample
+flags; 6 Relatedness (flagged pairs, listed pairs); 7 Analytical choices with labels;
+8 Limitations; 9 Needs director approval. With figures: heterozygosity against
+missingness per sampling group, the kinship distribution, and depth per sample.
+
+### Provenance
+
+Every run records: input file paths and SHA-256 checksums, the full config, the PLINK 2
+build string, Python and package versions, the git commit (and whether the working tree
+had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
+
+### Simulation (DECISION, G-Q3 option C, G-Q14)
+
+- Ancestry with msprime: three sampling groups split from a common ancestor, tuned for
+  modest differentiation (F_ST about 0.05 to 0.10). 25 individuals per group, about 10,000
+  SNPs over 10 chromosomes (all PARAMETER, in the simulation config).
+- Known relatives: parent-offspring, full-sib and half-sib pairs within groups. Built
+  either with msprime's fixed-pedigree model or, if that cannot be combined cleanly with the
+  three-group demography, by Mendelian transmission with recombination from simulated
+  founders in our own code (ASSUMPTION, see Further Notes).
+- Four declared replicate pairs.
+- Read level: per genotype, depth drawn from a negative binomial (mean about 15,
+  PARAMETER), reads per allele drawn from the true genotype with a small sequencing error
+  rate (PARAMETER), then a genotype called from the allele depths. The VCF carries GT, DP
+  and AD.
+- Planted errors, each switchable on its own (DECISION, G-Q10):
+  1. Undeclared duplicate: one individual sequenced twice under two individual IDs.
+  2. Swap between groups: two samples from different sampling groups exchange labels.
+  3. Swap within a group: known-undetectable control.
+  4. Contamination: reads of one sample mixed with reads of another, at 10% and 30%.
+  5. Low-depth sample: mean depth 4 and 8.
+  6. Sample-sheet errors: an ID in the VCF but not the sheet and the reverse, an empty ID,
+     a duplicated ID, an unknown sampling group.
+  7. Paralog batch: a set of sites where two loci are collapsed into one (excess
+     heterozygotes and raised depth).
+- The truth file lists the pedigree, the replicates, each planted error with the samples or
+  sites affected and its strength, and the seed.
+
+### Eval scoring (DECISION, G-Q15)
+
+- 10 seeds per error type and strength level. The README's "each case run several times"
+  is implemented as different seeds, because the workflow is deterministic.
+- Expected check per error type:
+
+  | Planted error | Expected check |
+  |---|---|
+  | Undeclared duplicate | Duplicate finding |
+  | Swap between groups | Replicate discordance, or a cross-group "needs review" pair, involving a swapped sample |
+  | Swap within a group | None expected (control) |
+  | Contamination | Heterozygosity outlier |
+  | Low-depth sample | Sample missingness flag |
+  | Sample-sheet errors | The matching sample-sheet finding |
+  | Paralog batch | Share of planted paralog sites removed by T2 or T5 (reported as a fraction) |
+
+- A flag from a different check on the planted sample is counted as "caught for another
+  reason". For a swap between groups, the truth file records whether each swapped sample
+  had a replicate or a first- or second-degree relative in its true group, and catch rates
+  are reported separately for both cases (ASSUMPTION: without such links, a swap is
+  expected to be much harder to detect).
+- False-positive rate: flags raised on clean datasets (same seeds, no planted errors).
+  Flags that the truth explains (for example a within-group first-degree pair that is only
+  listed) are not false positives.
+- Output: summary tables of catch rate per error type and strength, false-positive rate,
+  and the control result, with provenance. Committed to the eval results folder and linked
+  from the README (DECISION, G-Q20).
+
+### Git and files (DECISION, G-Q20)
+
+Reports, data and tool binaries are not committed. Eval summary tables, simulation configs
+and seeds are committed, so every dataset can be regenerated.
+
+### Order of cuts if time runs short (DECISION, G-Q21)
+
+1. Sensitivity analysis; 2. second strength level; 3. figures; 4. the paralog error type.
+Never cut: known-answer tests, planted-error tests, provenance, the approval section.
+Progress check with the director on 24 November.
+
+## Testing Decisions
+
+- **What makes a good test:** it calls a seam with inputs and checks the outputs only, never
+  internal functions or intermediate files. Tests use tiny hand-made datasets where the
+  correct answer can be worked out on paper, and the expected values are written in the
+  test with a comment that explains them.
+- **Every check gets** at least one known-answer test and one planted-error test
+  (CLAUDE.md rule 10).
+- **Seams** (confirmed by the director, 2026-11-20):
+  1. **QC run** (main seam): inputs are a VCF, a sample sheet and a config; outputs are the
+     QC result and the files written. All tests of sample-sheet validation, variant QC,
+     sample checks, pair checks, the report and provenance go through here. One smoke test
+     covers the `sciagent qc` command.
+  2. **Simulation:** input is a simulation config and a seed; outputs are the VCF, the
+     sample sheet and the truth file. Tests check that the truth holds in the data (for
+     example a planted duplicate has near-identical genotypes; a low-depth sample has the
+     planted mean depth; the same seed gives an identical dataset).
+  3. **Eval:** input is an eval config; outputs are the summary tables. Tests use a mini
+     config (2 seeds, small datasets). One smoke test covers the `sciagent eval` command.
+  4. **VCF reader** (the one lower seam, required by G-Q12): the same VCF is read by our
+     parser and by PLINK 2, and genotypes and missingness must agree.
+- **PLINK 2 in tests:** found with the same lookup order as the code. If it is not found,
+  those tests are skipped with a clear message, never passed; the skip count appears in the
+  test summary.
+- **Prior art:** none yet; the repository has a single placeholder test. These tests set
+  the pattern for later slices.
+
+## Out of Scope
+
+- The MCP server and the agent that investigates flagged samples (after 28 November).
+- The Baer's Pochard dataset (after 28 November; Chaille et al. 2024, Dryad
+  doi:10.5061/dryad.6t1g1jx3m, CC0).
+- One SNP per RAD locus and LD pruning.
+- Genetic sex checks (for example Z-linked heterozygosity in birds); `sex` is only validated.
+- Batch-effect testing; `batch` is only validated and summarised.
+- Pedigree comparison and within-group swap detection (Slice 2).
+- Removing samples, or any recommendation about which samples to keep (CLAUDE.md rule 4).
+- bcftools and WSL (ADR 0001).
+- Indexed (tabix) VCF access and multiallelic variant handling beyond dropping them.
+
+## Further Notes
+
+- **Open items for the director** (to settle before or during the tickets):
+  1. Check the threshold sources in the table above (cited from memory).
+  2. Confirm that a genotype with a missing DP field is treated as missing.
+  3. Confirm the expected check per planted error in the scoring table, in particular
+     "heterozygosity outlier" for contamination and the two-way split for swaps between
+     groups.
+- **Risk: relatives in the simulation.** The finer behaviour of msprime's fixed-pedigree
+  model combined with a three-group demography was not confirmed (ADR 0001 research). The
+  fallback, our own Mendelian transmission from simulated founders, is simpler to explain
+  but is extra code that needs its own known-answer tests.
+- **Risk: time.** Eight days for ten modules, test-first. The cut order above applies; the
+  24 November check decides whether to use it.
+- **Baer's Pochard, later:** the Dryad KING matrices (PLINK 2, 141 birds, 26,454 SNPs) are
+  a ready-made known answer for our KING step. Whether the Dryad VCF is pre- or post-filter
+  is unclear and must be checked in its README.
