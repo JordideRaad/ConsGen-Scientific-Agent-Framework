@@ -27,7 +27,7 @@ npx skills@latest add mattpocock/skills
 | `tdd` | Test-first development (red → green → refactor) | Known-answer and planted-error tests for every QC tool. These become the basis of the evals |
 | `implement` / `implement-spec` | Builds from tickets or a spec | Day-to-day implementation |
 | `writing-for-agents` | How to write documents agents read (skills, CLAUDE.md) | Read before writing or editing `CLAUDE.md` and every de novo skill |
-| `code-review` | Reviews changes against repo standards and the spec | Before every merge; a second check while Python skills are being rebuilt |
+| `mp-code-review` | Reviews changes against repo standards and the spec | Before every merge; a second check while Python skills are being rebuilt |
 
 ## Use when needed
 
@@ -56,4 +56,4 @@ TypeScript/JavaScript-specific skills (`setup-ts-deep-modules`, `migrate-to-shoe
 
 ## Default flow per feature
 
-`grill-with-docs` → `to-spec` → `to-tickets` → per ticket `tdd` + `implement` → `code-review` → (`scientific-review`) → `retro`
+`grill-with-docs` → `to-spec` → `to-tickets` → per ticket `tdd` + `implement` → `mp-code-review` → (`scientific-review`) → `retro`

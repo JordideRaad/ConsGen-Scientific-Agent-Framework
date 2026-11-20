@@ -52,7 +52,7 @@ Work on later slices or the generic framework only when the director asks.
 2. **Specify:** write or update a spec in `specs/` (`to-spec`, `analysis-planning`).
 3. **Plan:** break it into tickets (`to-tickets`) and show the plan to the director before starting.
 4. **Build:** per ticket, use `tdd` then `implement`.
-5. **Check:** run all tests, then `code-review`. For scientific output, run `scientific-review` once it exists.
+5. **Check:** run all tests, then `mp-code-review` (standards and spec), then `code-review` (bugs). For scientific output, run `scientific-review` once it exists.
 6. **Report:** end every task with the status report below.
 7. **Improve:** at the end of a session, run `retro` and propose improvements to this file or the skills. The director approves changes to `CLAUDE.md`.
 
