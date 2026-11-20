@@ -1,0 +1,39 @@
+# Data: never commit (see data/README.md)
+data/raw/
+data/intermediate/
+data/processed/
+*.vcf
+*.vcf.gz
+*.vcf.gz.tbi
+*.bcf
+*.bam
+*.bai
+*.fastq
+*.fastq.gz
+*.fq.gz
+*.bed
+*.bim
+*.fam
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
+
+# Secrets and local settings
+.env
+.claude/settings.local.json
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
