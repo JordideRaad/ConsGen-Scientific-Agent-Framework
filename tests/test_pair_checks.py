@@ -214,3 +214,89 @@ def test_extreme_kinship_pattern_needs_t12_individuals_in_the_group(tmp_path, pl
 
     assert "tiny" in result.pair_checks.kinship_pattern_too_small
     assert "tiny1" not in result.pair_checks.median_kinship
+
+
+# --- Fixes from the ticket 06 reviews: nothing may disappear silently ---------------------
+
+
+def test_kinship_that_cannot_be_computed_is_not_counted_as_unrelated(tmp_path, plink2):
+    # g21 has no called genotype at any site, so PLINK 2 cannot compute its kinship.
+    rng = np.random.default_rng(11)
+    haps, _ = founders(rng, 21)
+    genotypes = counts(haps)
+    genotypes[:, 20] = -1
+    vcf, sheet = write_dataset(tmp_path, [("g", 21)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert pair(result, "g1", "g21").degree == "not assessed"
+    assert result.pair_checks.degree_counts["not assessed"] == 20
+
+
+def test_declared_replicates_that_cannot_be_compared_need_review(tmp_path, plink2):
+    # g22 is declared a second library of g1 but has no called genotype at any site.
+    rng = np.random.default_rng(12)
+    haps, _ = founders(rng, 21)
+    genotypes = np.column_stack([counts(haps), np.full(N_SITES, -1)])
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], genotypes)
+    set_individual(sheet, "g22", "g1")
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert flags(result, "replicate discordance") == []  # no evidence of discordance
+    found = flags(result, "replicates not comparable")
+    assert [(f.sample_a, f.sample_b, f.kind) for f in found] == [("g1", "g22", "needs review")]
+
+
+def test_undeclared_duplicate_level_pair_with_low_concordance_needs_review(tmp_path, plink2):
+    # g22 copies g1 but with 8% of genotypes changed (as a contaminated or noisy library
+    # might look): KING stays at duplicate level, concordance drops below T10 = 0.95.
+    rng = np.random.default_rng(13)
+    haps, _ = founders(rng, 21)
+    genotypes = counts(haps)
+    copy = genotypes[:, 0].copy()
+    changed = rng.random(N_SITES) < 0.08
+    copy[changed] = (copy[changed] + 1) % 3
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], np.column_stack([genotypes, copy]))
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert pair(result, "g1", "g22").degree == "duplicate"
+    assert flags(result, "duplicate") == []
+    found = flags(result, "duplicate-level pair with low concordance")
+    assert [(f.sample_a, f.sample_b, f.kind) for f in found] == [("g1", "g22", "needs review")]
+
+
+def test_close_relatives_of_a_sample_without_a_group_are_listed(tmp_path, plink2):
+    vcf, sheet = family_dataset(tmp_path)
+    sheet.write_text(
+        sheet.read_text(encoding="utf-8").replace("g21,g21,g,", "g21,g21,,"), encoding="utf-8"
+    )
+
+    result = run(tmp_path, vcf, sheet)
+
+    listed = {(p.sample_a, p.sample_b) for p in result.pair_checks.listed}
+    assert listed == {("g1", "g21"), ("g2", "g21")}
+
+
+def test_a_single_sample_has_no_pairs_and_says_so(tmp_path, plink2):
+    rng = np.random.default_rng(14)
+    haps, _ = founders(rng, 1)
+    vcf, sheet = write_dataset(tmp_path, [("g", 1)], counts(haps))
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.pair_checks.status == "fewer than two samples"
+    assert result.pair_checks.pairs == []
+
+
+def test_each_pair_lists_its_own_flags(tmp_path, plink2):
+    rng = np.random.default_rng(3)
+    haps, _ = founders(rng, 21)
+    genotypes = np.column_stack([counts(haps), counts(haps)[:, 0]])
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert pair(result, "g1", "g22").flags == ["duplicate"]
+    assert pair(result, "g1", "g2").flags == []
