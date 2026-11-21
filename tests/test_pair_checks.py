@@ -344,3 +344,14 @@ def test_failed_samples_do_not_drag_down_other_samples_kinship_medians(tmp_path,
     medians = result.pair_checks.median_kinship
     assert all(medians[f"g{k}"] > -0.1 for k in range(1, 11))  # dragged to about -0.25 before
     assert all(medians[f"g{k}"] < -0.2 for k in range(11, 23))  # the strangers themselves
+
+
+def test_report_explains_the_kinship_figure_y_axis(tmp_path, plink2):
+    # The kinship figure is a one-dimensional dot plot: only the horizontal position means
+    # something. The report must say so (director decision, 2026-11-21).
+    vcf, sheet = family_dataset(tmp_path)
+
+    result = run(tmp_path, vcf, sheet)
+
+    section = result.report_path.read_text(encoding="utf-8").split("## 6. Relatedness")[1]
+    assert "spread vertically" in section.split("## 7.")[0]

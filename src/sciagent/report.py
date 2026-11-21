@@ -324,9 +324,15 @@ def _relatedness(r: ReportInputs) -> list[str]:
             for x in replicates
         ]
     if p.figure:
-        lines += ["", "Figure: rings and names mark flagged pairs (sample-level flags are in the "
-                  "table above).", "",
-                  f"![{p.figure.stem}]({p.figure.name})"]  # fmt: skip
+        lines += [
+            "",
+            "Figure: each dot is one pair of samples; only its horizontal position (the "
+            "kinship) has meaning. The dots are spread vertically at random so they do not "
+            "hide each other. Rings and names mark flagged pairs (sample-level flags are in "
+            "the table above).",
+            "",
+            f"![{p.figure.stem}]({p.figure.name})",
+        ]
     return lines
 
 
