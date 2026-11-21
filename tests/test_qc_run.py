@@ -154,8 +154,9 @@ def test_unimplemented_checks_say_so_and_never_imply_a_pass(tiny_inputs, plink2)
     )
 
     sections = _sections(result.report_path.read_text(encoding="utf-8"))
-    for heading in ["6. Relatedness"]:
-        assert "not yet implemented" in sections[heading].lower(), heading
+    # All checks are implemented since ticket 06: no section says otherwise.
+    for heading, body in sections.items():
+        assert "not yet implemented" not in body.lower(), heading
     # Check only text the report writes itself: input paths (section 2) may contain "pass".
     generated = [
         body for heading, body in sections.items() if heading != "2. Inputs and provenance"
@@ -256,7 +257,7 @@ def test_result_lists_the_checks_that_did_not_run(tiny_inputs, plink2):
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
 
-    assert "relatedness" in result.checks_not_run
+    assert "relatedness" not in result.checks_not_run  # implemented in ticket 06
     assert "variant QC" not in result.checks_not_run  # implemented in ticket 04
     assert "missingness" not in result.checks_not_run
 

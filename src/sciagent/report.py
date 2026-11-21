@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from sciagent.pairchecks import PairChecksResult, degree_bounds
 from sciagent.samplechecks import SampleChecksResult
 from sciagent.samplesheet import SheetValidation
 from sciagent.variantqc import VariantQcResult
@@ -29,6 +30,7 @@ class ReportInputs:
     sheet_check: SheetValidation
     variant_qc: VariantQcResult
     sample_checks: SampleChecksResult
+    pair_checks: PairChecksResult
 
 
 def _cell(text: object) -> str:
@@ -41,9 +43,13 @@ def _summary(r: ReportInputs) -> list[str]:
         f"Dataset `{r.dataset}`: {len(r.sample_missingness)} samples, "
         f"{r.n_sites} sites in the input VCF.",
         "",
-        "**This report is incomplete.** This version validates the sample sheet, runs "
-        "variant QC and the sample checks (missingness, depth, heterozygosity); the "
-        "sections below say which checks are not yet implemented.",
+        "This version validates the sample sheet, runs variant QC, the sample checks "
+        "(missingness, depth, F_HOM) and the pair checks (KING kinship, concordance). "
+        + (
+            "Checks not run: " + "; ".join(r.checks_not_run) + "."
+            if r.checks_not_run
+            else "All checks in the spec ran."
+        ),
     ]
 
 
@@ -247,7 +253,64 @@ def _sample_flags(r: ReportInputs) -> list[str]:
 
 
 def _relatedness(r: ReportInputs) -> list[str]:
-    return [NOT_YET]
+    p = r.pair_checks
+    if p.status != "assessed":
+        return [f"Not assessed: {p.status}."]
+    lines = [
+        "KING-robust kinship (PLINK 2) for every pair of samples on the retained sites, in "
+        "degree bins (T9). Concordance is computed for declared replicates and "
+        "duplicate-level pairs.",
+        "",
+        "| Degree | Kinship range | Pairs |",
+        "|---|---|---|",
+    ]
+    lines += [
+        f"| {degree} | {degree_bounds(degree, r.thresholds)} | {n} |"
+        for degree, n in p.degree_counts.items()
+    ]
+    lines.append("")
+    if p.flags:
+        lines += [
+            f"**{len(p.flags)} flag{'' if len(p.flags) == 1 else 's'}.** Findings mean an "
+            "error is likely; 'needs review' means it may have another explanation.",
+            "",
+            "| Sample(s) | Check | Kind | Value | Threshold | Evidence |",
+            "|---|---|---|---|---|---|",
+        ]
+        for f in p.flags:
+            who = f"{_cell(f.sample_a)} - {_cell(f.sample_b)}" if f.sample_b else _cell(f.sample_a)
+            lines.append(
+                f"| {who} | {f.check} | {f.kind} | {_number(f.value)} | {_cell(f.threshold)} | "
+                f"{_cell(f.evidence)} |"
+            )
+    else:
+        lines.append("No pair was flagged.")
+    lines += [
+        "",
+        "First- and second-degree pairs within a sampling group (listed, not flagged):",
+        "",
+    ]
+    if p.listed:
+        lines += ["| Sample | Sample | Kinship | Degree |", "|---|---|---|---|"]
+        lines += [
+            f"| {_cell(x.sample_a)} | {_cell(x.sample_b)} | {_number(x.kinship)} | {x.degree} |"
+            for x in p.listed
+        ]
+    else:
+        lines.append("- none")
+    replicates = [x for x in p.pairs if x.declared_replicates]
+    if replicates:
+        lines += ["", "Declared replicates:", "", "| Sample | Sample | Kinship | Concordance |",
+                  "|---|---|---|---|"]  # fmt: skip
+        lines += [
+            f"| {_cell(x.sample_a)} | {_cell(x.sample_b)} | {_number(x.kinship)} | "
+            f"{_number(x.concordance)} |"
+            for x in replicates
+        ]
+    if p.figure:
+        lines += ["", "Figure: rings and names mark flagged pairs.", "",
+                  f"![{p.figure.stem}]({p.figure.name})"]  # fmt: skip
+    return lines
 
 
 def _choices(r: ReportInputs) -> list[str]:
@@ -279,13 +342,18 @@ def _choices(r: ReportInputs) -> list[str]:
         "- STANDARD (Leys et al. 2013; DECISION, director, 2026-11-21): a heterozygosity "
         "outlier lies outside median +/- T8 x scaled MAD (MAD x 1.4826) of its group; the median "
         "and MAD come from one sample per individual (DECISION, director, 2026-11-21).",
+        "- STANDARD (Manichaikul et al. 2010): KING-robust kinship degree bins (T9).",
+        "- DECISION (spec, G-Q9): a duplicate needs KING at duplicate level and "
+        "concordance >= T10; declared replicates below either are a replicate discordance; "
+        "first- or second-degree pairs across sampling groups and samples with median "
+        "kinship below T11 are flagged as needs review.",
         "- DECISION (director, 2026-11-21): sample missingness (T7) and mean depth are "
         "computed on the retained sites; mean depth uses raw DP.",
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
         "- DECISION (director, 2026-11-21): sampling-group size (T12) counts "
         "individuals, so declared replicates count once.",
-        "- Thresholds from the config. This version uses T1 to T8 and T12; the others are "
-        "loaded but not yet used. Their labels "
+        "- Thresholds from the config. This version uses T1 to T12; "
+        "their labels "
         "are in the spec's threshold table:",
         "",
         "| Threshold | Value |",
