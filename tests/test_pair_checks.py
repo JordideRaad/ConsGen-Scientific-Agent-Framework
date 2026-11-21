@@ -300,3 +300,45 @@ def test_each_pair_lists_its_own_flags(tmp_path, plink2):
 
     assert pair(result, "g1", "g22").flags == ["duplicate"]
     assert pair(result, "g1", "g2").flags == []
+
+
+# --- Director decisions 2026-11-21: duplicate bin "> 0.354"; check d comparison set ------
+
+
+def test_a_kinship_exactly_at_the_duplicate_bound_is_not_duplicate(tmp_path, plink2):
+    # Manichaikul et al. 2010: duplicate is kinship > 0.354 (strictly). Run once, then set
+    # the duplicate bound to exactly the replicate pair's kinship: it must drop to first degree.
+    rng = np.random.default_rng(2)
+    haps, _ = founders(rng, 21)
+    genotypes = np.column_stack([counts(haps), counts(haps)[:, 0]])
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], genotypes)
+    set_individual(sheet, "g22", "g1")
+    kinship = pair(run(tmp_path, vcf, sheet), "g1", "g22").kinship
+    config = tmp_path / "bound.toml"
+    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    config.write_text(
+        text.replace("king_duplicate_min = 0.354", f"king_duplicate_min = {kinship}"),
+        encoding="utf-8",
+    )
+
+    result = run_qc(vcf, sheet, config, tmp_path / "out2")
+
+    assert pair(result, "g1", "g22").degree == "first degree"
+
+
+def test_failed_samples_do_not_drag_down_other_samples_kinship_medians(tmp_path, plink2):
+    # Group g: 10 normal individuals and 12 failed samples (missing at 60% of sites, above
+    # T6 = 0.5) from a population with opposite allele frequencies. The failed samples are
+    # not used for site statistics, so they are not in the comparison set either: the 10
+    # normal samples are compared only with each other and are not flagged.
+    rng = np.random.default_rng(15)
+    normal, p = founders(rng, 10)
+    strangers, _ = founders(rng, 12, p=1 - p)
+    genotypes = np.column_stack([counts(normal), counts(strangers)])
+    genotypes[:, 10:][rng.random((N_SITES, 12)) < 0.6] = -1
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    flagged = {f.sample_a for f in flags(result, "extreme kinship pattern")}
+    assert not flagged & {f"g{k}" for k in range(1, 11)}
