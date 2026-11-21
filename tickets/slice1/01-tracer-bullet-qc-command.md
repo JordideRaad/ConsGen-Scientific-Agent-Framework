@@ -8,7 +8,7 @@ the QC run seam.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-21)
 
 - [ ] Our own VCF reader reads plain and gzipped VCF: sample names, CHROM, POS, REF, ALT and FORMAT GT (DP moved to ticket 04; AD dropped: DECISION, director, 2026-11-21)
 - [ ] The QC config (TOML) is loaded; an unknown or missing key gives an actionable error
