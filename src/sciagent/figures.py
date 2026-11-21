@@ -155,5 +155,6 @@ def kinship_figure(
     ringed = {names[i] for i, p in enumerate(values) if (p.sample_a, p.sample_b) in flagged_pairs}
     _mark(ax, [p.kinship for p in values], spread, names, ringed)
     ax.set_yticks([])
+    ax.set_ylabel("pairs, spread vertically\n(no meaning)", color=TEXT_SECONDARY, fontsize=8)
     ax.set_xlabel("KING-robust kinship coefficient", color=TEXT_SECONDARY, fontsize=8)
     return _save(fig, path)
