@@ -36,8 +36,9 @@ def _summary(r: ReportInputs) -> list[str]:
         f"Dataset `{r.dataset}`: {len(r.sample_missingness)} samples, "
         f"{r.n_sites} sites in the input VCF.",
         "",
-        "**This report is incomplete.** This version computes per-sample missingness only; "
-        "the sections below say which checks are not yet implemented.",
+        "**This report is incomplete.** This version validates the sample sheet and "
+        "computes per-sample missingness; the sections below say which checks are not yet "
+        "implemented.",
     ]
 
 
@@ -57,7 +58,8 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
     lines = ["The required columns are present.", ""]
     if check.findings:
         lines += [
-            f"**{len(check.findings)} problems found.** Each needs the director's review; "
+            f"**{len(check.findings)} problem{'' if len(check.findings) == 1 else 's'} found.** "
+            "Each needs the director's review; "
             "no sample has been removed.",
             "",
             "| Problem | Where |",
@@ -80,12 +82,20 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
         "|---|---|---|",
     ]
     for group, n in check.individuals_per_group.items():
-        status = "too small to assess" if group in check.too_small_groups else "assessable"
+        status = (
+            "too small to assess"
+            if group in check.too_small_groups
+            else "large enough (checks not yet run)"
+        )
         lines.append(f"| {_cell(group)} | {n} | {status} |")
     for label, counts in (("Sex", check.sex_counts), ("Batch", check.batch_counts)):
         if counts:
             summary = ", ".join(f"{_cell(k)}: {v}" for k, v in counts.items())
-            lines += ["", f"{label}: {summary} (validated only; not tested genetically)."]
+            lines += [
+                "",
+                f"{label} (samples in the VCF): {summary} "
+                "(validated only; not tested genetically).",
+            ]
     return lines
 
 

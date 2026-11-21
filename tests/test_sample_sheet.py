@@ -84,7 +84,7 @@ def test_small_sampling_groups_are_too_small_to_assess(tiny_inputs, plink2):
 
 def test_group_size_counts_individuals_not_samples(tiny_inputs, plink2, tmp_path):
     # With T12 = 2, "north" has three samples but only two individuals (S1 and S3 are
-    # replicates of I1), so it is just large enough; "south" (one individual) is too small.
+    # replicates of I1), so it is just large enough.
     config = tmp_path / "t12_is_2.toml"
     text = tiny_inputs["config"].read_text(encoding="utf-8")
     config.write_text(text.replace("min_group_size = 5", "min_group_size = 2"), encoding="utf-8")
@@ -102,3 +102,62 @@ def test_sex_and_batch_are_summarised(tiny_inputs, plink2):
 
     assert result.sample_sheet.sex_counts == {"F": 1, "M": 1, "unknown": 1}
     assert result.sample_sheet.batch_counts == {"plate1": 2, "plate2": 1}
+
+
+# --- Fixes from the ticket 03 reviews ------------------------------------------------------
+
+
+def test_a_duplicated_row_is_not_a_replicate(tiny_inputs, plink2):
+    result = _run(tiny_inputs, TINY_SHEET + "S1,I1,north,F,plate1\n")
+
+    assert result.sample_sheet.replicates == {}
+
+
+def test_replicates_only_include_samples_in_the_vcf(tiny_inputs, plink2):
+    # S4 is declared as a second library of I1, but has no VCF column: nothing to compare.
+    result = _run(tiny_inputs, TINY_SHEET + "S4,I1,north,F,plate2\n")
+
+    assert result.sample_sheet.replicates == {}
+
+
+def test_row_numbers_are_the_lines_in_the_file(tiny_inputs, plink2):
+    # A blank line after the header: the empty sample_id is on line 6 of the file.
+    sheet = HEADER + "\n" + TINY_SHEET.split("\n", 1)[1] + ",I9,south,F,plate2\n"
+
+    result = _run(tiny_inputs, sheet)
+
+    assert ("empty sample_id", "row 6") in [
+        (f.problem, f.detail) for f in result.sample_sheet.findings
+    ]
+
+
+@pytest.mark.parametrize(
+    ("sheet_text", "detail"),
+    [
+        # S3 is declared as I1 (like S1) but in another sampling group.
+        (
+            TINY_SHEET.replace("S3,I3,south,unknown", "S3,I1,south,F"),
+            "I1: sampling_group north, south",
+        ),
+        # S3 is declared as I1 (like S1, sex F) but with another sex.
+        (TINY_SHEET.replace("S3,I3,south,unknown", "S3,I1,north,M"), "I1: sex F, M"),
+    ],
+)
+def test_replicate_rows_that_disagree_are_a_finding(tiny_inputs, plink2, sheet_text, detail):
+    result = _run(tiny_inputs, sheet_text)
+
+    found = [(f.problem, f.detail) for f in result.sample_sheet.findings]
+    assert ("replicate rows disagree", detail) in found
+
+
+def test_a_group_with_no_samples_in_the_vcf_is_listed_with_zero_individuals(tiny_inputs, plink2):
+    result = _run(tiny_inputs, TINY_SHEET + "S8,I8,east,F,plate2\n")
+
+    assert result.sample_sheet.individuals_per_group["east"] == 0
+    assert "east" in result.sample_sheet.too_small_groups
+
+
+def test_one_finding_is_reported_in_the_singular(tiny_inputs, plink2):
+    result = _run(tiny_inputs, TINY_SHEET.replace("S2,I2,north,M,", "S2,I2,north,X,"))
+
+    assert "**1 problem found.**" in _section_3(result)
