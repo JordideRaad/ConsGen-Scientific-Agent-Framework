@@ -330,7 +330,8 @@ def test_failed_samples_do_not_drag_down_other_samples_kinship_medians(tmp_path,
     # Group g: 10 normal individuals and 12 failed samples (missing at 60% of sites, above
     # T6 = 0.5) from a population with opposite allele frequencies. The failed samples are
     # not used for site statistics, so they are not in the comparison set either: the 10
-    # normal samples are compared only with each other and are not flagged.
+    # normal samples are compared only with each other, so their medians stay near 0 (at most
+    # the chance flag of an unrelated sample, about 5%), far from the strangers' values.
     rng = np.random.default_rng(15)
     normal, p = founders(rng, 10)
     strangers, _ = founders(rng, 12, p=1 - p)
@@ -340,5 +341,6 @@ def test_failed_samples_do_not_drag_down_other_samples_kinship_medians(tmp_path,
 
     result = run(tmp_path, vcf, sheet)
 
-    flagged = {f.sample_a for f in flags(result, "extreme kinship pattern")}
-    assert not flagged & {f"g{k}" for k in range(1, 11)}
+    medians = result.pair_checks.median_kinship
+    assert all(medians[f"g{k}"] > -0.1 for k in range(1, 11))  # dragged to about -0.25 before
+    assert all(medians[f"g{k}"] < -0.2 for k in range(11, 23))  # the strangers themselves
