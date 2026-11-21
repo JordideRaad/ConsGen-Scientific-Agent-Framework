@@ -1,0 +1,73 @@
+"""Find and run PLINK 2 (ADR 0001: the native Windows PLINK 2 binary does the statistics).
+
+Lookup order (DECISION G-Q19): the PLINK2 environment variable, then the project's
+tools/plink2 folder, then plink2 on PATH.
+"""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+from sciagent.errors import ToolNotFoundError, ToolRunError
+
+REPO_ROOT = Path(__file__).resolve().parents[2]  # src/sciagent/plink.py -> repository root
+TOOLS_BINARY = REPO_ROOT / "tools" / "plink2" / ("plink2.exe" if os.name == "nt" else "plink2")
+LOG_LINES_IN_ERROR = 15  # how much of the PLINK 2 log to quote when it fails
+
+
+class PlinkError(ToolRunError):
+    """PLINK 2 ran but stopped with an error."""
+
+
+def find_plink2() -> Path:
+    """Return the path of the PLINK 2 binary, or raise ToolNotFoundError saying where we looked."""
+    from_env = os.environ.get("PLINK2")
+    if from_env:
+        # An explicit setting that is wrong is an error, not a reason to look elsewhere.
+        if Path(from_env).is_file():
+            return Path(from_env)
+        problem = (
+            f"the PLINK2 environment variable points to {from_env}, but there is no file there"
+        )
+    elif TOOLS_BINARY.is_file():
+        return TOOLS_BINARY
+    elif (on_path := shutil.which("plink2")) is not None:
+        return Path(on_path)
+    else:
+        problem = "PLINK 2 was not found"
+    raise ToolNotFoundError(
+        f"PLINK 2 is required but {problem}. Places checked, in order: "
+        f"1) the PLINK2 environment variable, 2) the tools folder ({TOOLS_BINARY}), "
+        "3) plink2 on PATH. To install it, follow tools/README.md."
+    )
+
+
+def plink2_version(binary: Path) -> str:
+    """The build string PLINK 2 reports, for example 'PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)'."""
+    done = subprocess.run([str(binary), "--version"], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise PlinkError(f"PLINK 2 at {binary} did not report a version: {done.stderr.strip()}")
+    return done.stdout.strip()
+
+
+def run_plink2(args: list[str], out_prefix: Path) -> Path:
+    """Run PLINK 2 with `args`, writing its output files to `out_prefix`.* .
+
+    Returns the path of the PLINK 2 log. If PLINK 2 fails, raises PlinkError quoting the
+    last lines of its log, which is where PLINK 2 explains what went wrong.
+    """
+    binary = find_plink2()
+    command = [str(binary), *args, "--out", str(out_prefix)]
+    done = subprocess.run(command, capture_output=True, text=True)
+    log_path = Path(f"{out_prefix}.log")
+    if done.returncode != 0:
+        log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
+        tail = "\n".join(
+            (log or done.stdout or done.stderr).strip().splitlines()[-LOG_LINES_IN_ERROR:]
+        )
+        raise PlinkError(
+            f"PLINK 2 failed (exit code {done.returncode}) running: {' '.join(args)}\n"
+            f"Last lines of its log ({log_path}):\n{tail}"
+        )
+    return log_path

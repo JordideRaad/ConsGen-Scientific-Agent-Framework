@@ -8,7 +8,7 @@ import re
 import pytest
 from conftest import DEFAULT_CONFIG, TINY_SHEET, TINY_VCF
 
-from sciagent.errors import QcInputError
+from sciagent.errors import QcInputError, ToolNotFoundError
 from sciagent.qc import run_qc
 
 
@@ -363,3 +363,31 @@ def test_sample_name_with_a_pipe_does_not_break_the_report_table(tiny_inputs):
 
     section = _sections(result.report_path.read_text(encoding="utf-8"))["5. Sample flags"]
     assert "| pop\\|S3 | 0.500 |" in section
+
+
+# --- Ticket 02: PLINK 2 ------------------------------------------------------------------
+
+
+def test_provenance_records_the_plink2_build(tiny_inputs, plink2):
+    result = run_qc(
+        tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
+    )
+
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    tool = record["software"]["plink2"]
+    assert tool["version"].startswith("PLINK v2")
+    assert tool["path"] == str(plink2.resolve())
+    assert tool["sha256"] == _sha256(plink2)
+
+
+def test_missing_plink2_stops_the_run_and_says_where_it_looked(tiny_inputs, tmp_path, monkeypatch):
+    monkeypatch.setenv("PLINK2", str(tmp_path / "no_such_plink2.exe"))
+
+    with pytest.raises(ToolNotFoundError) as caught:
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+    message = str(caught.value)
+    assert "no_such_plink2.exe" in message
+    for place in ["PLINK2", "tools", "PATH", "tools/README.md"]:
+        assert place in message
+    assert not tiny_inputs["out"].exists()  # stopped before writing anything

@@ -27,6 +27,8 @@ packages = ["src/sciagent"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# -rs lists every skipped test with its reason, so a missing tool is never hidden.
+addopts = "-rs"
 
 [tool.ruff]
 line-length = 100

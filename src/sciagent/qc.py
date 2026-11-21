@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sciagent.config import load_config
-from sciagent.provenance import now, write_provenance
+from sciagent.plink import find_plink2, plink2_version
+from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
 from sciagent.samplesheet import read_sample_sheet
 from sciagent.vcf import MISSING, read_vcf
@@ -69,6 +70,8 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     """
     started = now()
     vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
+    # Fail fast: find PLINK 2 before doing any work, so a missing tool is reported at once.
+    plink2 = find_plink2()
     thresholds = load_config(config)
     read_sample_sheet(sample_sheet)
     data = read_vcf(vcf)
@@ -103,6 +106,13 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         report_path.with_name(report_path.stem + ".provenance.json"),
         inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
         thresholds=thresholds,
+        tools={
+            "plink2": {
+                "version": plink2_version(plink2),
+                "path": str(plink2.resolve()),
+                "sha256": sha256(plink2),
+            }
+        },
         started=started,
     )
     return QcResult(
