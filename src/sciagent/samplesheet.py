@@ -161,8 +161,8 @@ def validate_sample_sheet(
             samples_of.setdefault(r.individual_id, []).append(r.sample_id)
     result.replicates = {ind: names for ind, names in samples_of.items() if len(names) > 1}
 
-    # 4. Group sizes, in individuals that have a sample in both files. ASSUMPTION (to be
-    # confirmed by the director): replicates count once, because they are one organism.
+    # 4. Group sizes, in individuals that have a sample in both files. DECISION (director,
+    # 2026-11-21): replicates count once, because they are one organism.
     individuals: dict[str, set[str]] = {}
     for r in records:
         if r.sample_id in vcf_samples and r.individual_id and r.sampling_group:

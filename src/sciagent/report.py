@@ -115,7 +115,7 @@ def _choices(r: ReportInputs) -> list[str]:
         "PLINK 2 `--missing`.",
         "- DECISION (director, 2026-11-21): half-call genotypes (one allele missing) are "
         "refused, as PLINK 2 does by default (`--vcf-half-call error`).",
-        "- ASSUMPTION (to be confirmed by the director): sampling-group size (T12) counts "
+        "- DECISION (director, 2026-11-21): sampling-group size (T12) counts "
         "individuals, so declared replicates count once.",
         "- Thresholds loaded from the config (most not yet used in this version); their labels "
         "are in the spec's threshold table:",
