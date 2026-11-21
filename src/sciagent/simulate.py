@@ -172,6 +172,9 @@ def _simulate_chromosome(settings: dict, rng: np.random.Generator):
         alt_counts = variant.genotypes[node_pairs].sum(axis=1)
         if alt_counts.min() == alt_counts.max() and alt_counts[0] in (0, 2):
             continue  # every individual has the same homozygous genotype: not a SNP here
+        # DECISION (director, 2026-11-21): a site where every individual is heterozygous is
+        # kept. In real data it can be biological (selection, mating system) or technical
+        # (a repeat or paralog); QC must not assume either.
         candidates.append(
             (variant.site.id, int(variant.site.position), variant.alleles, alt_counts)
         )
