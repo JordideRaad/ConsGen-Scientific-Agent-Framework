@@ -7,7 +7,7 @@ biallelic filter, as the spec's step 2 requires (ticket 01 computed it on all in
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-21)
 
 - [ ] The VCF reader also reads FORMAT DP (moved here from ticket 01; DECISION, director, 2026-11-21)
 - [ ] Only biallelic SNPs are kept

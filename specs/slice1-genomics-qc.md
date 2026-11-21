@@ -429,6 +429,10 @@ Progress check with the director on 24 November.
      or close relative in their true group: agreed.
   4. Paralog scoring as the share of planted sites removed (no pass mark), and a duplicate
      requiring both KING at duplicate level and concordance at or above T10: agreed.
+- **Open, deferred to the Baer's Pochard work (director, 2026-11-21): sex chromosomes and
+  chromosome names.** PLINK 2 assumes human chromosomes: chrX stops a run, and chromosomes
+  named 23-26, X, Y or MT are treated as sex chromosomes or mitochondria. Needed before
+  real data (for example ZW birds); not relevant for the simulated data.
 - **Risk: relatives in the simulation.** The finer behaviour of msprime's fixed-pedigree
   model combined with a three-group demography was not confirmed (ADR 0001 research). The
   fallback, our own Mendelian transmission from simulated founders, is simpler to explain

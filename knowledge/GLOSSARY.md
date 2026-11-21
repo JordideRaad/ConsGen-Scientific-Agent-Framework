@@ -67,14 +67,14 @@ Entry format:
 ### Site call rate
 **Definition:** For one site, the share of the samples used for site statistics whose genotype is called (not missing) after the depth mask. A site with a call rate below T3 is removed by variant QC.
 **Not to be confused with:** Sample missingness (per sample, over sites), which is the complement seen from the sample's side; a site can have a low call rate because of a few failed samples, which is why those are left out of site statistics (T6).
-**Source:** As PLINK 2 `--missing` (variant report, 1 − F_MISS). Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** As PLINK 2 `--missing` (variant report, 1 − F_MISS). Approved by the director, 2026-11-21.
 
 ### Minor allele frequency (MAF)
 **Definition:** The frequency of the less common allele at a biallelic site, between 0 and 0.5, computed over the samples used for site statistics (one per individual). Sites with MAF below T4 are removed by variant QC.
 **Not to be confused with:** ALT allele frequency, which can be above 0.5 because the ALT allele is not necessarily the rarer one.
-**Source:** As PLINK 2 `--freq` (min of ALT_FREQS and 1 − ALT_FREQS). Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** As PLINK 2 `--freq` (min of ALT_FREQS and 1 − ALT_FREQS). Approved by the director, 2026-11-21.
 
 ### Heterozygote excess
 **Definition:** More heterozygous genotypes at a site than Hardy-Weinberg proportions predict within a sampling group, tested with the exact HWE test (mid-p). In RAD data a strong excess often signals paralogous loci collapsed into one site; it can also have biological causes.
 **Not to be confused with:** Heterozygote deficit (fewer heterozygotes than expected, for example from population structure or inbreeding), which variant QC does not filter on; and a heterozygosity outlier, which is a property of a sample, not of a site.
-**Source:** O'Leary et al. 2018; McKinney et al. 2017; test as PLINK 2 `--hardy midp` / `--hwe keep-fewhet`. Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** O'Leary et al. 2018; McKinney et al. 2017; test as PLINK 2 `--hardy midp` / `--hwe keep-fewhet`. Approved by the director, 2026-11-21.
