@@ -85,3 +85,24 @@ def run_plink2(args: list[str], out_prefix: Path) -> Path:
             f"Last lines of its log ({log_path}):\n{tail}"
         )
     return log_path
+
+
+def read_plink_table(path: Path) -> list[dict[str, str]]:
+    """Read a tab-separated PLINK 2 report (its header line starts with '#')."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    header = lines[0].lstrip("#").split("\t")
+    return [dict(zip(header, line.split("\t"), strict=True)) for line in lines[1:]]
+
+
+def plink_number(text: str) -> float:
+    """A number from a PLINK 2 report, or NaN for values such as 'NA' (no data)."""
+    try:
+        return float(text)
+    except ValueError:
+        return float("nan")
+
+
+def write_keep_file(path: Path, samples: list[str]) -> Path:
+    """Write a PLINK 2 --keep file: the sample names (IIDs) to use, one per line."""
+    path.write_text("#IID\n" + "".join(f"{s}\n" for s in samples), encoding="utf-8")
+    return path

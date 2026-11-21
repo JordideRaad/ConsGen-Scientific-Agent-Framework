@@ -300,3 +300,31 @@ def test_provenance_records_the_filtered_variant_set(tmp_path, plink2):
     outputs = {item["role"]: item for item in record["outputs"]}
     filtered = result.variant_qc.filtered_vcf
     assert outputs["filtered_vcf"]["sha256"] == hashlib.sha256(filtered.read_bytes()).hexdigest()
+
+
+# --- Director decisions of 2026-11-21: FILTER column and work folder -----------------------
+
+
+def test_sites_marked_by_the_caller_are_counted_but_not_filtered(tmp_path, plink2):
+    vcf, sheet, _ = make_dataset(tmp_path, [("A", "G", mixed(10))] * 3, [("g", 10)])
+    lines = vcf.read_text(encoding="utf-8").splitlines()
+    lines[-1] = lines[-1].replace("\tPASS\t", "\tLowQual\t")  # the caller flagged site 3
+    lines[-2] = lines[-2].replace("\tPASS\t", "\t.\t")  # "." means no filter was applied
+    vcf.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.variant_qc.not_pass_counts == {"LowQual": 1}
+    assert result.variant_qc.n_retained == 3  # not removed for it
+    section = result.report_path.read_text(encoding="utf-8").split("## 4. Variant QC")[1]
+    assert "LowQual: 1" in section.split("## 5.")[0]
+
+
+def test_work_folder_keeps_plink_logs_but_not_the_vcf_copy(tmp_path, plink2):
+    vcf, sheet, _ = make_dataset(tmp_path, [("A", "G", mixed(10))], [("g", 10)])
+
+    result = run(tmp_path, vcf, sheet)
+
+    work = result.variant_qc.filtered_vcf.parent / (result.report_path.stem + "_work")
+    assert any(work.glob("*.log"))
+    assert not any(work.glob("*.vcf"))

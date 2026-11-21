@@ -1,0 +1,125 @@
+"""Report figures (matplotlib). They only draw values computed elsewhere.
+
+Design: small multiples, one panel per sampling group (at most 4 per row), so no colour is
+needed to tell groups apart (a real dataset can have many groups). One series colour;
+samples flagged by the check that the figure shows get a ring and their name. The report's
+tables carry the same numbers (the table view). Colours are from the reference palette of
+the dataviz guidance (light surface).
+"""
+
+import math
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")  # draw to files only, no window
+import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the backend)
+
+from sciagent.samplechecks import NO_SITES, SampleFlag, SampleRow  # noqa: E402
+
+SURFACE = "#fcfcfb"
+SERIES = "#2a78d6"
+TEXT = "#0b0b0b"
+TEXT_SECONDARY = "#52514e"
+GRID = "#e4e3df"
+COLUMNS = 4  # panels per row
+NO_GROUP = "(no group)"
+
+
+def _style(ax) -> None:
+    """Recessive axes and grid, text in text colours."""
+    ax.set_facecolor(SURFACE)
+    ax.grid(color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(TEXT_SECONDARY)
+    ax.tick_params(colors=TEXT_SECONDARY, labelsize=8)
+
+
+def _panels(n: int, title: str):
+    """A grid of n panels (at most COLUMNS per row) sharing their axes; unused panels are
+    hidden. Returns (figure, list of the n axes)."""
+    n = max(n, 1)
+    columns, rows = min(n, COLUMNS), math.ceil(n / COLUMNS)
+    fig, grid = plt.subplots(
+        rows, columns, figsize=(3.2 * columns + 0.6, 3.0 * rows + 0.4),
+        sharex=True, sharey=True, squeeze=False,
+    )  # fmt: skip
+    fig.patch.set_facecolor(SURFACE)
+    fig.suptitle(title, color=TEXT, fontsize=10, x=0.01, ha="left")
+    axes = list(grid.flat)
+    for ax in axes[n:]:
+        ax.set_visible(False)
+    return fig, axes[:n]
+
+
+def _message(ax, text: str) -> None:
+    """Write a message in the middle of an empty panel."""
+    ax.text(0.5, 0.5, text, ha="center", va="center", color=TEXT_SECONDARY, transform=ax.transAxes)
+
+
+def _mark(ax, x: list[float], y: list[float], names: list[str], ringed: set[str]) -> None:
+    """Dots for all samples; a ring and the name for the ringed ones (identity not by colour)."""
+    ax.scatter(x, y, s=28, color=SERIES, edgecolor=SURFACE, linewidth=1, zorder=3)
+    for xi, yi, name in zip(x, y, names, strict=True):
+        if name in ringed:
+            ax.scatter([xi], [yi], s=110, facecolor="none", edgecolor=TEXT, linewidth=1.2, zorder=4)
+            ax.annotate(
+                name, (xi, yi), xytext=(6, 4), textcoords="offset points", fontsize=7, color=TEXT
+            )
+
+
+def _save(fig, path: Path) -> Path:
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor=SURFACE)
+    plt.close(fig)
+    return path
+
+
+def heterozygosity_figure(
+    rows: list[SampleRow], flags: list[SampleFlag], path: Path, missingness_limit: float
+) -> Path:
+    """F against missingness, one panel per group with F values. Rings: heterozygosity flags."""
+    groups = sorted({r.group for r in rows if r.het_f is not None})
+    ringed = {f.sample for f in flags if f.check == "heterozygosity"}
+    fig, axes = _panels(len(groups), "Heterozygosity (F) against missingness, per sampling group")
+    if not groups:
+        no_sites = any(r.het_status == NO_SITES for r in rows)
+        _message(
+            axes[0], "No retained sites" if no_sites else "No sampling group could be assessed"
+        )
+    for ax, group in zip(axes, groups, strict=False):
+        mine = [r for r in rows if r.group == group and r.het_f is not None]
+        _style(ax)
+        ax.axvline(missingness_limit, color=TEXT_SECONDARY, linewidth=1, linestyle="--")
+        x, y = [r.missingness for r in mine], [r.het_f for r in mine]
+        _mark(ax, x, y, [r.sample for r in mine], ringed)
+        ax.set_title(group, color=TEXT, fontsize=9, loc="left")
+        ax.set_xlabel("missingness (retained sites)", color=TEXT_SECONDARY, fontsize=8)
+    axes[0].set_ylabel("F (negative = more heterozygous)", color=TEXT_SECONDARY, fontsize=8)
+    return _save(fig, path)
+
+
+def depth_figure(rows: list[SampleRow], flags: list[SampleFlag], path: Path) -> Path:
+    """Mean depth per sample, one panel per group, samples sorted by depth. Samples without
+    depth are left out of the panels (their table row shows a dash). Rings: missingness flags."""
+    with_depth = [r for r in rows if not math.isnan(r.mean_depth)]
+    groups = sorted({r.group or NO_GROUP for r in with_depth})
+    ringed = {f.sample for f in flags if f.check == "missingness"}
+    title = "Mean read depth per sample (retained sites), per sampling group"
+    fig, axes = _panels(len(groups), title)
+    if not groups:
+        _message(axes[0], "No depth values (no retained sites or no DP)")
+    for ax, group in zip(axes, groups, strict=False):
+        in_group = [r for r in with_depth if (r.group or NO_GROUP) == group]
+        mine = sorted(in_group, key=lambda r: r.mean_depth)
+        _style(ax)
+        x, y = [r.mean_depth for r in mine], list(range(1, len(mine) + 1))
+        _mark(ax, x, y, [r.sample for r in mine], ringed)
+        ax.set_title(group, color=TEXT, fontsize=9, loc="left")
+        ax.set_xlabel("mean depth (reads)", color=TEXT_SECONDARY, fontsize=8)
+        ax.set_xlim(left=0)  # depth is a magnitude: start at 0, so small differences look small
+    axes[0].set_ylabel("samples, sorted by depth", color=TEXT_SECONDARY, fontsize=8)
+    return _save(fig, path)
