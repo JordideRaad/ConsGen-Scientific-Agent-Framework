@@ -43,7 +43,7 @@ THRESHOLD_RANGES = {
     "king_third_degree_min": (0, 0.5),
     "min_replicate_concordance": (0, 1),  # a share of genotypes
     "extreme_kinship_median": (-1, 0.5),  # KING-robust kinship can be negative
-    "min_group_size": (1, None),  # a number of samples
+    "min_group_size": (1, None),  # a number of individuals (replicates count once)
 }
 
 

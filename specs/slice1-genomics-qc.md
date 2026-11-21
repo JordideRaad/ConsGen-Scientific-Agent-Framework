@@ -233,7 +233,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 2. Compute sample missingness on these sites.
 3. Compute the site filters using only samples with missingness at or below T6:
    site call rate (T3), minor allele frequency (T4), heterozygote excess per sampling
-   group (T5, tested only in groups of at least T12 samples) and maximum mean site depth
+   group (T5, tested only in groups of at least T12 individuals) and maximum mean site depth
    (T2). Record the sites removed by each filter, in order.
 4. Run all sample and pair checks on the retained sites, using all samples. No sample is
    ever removed from the output (CLAUDE.md rule 4); leaving a sample out of the site
@@ -268,7 +268,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T9 | KING degree bins | 0.354 / 0.177 / 0.0884 / 0.0442 | Manichaikul et al. 2010 (Bioinformatics 26:2867). STANDARD |
 | T10 | Replicate concordance: share of identical non-missing genotypes | ≥ 0.95 counts as the same individual | ASSUMPTION; used together with KING |
 | T11 | Extreme kinship pattern: median kinship to all other samples | < −0.05 | ASSUMPTION; weakest value, no published basis |
-| T12 | Minimum sampling group size for HWE and heterozygosity checks | 5 | ASSUMPTION |
+| T12 | Minimum sampling group size for HWE and heterozygosity checks, in individuals (replicates count once) | 5 | ASSUMPTION for the value; counting individuals is a DECISION (director, 2026-11-21) |
 
 The cited sources were given from memory and are accepted as correct for now
 (ASSUMPTION, director, spec review 2026-11-20). Verify each reference and the exact value it
