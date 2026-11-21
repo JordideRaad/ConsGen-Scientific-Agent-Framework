@@ -29,6 +29,8 @@ packages = ["src/sciagent"]
 testpaths = ["tests"]
 # -rs lists every skipped test with its reason, so a missing tool is never hidden.
 addopts = "-rs"
+# tskit 1.0.4 sets array shapes in a way numpy 2.5 deprecates; harmless, not our code.
+filterwarnings = ["ignore:Setting the shape on a NumPy array:DeprecationWarning:tskit"]
 
 [tool.ruff]
 line-length = 100
