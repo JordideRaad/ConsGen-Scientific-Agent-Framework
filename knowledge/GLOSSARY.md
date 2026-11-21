@@ -97,19 +97,19 @@ Entry format:
 ### KING-robust kinship
 **Definition:** A kinship coefficient estimated from genotypes by the KING-robust method, which stays usable when samples come from different populations. Expected values: about 0.5 for two samples of the same individual, 0.25 for first-degree relatives (parent-offspring, full sibs), 0.125 for second degree, 0 for unrelated individuals; values below 0 occur for samples from different populations. Computed by PLINK 2 (`--make-king-table`) on the retained sites.
 **Not to be confused with:** Relatedness (r, about twice the kinship coefficient); pedigree kinship (expected from the pedigree, Slice 2); F_HOM (a property of one sample, not of a pair).
-**Source:** Manichaikul et al. 2010 (Bioinformatics 26:2867); PLINK 2. Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** Manichaikul et al. 2010 (Bioinformatics 26:2867); PLINK 2. Approved by the director, 2026-11-21.
 
 ### Degree bin
 **Definition:** The class of relationship a KING-robust kinship value indicates, using the thresholds T9: duplicate (same individual), first degree, second degree, third degree, unrelated; or "not assessed" when the kinship could not be computed.
 **Not to be confused with:** A confirmed relationship: realised kinship varies around its expected value, so a true half-sib pair can fall in the third-degree bin.
-**Source:** Manichaikul et al. 2010 (STANDARD). Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** Manichaikul et al. 2010 (STANDARD). Approved by the director, 2026-11-21.
 
 ### Genotype concordance
 **Definition:** For two samples, the share of identical genotypes among the retained sites where both are called (after the depth mask). Used as a second, independent line of evidence for declared replicates and duplicate-level pairs (T10).
 **Not to be confused with:** KING-robust kinship, which is about 0.5 for duplicates but is a different statistic; concordance can be lowered by genotype-call errors even for true replicates.
-**Source:** DECISION (spec, G-Q9; director, 2026-11-20). Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** DECISION (spec, G-Q9; director, 2026-11-20). Approved by the director, 2026-11-21.
 
 ### Extreme kinship pattern
 **Definition:** A sample whose median KING-robust kinship to the other samples of its own sampling group (declared replicates left out) is below T11. A "needs review" flag: it can reflect contamination or a sample from another population, but also chance (about 5% of unrelated samples on simulated data at T11 = −0.05).
 **Not to be confused with:** A heterozygosity outlier (based on F_HOM, one sample at a time).
-**Source:** DECISION (director, 2026-11-21). Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** DECISION (director, 2026-11-21). Approved by the director, 2026-11-21.

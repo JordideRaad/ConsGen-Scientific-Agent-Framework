@@ -6,7 +6,7 @@ pairs, plus a kinship figure.
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-21)
 
 - [ ] KING-robust kinship via PLINK 2 for all pairs, classified into the T9 degree bins
 - [ ] Genotype concordance is computed for declared replicate pairs and for any duplicate-level pair
