@@ -1,0 +1,180 @@
+"""Ticket 06: pair checks (KING-robust kinship, concordance, the four pair flags), through
+the QC run seam. Thresholds are the defaults: T9 bins 0.354 / 0.177 / 0.0884 / 0.0442
+(Manichaikul et al. 2010), T10 concordance 0.95, T11 median kinship -0.05.
+
+Relatives are built allele by allele: each child takes one random allele from each parent
+at every site (no linkage), so its expected kinship with each parent is 0.25.
+"""
+
+import json
+
+import numpy as np
+from conftest import DEFAULT_CONFIG, write_dataset
+
+from sciagent.qc import run_qc
+
+N_SITES = 1500
+
+
+def founders(rng, n, n_sites=N_SITES, p=None):
+    """Haplotypes (sites x n x 2) of unrelated individuals; ALT frequency p per site."""
+    p = rng.uniform(0.2, 0.8, size=n_sites) if p is None else p
+    return (rng.random((n_sites, n, 2)) < p[:, None, None]).astype(int), p
+
+
+def child(rng, father, mother):
+    """One allele from each parent at every site: haplotypes (sites x 2)."""
+    sites = np.arange(len(father))
+    from_father = father[sites, rng.integers(0, 2, len(father))]
+    from_mother = mother[sites, rng.integers(0, 2, len(mother))]
+    return np.column_stack([from_father, from_mother])
+
+
+def counts(haps):
+    """ALT allele counts (sites x individuals) from haplotypes (sites x individuals x 2)."""
+    return haps.sum(axis=2)
+
+
+def set_individual(sheet, sample, individual):
+    """Declare `sample` as a library of `individual` in the sample sheet."""
+    text = sheet.read_text(encoding="utf-8").replace(
+        f"{sample},{sample},", f"{sample},{individual},"
+    )
+    sheet.write_text(text, encoding="utf-8")
+
+
+def run(folder, vcf, sheet):
+    return run_qc(vcf, sheet, DEFAULT_CONFIG, folder / "out")
+
+
+def pair(result, a, b):
+    return next(p for p in result.pair_checks.pairs if {p.sample_a, p.sample_b} == {a, b})
+
+
+def flags(result, check):
+    return [f for f in result.pair_checks.flags if f.check == check]
+
+
+def family_dataset(tmp_path, seed=1):
+    """Group g: 20 unrelated founders g1..g20 and a child g21 of g1 and g2."""
+    rng = np.random.default_rng(seed)
+    haps, _ = founders(rng, 20)
+    kid = child(rng, haps[:, 0], haps[:, 1])
+    genotypes = np.column_stack([counts(haps), kid.sum(axis=1)])
+    return write_dataset(tmp_path, [("g", 21)], genotypes)
+
+
+def test_degree_bins_known_answer(tmp_path, plink2):
+    vcf, sheet = family_dataset(tmp_path)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert pair(result, "g1", "g21").degree == "first degree"  # parent and child
+    assert pair(result, "g2", "g21").degree == "first degree"
+    assert pair(result, "g1", "g2").degree == "unrelated"  # the two parents
+    assert 0.177 <= pair(result, "g1", "g21").kinship <= 0.354
+
+
+def test_declared_replicates_match(tmp_path, plink2):
+    # g22 is a second library of g1: identical genotypes, declared in the sheet.
+    rng = np.random.default_rng(2)
+    haps, _ = founders(rng, 21)
+    genotypes = np.column_stack([counts(haps), counts(haps)[:, 0]])
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], genotypes)
+    set_individual(sheet, "g22", "g1")
+
+    result = run(tmp_path, vcf, sheet)
+
+    replicate = pair(result, "g1", "g22")
+    assert replicate.degree == "duplicate"
+    assert replicate.concordance == 1.0
+    assert flags(result, "duplicate") == []  # declared, so not a finding
+    assert flags(result, "replicate discordance") == []
+
+
+def test_undeclared_duplicate_is_a_finding(tmp_path, plink2):
+    # g22 has the same genotypes as g1 but its own individual_id: one individual entered twice.
+    rng = np.random.default_rng(3)
+    haps, _ = founders(rng, 21)
+    genotypes = np.column_stack([counts(haps), counts(haps)[:, 0]])
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    found = flags(result, "duplicate")
+    assert [(f.sample_a, f.sample_b) for f in found] == [("g1", "g22")]
+    assert found[0].kind == "finding"
+
+
+def test_declared_replicates_that_do_not_match_are_a_finding(tmp_path, plink2):
+    # g2 is declared a second library of g1, but its genotypes are another individual's.
+    rng = np.random.default_rng(4)
+    haps, _ = founders(rng, 21)
+    vcf, sheet = write_dataset(tmp_path, [("g", 21)], counts(haps))
+    set_individual(sheet, "g2", "g1")
+
+    result = run(tmp_path, vcf, sheet)
+
+    found = flags(result, "replicate discordance")
+    assert [(f.sample_a, f.sample_b) for f in found] == [("g1", "g2")]
+    assert found[0].kind == "finding"
+
+
+def test_close_relatives_across_sampling_groups_need_review(tmp_path, plink2):
+    # Group a: 20 founders. Group b: 20 founders and a child of a1 and a2 (b21).
+    rng = np.random.default_rng(5)
+    a, p = founders(rng, 20)
+    b, _ = founders(rng, 20, p=p)
+    kid = child(rng, a[:, 0], a[:, 1])
+    genotypes = np.column_stack([counts(a), counts(b), kid.sum(axis=1)])
+    vcf, sheet = write_dataset(tmp_path, [("a", 20), ("b", 21)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    found = flags(result, "relatives across sampling groups")
+    assert {(f.sample_a, f.sample_b) for f in found} == {("a1", "b21"), ("a2", "b21")}
+    assert {f.kind for f in found} == {"needs review"}
+
+
+def test_close_relatives_within_a_group_are_listed_not_flagged(tmp_path, plink2):
+    vcf, sheet = family_dataset(tmp_path)
+
+    result = run(tmp_path, vcf, sheet)
+
+    listed = {(p.sample_a, p.sample_b) for p in result.pair_checks.listed}
+    assert listed == {("g1", "g21"), ("g2", "g21")}
+    assert result.pair_checks.flags == []
+
+
+def test_a_sample_with_strongly_negative_kinship_to_all_needs_review(tmp_path, plink2):
+    # g21 comes from a population with opposite allele frequencies (1 - p at every site), so
+    # its KING-robust kinship with every other sample is strongly negative.
+    rng = np.random.default_rng(6)
+    haps, p = founders(rng, 20)
+    stranger, _ = founders(rng, 1, p=1 - p)
+    vcf, sheet = write_dataset(
+        tmp_path, [("g", 21)], np.column_stack([counts(haps), counts(stranger)])
+    )
+
+    result = run(tmp_path, vcf, sheet)
+
+    found = flags(result, "extreme kinship pattern")
+    assert [f.sample_a for f in found] == ["g21"]
+    assert found[0].value < -0.05
+    assert found[0].kind == "needs review"
+
+
+def test_report_section_6_figure_and_provenance(tmp_path, plink2):
+    vcf, sheet = family_dataset(tmp_path)
+
+    result = run(tmp_path, vcf, sheet)
+
+    text = result.report_path.read_text(encoding="utf-8")
+    section = text.split("## 6. Relatedness")[1].split("## 7.")[0]
+    assert "not yet implemented" not in section.lower()
+    assert "g1" in section and "g21" in section and "first degree" in section
+    figure = result.pair_checks.figure
+    assert figure.exists() and f"]({figure.name})" in section
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    assert "figure_kinship" in {item["role"] for item in record["outputs"]}
+    assert "relatedness" not in result.checks_not_run

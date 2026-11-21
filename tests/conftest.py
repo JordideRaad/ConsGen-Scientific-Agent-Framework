@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -58,3 +59,44 @@ def tiny_inputs(tmp_path):
     sheet = inputs / "samples.csv"
     sheet.write_text(TINY_SHEET, encoding="utf-8")
     return {"vcf": vcf, "sheet": sheet, "config": DEFAULT_CONFIG, "out": tmp_path / "out"}
+
+
+# --- Hand-made datasets from genotype arrays (sample and pair checks) ---------------
+
+HEADER = (
+    "##fileformat=VCFv4.2\n"
+    '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
+    '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">\n'
+)
+CODE = {0: "0/0", 1: "0/1", 2: "1/1", -1: "./."}
+
+
+def write_dataset(folder, groups, genotypes, depths=None):
+    """Write a VCF and sheet. groups: [(name, n individuals)]; genotypes: sites x samples
+    array of ALT counts (0, 1, 2, or -1 for missing); depths: same shape (default 10)."""
+    samples, rows = [], []
+    for group, n in groups:
+        for k in range(1, n + 1):
+            samples.append(f"{group}{k}")
+            rows.append(f"{group}{k},{group}{k},{group},unknown,b1")
+    genotypes = np.asarray(genotypes)
+    depths = np.full(genotypes.shape, 10) if depths is None else np.asarray(depths)
+    lines = [
+        HEADER + "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(samples)
+    ]
+    for i in range(genotypes.shape[0]):
+        cells = [f"{CODE[int(g)]}:{int(d)}" for g, d in zip(genotypes[i], depths[i], strict=True)]
+        lines.append(f"1\t{(i + 1) * 100}\t.\tA\tG\t.\tPASS\t.\tGT:DP\t" + "\t".join(cells))
+    vcf, sheet = folder / "data.vcf", folder / "samples.csv"
+    vcf.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    sheet.write_text(
+        "sample_id,individual_id,sampling_group,sex,batch\n" + "\n".join(rows) + "\n",
+        encoding="utf-8",
+    )
+    return vcf, sheet
+
+
+def hwe_genotypes(rng, n_samples, n_sites, low=0.2, high=0.8):
+    """Random genotypes in Hardy-Weinberg proportions, ALT frequency between low and high."""
+    p = rng.uniform(low, high, size=(n_sites, 1))
+    return rng.binomial(2, p, size=(n_sites, n_samples))
