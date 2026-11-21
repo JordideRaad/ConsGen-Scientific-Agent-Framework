@@ -123,6 +123,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         thresholds=thresholds,
         tools=tools,
         started=started,
+        outputs={"filtered_vcf": variant_qc.filtered_vcf},
     )
     return QcResult(
         sample_missingness=sample_missingness,

@@ -24,11 +24,13 @@ class VcfData:
     """Genotypes from a VCF.
 
     samples: sample names, in VCF column order (one name per sequenced library).
-    chrom, pos, ref, alt: one entry per site (row of the VCF).
+    chrom, pos, ref, alt, ids, qual, filter, info: one entry per site (row of the VCF),
+        as text exactly as in the file (except pos, a number).
     genotypes: integer array of shape (sites, samples, 2) with the two allele indices of each
         diploid genotype (0 = REF, 1 = first ALT, ...). A missing genotype is (-1, -1).
     depths: integer array of shape (sites, samples) with the read depth (FORMAT/DP) of
         each genotype, or -1 where the VCF gives no DP value.
+    meta: the '##' header lines, in order.
     """
 
     samples: list[str]
@@ -38,6 +40,11 @@ class VcfData:
     alt: list[str]
     genotypes: np.ndarray
     depths: np.ndarray
+    ids: list[str]
+    qual: list[str]
+    filter: list[str]
+    info: list[str]
+    meta: list[str]
 
 
 class VcfFormatError(QcInputError):
@@ -128,11 +135,15 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
     """Parse the lines of an open VCF file (see read_vcf)."""
     samples: list[str] | None = None
     chrom, pos, ref, alt, genotype_rows, depth_rows = [], [], [], [], [], []
+    ids, qual, filters, info, meta = [], [], [], [], []
 
     for line_number, line in enumerate(handle, start=1):
         line = line.rstrip("\r\n")
-        if line.startswith("##") or not line:
-            continue  # meta-information lines and blank lines
+        if line.startswith("##"):
+            meta.append(line)  # meta-information line
+            continue
+        if not line:
+            continue  # blank line
         fields = line.split("\t")
         if line.startswith("#CHROM"):
             if samples is not None:
@@ -190,6 +201,10 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
         pos.append(position)
         ref.append(fields[3])
         alt.append(fields[4])
+        ids.append(fields[2])
+        qual.append(fields[5])
+        filters.append(fields[6])
+        info.append(fields[7])
         genotype_rows.append(row)
         depth_rows.append(depth_row)
 
@@ -200,4 +215,7 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
 
     genotypes = np.array(genotype_rows, dtype=np.int8).reshape(len(genotype_rows), len(samples), 2)
     depths = np.array(depth_rows, dtype=np.int32).reshape(len(depth_rows), len(samples))
-    return VcfData(samples, chrom, np.array(pos, dtype=np.int64), ref, alt, genotypes, depths)
+    return VcfData(
+        samples, chrom, np.array(pos, dtype=np.int64), ref, alt, genotypes, depths,
+        ids, qual, filters, info, meta,
+    )  # fmt: skip

@@ -70,7 +70,8 @@ class SheetValidation:
         sample in both the sheet and the VCF.
     too_small_groups: sampling groups with fewer individuals than the minimum group size;
         their HWE and heterozygosity checks are "too small to assess".
-    sex_normalised: 'as written -> normalised' -> how many rows were normalised.
+    sex_normalised: 'as written -> normalised' -> how many samples in the VCF had their
+        sex value normalised.
     sex_counts, batch_counts: how often each value occurs among the samples in the VCF
         (empty when the column is absent).
     """
@@ -168,9 +169,6 @@ def validate_sample_sheet(
                 result.findings.append(SheetFinding("empty sex", where))
             elif r.sex not in ALLOWED_SEX:
                 result.findings.append(SheetFinding("invalid sex", f"{where}: '{r.sex}'"))
-            elif r.sex != r.sex_as_written:
-                change = f"{r.sex_as_written} -> {r.sex}"
-                result.sex_normalised[change] = result.sex_normalised.get(change, 0) + 1
         if "batch" in sheet.optional_columns and not r.batch:
             result.findings.append(SheetFinding("empty batch", where))
 
@@ -220,6 +218,12 @@ def validate_sample_sheet(
     # 5. Summaries of the optional columns, over the analysed samples.
     if "sex" in sheet.optional_columns:
         result.sex_counts = dict(sorted(Counter(r.sex for r in analysed_rows if r.sex).items()))
+        normalised = Counter(
+            f"{r.sex_as_written} -> {r.sex}"
+            for r in analysed_rows
+            if r.sex in ALLOWED_SEX and r.sex != r.sex_as_written
+        )
+        result.sex_normalised = dict(sorted(normalised.items()))
     if "batch" in sheet.optional_columns:
         result.batch_counts = dict(
             sorted(Counter(r.batch for r in analysed_rows if r.batch).items())

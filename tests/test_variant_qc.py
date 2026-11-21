@@ -260,12 +260,12 @@ def test_filtered_vcf_keeps_the_input_id_qual_filter_info_and_contigs(tmp_path, 
 
 
 def test_depth_baseline_ignores_sites_without_any_depth(tmp_path, plink2):
-    # Two sites at depth 10, one at depth 25 and three with no DP at all (they fail the
+    # Two sites at depth 10, one at depth 15 and three with no DP at all (they fail the
     # call rate). The baseline is the median over sites that have depth: 10, so the
-    # depth-25 site is kept (25 < 2 x 10). Counting the no-DP sites as depth 0 would give
-    # a median of (0, 0, 0, 10, 10, 25) = 5 and wrongly remove it (25 > 2 x 5).
+    # depth-15 site is kept (15 < 2 x 10). Counting the no-DP sites as depth 0 would give
+    # a median of (0, 0, 0, 10, 10, 15) = 5 and wrongly remove it (15 > 2 x 5).
     no_depth = ["./.:."] * 10
-    deep = [g.replace(":10", ":25") for g in mixed(10)]
+    deep = [g.replace(":10", ":15") for g in mixed(10)]
     sites = [("A", "G", mixed(10))] * 2 + [("A", "G", deep)] + [("A", "G", no_depth)] * 3
     vcf, sheet, _ = make_dataset(tmp_path, sites, [("g", 10)])
 

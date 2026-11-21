@@ -141,7 +141,8 @@ def _variant_qc(r: ReportInputs) -> list[str]:
     if v.left_out_of_site_statistics:
         lines += [
             "",
-            "Samples left out of the site statistics (still checked in sections 5 and 6):",
+            "Samples left out of the site statistics (every sample is still checked by the "
+            "sample and pair checks):",
             "",
             "| Sample | Reason |",
             "|---|---|",
@@ -175,7 +176,11 @@ def _choices(r: ReportInputs) -> list[str]:
         "PLINK 2 `--missing`.",
         "- DECISION (director, 2026-11-21): half-call genotypes (one allele missing) are "
         "refused, as PLINK 2 does by default (`--vcf-half-call error`).",
-        "- STANDARD: a biallelic SNP has one REF and one ALT base (A, C, G or T).",
+        "- STANDARD (as PLINK 2 --snps-only just-acgt --max-alleles 2): a biallelic SNP has "
+        "one REF and one ALT base (A, C, G or T).",
+        "- T12 for the heterozygote-excess test counts the individuals actually tested "
+        "(after T6 exclusions), so a group can be large enough in section 3 but not tested "
+        "in section 4.",
         "- DECISION (spec review, 2026-11-20): genotypes with DP below T1, or without DP, "
         "are set to missing.",
         "- DECISION (spec, G-Q8): site statistics leave out samples with missingness above "
@@ -190,7 +195,8 @@ def _choices(r: ReportInputs) -> list[str]:
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
         "- DECISION (director, 2026-11-21): sampling-group size (T12) counts "
         "individuals, so declared replicates count once.",
-        "- Thresholds loaded from the config (most not yet used in this version); their labels "
+        "- Thresholds from the config. This version uses T1 to T6 and T12; the others are "
+        "loaded but not yet used. Their labels "
         "are in the spec's threshold table:",
         "",
         "| Threshold | Value |",
