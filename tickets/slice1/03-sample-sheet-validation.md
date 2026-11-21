@@ -5,7 +5,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-21)
 
 - [ ] Samples in the VCF but not in the sheet, and in the sheet but not in the VCF, are listed
 - [ ] Empty and duplicated `sample_id` values are reported

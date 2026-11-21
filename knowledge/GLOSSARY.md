@@ -52,14 +52,14 @@ Entry format:
 ### Parent-offspring pair
 **Definition:** Two individuals where one is a parent of the other. Expected kinship coefficient 0.25 (first degree); every offspring carries exactly one allele from each parent at each site.
 **Not to be confused with:** Full-sib pair, which has the same expected kinship (0.25) but can be told apart because siblings may share zero alleles identical by descent at a site, while a parent and offspring always share one.
-**Source:** Standard pedigree relationship (e.g. Manichaikul et al. 2010 for kinship degrees). Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** Standard pedigree relationship (e.g. Manichaikul et al. 2010 for kinship degrees). Approved by the director, 2026-11-21.
 
 ### Full-sib pair
 **Definition:** Two individuals with the same father and the same mother. Expected kinship coefficient 0.25 (first degree), with realised values varying around it because of recombination.
 **Not to be confused with:** Parent-offspring pair (same expected kinship, different sharing pattern); Half-sib pair (one shared parent).
-**Source:** Standard pedigree relationship. Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** Standard pedigree relationship. Approved by the director, 2026-11-21.
 
 ### Half-sib pair
 **Definition:** Two individuals that share exactly one parent. Expected kinship coefficient 0.125 (second degree), with realised values varying around it. In the Slice 1 simulation the shared parent is the father (paternal half-sibs).
 **Not to be confused with:** Full-sib pair (both parents shared).
-**Source:** Standard pedigree relationship. Proposed by Claude, 2026-11-21; awaiting director approval.
+**Source:** Standard pedigree relationship. Approved by the director, 2026-11-21.
