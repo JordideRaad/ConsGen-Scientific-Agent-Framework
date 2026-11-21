@@ -18,19 +18,23 @@ SIM_CONFIG = REPO_ROOT / "config" / "sim_default.toml"
 QC_CONFIG = REPO_ROOT / "config" / "qc_default.toml"
 
 
-def _small_config(tmp_path, **changes):
-    """The default simulation config with some values changed, for fast tests."""
-    small = {"individuals_per_population": 8, "n_chromosomes": 2, "snps_per_chromosome": 300}
-    small.update(changes)
+def _changed_config(tmp_path, name="sim_changed.toml", **changes):
+    """The default simulation config with the given settings changed (all must exist)."""
     lines = []
     for line in SIM_CONFIG.read_text(encoding="utf-8").splitlines():
         key = line.split("=")[0].strip()
-        lines.append(f"{key} = {small[key]}" if key in small else line)
-    unused = set(small) - {line.split("=")[0].strip() for line in lines}
+        lines.append(f"{key} = {changes[key]}" if key in changes else line)
+    unused = set(changes) - {line.split("=")[0].strip() for line in lines}
     assert not unused, f"settings not in the default config: {unused}"
-    path = tmp_path / "sim_small.toml"
+    path = tmp_path / name
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
+
+
+def _small_config(tmp_path, **changes):
+    """The default config made small (8 individuals per population, 2 x 300 SNPs) for fast tests."""
+    small = {"individuals_per_population": 8, "n_chromosomes": 2, "snps_per_chromosome": 300}
+    return _changed_config(tmp_path, "sim_small.toml", **(small | changes))
 
 
 def _depths_and_alt_reads(vcf_path):
@@ -126,22 +130,15 @@ def full_dataset(tmp_path_factory):
     24 parent-offspring, 6 full-sib and 9 half-sib pairs), so that the share of pairs in
     each KING bin is measured on enough pairs to mean something."""
     folder = tmp_path_factory.mktemp("full")
-    config = folder / "sim_full.toml"
-    text = (
-        SIM_CONFIG.read_text(encoding="utf-8")
-        .replace("mean_depth = 15.0", "mean_depth = 30.0")
-        .replace("full_sib_families = 1 ", "full_sib_families = 2 ")
-        .replace("half_sib_pairs = 1 ", "half_sib_pairs = 3 ")
-    )
-    assert "full_sib_families = 2 " in text and "half_sib_pairs = 3 " in text
-    config.write_text(text, encoding="utf-8")
+    config = _changed_config(folder, mean_depth=30.0, full_sib_families=2, half_sib_pairs=3)
     return simulate(config, seed=4, out_dir=folder / "sim")
 
 
-def test_groups_differ_by_the_target_amount(full_dataset):
-    # Hudson's F_ST between each pair of groups, on the true (simulated) genotypes, is in
-    # the target range (spec: about 0.05 to 0.10).
-    fst = json.loads(full_dataset.truth.read_text(encoding="utf-8"))["true_fst"]
+def test_groups_differ_by_the_target_amount(tmp_path):
+    # The unmodified default config: Hudson's F_ST between each pair of groups, on the
+    # true genotypes of unrelated founders, is in the target range (spec: 0.05 to 0.10).
+    result = simulate(SIM_CONFIG, seed=4, out_dir=tmp_path / "sim")
+    fst = json.loads(result.truth.read_text(encoding="utf-8"))["true_fst"]
     assert len(fst) == 3  # three pairs of groups
     for pair, value in fst.items():
         assert 0.05 <= value <= 0.10, pair
@@ -268,8 +265,10 @@ def test_replicates_have_the_same_true_genotypes_and_nearly_the_same_calls(tmp_p
         both_called = ~missing[:, a] & ~missing[:, b]
         concordance = (called[both_called, a] == called[both_called, b]).mean()
         # Independent reads at mean depth 15 disagree only where one library's reads
-        # happen to miss an allele; that is a few percent of sites at most.
-        assert concordance > 0.9
+        # happen to miss an allele: measured at about 0.98 before any depth mask, above
+        # T10 = 0.95. PARAMETER (test pass mark): 0.95, the same as T10, so planted
+        # replicates are expected to count as the same individual in ticket 06.
+        assert concordance >= 0.95
 
 
 def test_impossible_pedigree_design_is_refused(tmp_path):
@@ -294,7 +293,7 @@ def _king_table(vcf, prefix):
     return table
 
 
-# Pass marks for the KING test (PARAMETER; DECISION, director, 2026-11-21). Realised
+# Pass marks for the KING test: PARAMETERs whose values the director set (2026-11-21). Realised
 # relatedness varies around its expected value, so not every pair lands in its bin.
 MIN_SHARE_IN_BIN = {"replicate": 1.0, "parent-offspring": 0.9, "full-sib": 0.9, "half-sib": 0.7}
 # Degree bins (T9, Manichaikul et al. 2010): duplicate > 0.354, first degree 0.177 to
@@ -326,3 +325,25 @@ def test_king_places_simulated_relatives_in_the_expected_degree_bins(
         share_in_bin = ((values >= low) & (values <= high)).mean()
         assert share_in_bin >= MIN_SHARE_IN_BIN[relation], (relation, values.round(3))
         assert low <= values.mean() <= high, (relation, values.mean())
+
+
+def test_sampled_parents_have_their_sex_in_the_sample_sheet(tmp_path):
+    result = simulate(_small_config(tmp_path), seed=1, out_dir=tmp_path / "sim")
+    truth = _truth(result)
+    with open(result.sample_sheet, encoding="utf-8", newline="") as handle:
+        sex = {row["individual_id"]: row["sex"] for row in csv.DictReader(handle)}
+
+    fathers = {p["father"] for p in truth["pedigree"] if p["father"]}
+    mothers = {p["mother"] for p in truth["pedigree"] if p["mother"]}
+    sampled = {p["individual_id"] for p in truth["pedigree"] if p["sampled"]}
+    for individual in sampled:
+        expected = "M" if individual in fathers else "F" if individual in mothers else "unknown"
+        assert sex[individual] == expected, individual
+
+
+def test_no_families_need_no_offspring_setting(tmp_path):
+    config = _small_config(tmp_path, full_sib_families=0, offspring_per_family=0)
+
+    result = simulate(config, seed=1, out_dir=tmp_path / "sim")
+
+    assert not [r for r in _truth(result)["relationships"] if r["relation"] == "full-sib"]

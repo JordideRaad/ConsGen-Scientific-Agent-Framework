@@ -11,7 +11,7 @@ n_chromosomes = 20                 # DECISION (director, 2026-11-21): 20 x 1 Mor
 chromosome_length = 6_000_000      # base pairs per chromosome
 snps_per_chromosome = 500          # biallelic SNPs kept per chromosome (20 x 500 = 10,000)
 
-# Relatives and replicates (DECISION G-Q14). Relatives are counted inside
+# Relatives and replicates (kinds: DECISION G-Q14; numbers: PARAMETER). Relatives are counted inside
 # individuals_per_population; the rest of each population is unrelated founders.
 full_sib_families = 1             # per population: two sampled parents and their offspring
 offspring_per_family = 2          # sampled offspring per full-sib family

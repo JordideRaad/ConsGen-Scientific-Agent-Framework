@@ -318,10 +318,10 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
   2026-11-21). 25 individuals per group, about 10,000
   SNPs over 20 chromosomes of about 1 Morgan each (recombination rate 1.7e-7 per bp; DECISION,
   director, 2026-11-21) (all PARAMETER, in the simulation config).
-- Known relatives: parent-offspring, full-sib and half-sib pairs within groups. Built
-  either with msprime's fixed-pedigree model or, if that cannot be combined cleanly with the
-  three-group demography, by Mendelian transmission with recombination from simulated
-  founders in our own code (ASSUMPTION, see Further Notes).
+- Known relatives: parent-offspring, full-sib and half-sib pairs within groups, built
+  with msprime's fixed-pedigree model (it combines cleanly with the three-group
+  demography; ticket 08). Design per population: full-sib families with sampled parents,
+  paternal half-sib pairs, unrelated founders (ASSUMPTION; counts are PARAMETERs).
 - Four declared replicate pairs.
 - Read level: per genotype, depth drawn from a negative binomial (mean about 15,
   PARAMETER), reads per allele drawn from the true genotype with a small sequencing error

@@ -66,11 +66,15 @@ POSITIVE_SETTINGS = [
     "mutation_rate",
     "mean_depth",
     "depth_dispersion",
-    "offspring_per_family",
 ]
 
 # Settings that may be zero but not negative (numbers of families, pairs, replicates).
-NON_NEGATIVE_SETTINGS = ["full_sib_families", "half_sib_pairs", "replicate_pairs"]
+NON_NEGATIVE_SETTINGS = [
+    "full_sib_families",
+    "offspring_per_family",
+    "half_sib_pairs",
+    "replicate_pairs",
+]
 
 # PLINK 2 assumes human chromosomes by default, where 23 to 26 are X, Y, XY and MT, so
 # simulated autosomes are numbered 1 to 22 at most.
@@ -129,6 +133,8 @@ def load_sim_config(path: Path) -> dict:
     for name in NON_NEGATIVE_SETTINGS:
         if settings[name] < 0:
             raise problem(f"{name} must be 0 or more, got {settings[name]}")
+    if settings["full_sib_families"] > 0 and settings["offspring_per_family"] == 0:
+        raise problem("offspring_per_family must be at least 1 when full_sib_families > 0")
     related = _related_per_population(settings)
     if related > settings["individuals_per_population"]:
         raise problem(
@@ -178,6 +184,11 @@ def _pedigree_plan(settings: dict) -> list[PlannedIndividual]:
     Per population: full-sib families (two sampled parents and their sampled offspring),
     half-sib pairs (two sampled offspring with the same unsampled father and different
     unsampled mothers), then unrelated founders up to individuals_per_population.
+    ASSUMPTION: this design (sampled full-sib parents, paternal half-sibs, founders
+    unrelated within the pedigree) is a simple test design, not a model of a real
+    breeding population. The numbers of families and pairs are PARAMETERs in the config.
+    ASSUMPTION (ticket 08): relatives come from msprime's fixed-pedigree model, so the
+    fallback of our own Mendelian code was not needed.
     Sampled individuals are named <population>_01, _02, ...; unsampled parents are named
     <population>_sire<k> and <population>_dam<k>.
     """
@@ -355,7 +366,8 @@ def _simulate_reads(alt_counts: np.ndarray, settings: dict, rng: np.random.Gener
 
 def _true_fst(tree_sequences: list, settings: dict) -> dict[str, float]:
     """Hudson's F_ST between each pair of populations, on the true genotypes of the SNPs
-    written to the VCF.
+    written to the VCF, using only founders (sampled individuals without parents in the
+    pedigree), so that relatives do not inflate it.
 
     DECISION (director, 2026-11-21): Hudson et al. (1992), F_ST = 1 - pi_within / pi_between,
     where pi_within is the mean nucleotide diversity of the two groups and pi_between their
@@ -368,12 +380,22 @@ def _true_fst(tree_sequences: list, settings: dict) -> dict[str, float]:
     pairs = list(combinations(range(len(names)), 2))
     within, between = [], []  # one row per chromosome, one column per pair of groups
     for ts in tree_sequences:
-        sets = [ts.samples(population=p) for p in _group_population_ids(ts, names)]
+        sets = [_founder_nodes(ts, p) for p in _group_population_ids(ts, names)]
         diversity = ts.diversity(sets, mode="site")
         within.append([(diversity[a] + diversity[b]) / 2 for a, b in pairs])
         between.append(ts.divergence(sets, indexes=pairs, mode="site"))
     fst = 1 - np.mean(within, axis=0) / np.mean(between, axis=0)
     return {f"{names[a]}-{names[b]}": float(v) for (a, b), v in zip(pairs, fst, strict=True)}
+
+
+def _founder_nodes(ts, population: int) -> list[int]:
+    """Sample nodes of one population whose individual has no parents in the pedigree."""
+    nodes = []
+    for node in ts.samples(population=population):
+        parents = ts.individual(ts.node(node).individual).parents
+        if all(parent == -1 for parent in parents):  # -1 means "no parent recorded"
+            nodes.append(node)
+    return nodes
 
 
 def _group_population_ids(ts, names: list[str]) -> list[int]:
@@ -457,8 +479,8 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
     individuals = [p for p in plan if p.sampled]
     replicate_rows = rng.choice(len(individuals), size=settings["replicate_pairs"], replace=False)
     samples, columns, replicates = [], [], []
-    for row, person in enumerate(individuals):
-        libraries = ["L1", "L2"] if row in replicate_rows else ["L1"]
+    for column, person in enumerate(individuals):
+        libraries = ["L1", "L2"] if column in replicate_rows else ["L1"]
         for library in libraries:
             samples.append(
                 {
@@ -467,7 +489,7 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
                     "sampling_group": person.population,
                 }
             )
-            columns.append(row)
+            columns.append(column)
         if len(libraries) == 2:
             replicates.append(
                 {
@@ -491,13 +513,15 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
         result.vcf, sample_ids, chroms, positions, refs, alts, depth, alt_reads, called, settings
     )
 
+    # Sex is known only for sampled parents (father M, mother F); others are "unknown".
+    sex_of = {p.father: "M" for p in plan if p.father} | {p.mother: "F" for p in plan if p.mother}
     with open(result.sample_sheet, "w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle, fieldnames=["sample_id", "individual_id", "sampling_group", "sex", "batch"]
         )
         writer.writeheader()
         for s in samples:
-            writer.writerow({**s, "sex": "unknown", "batch": "sim"})
+            writer.writerow({**s, "sex": sex_of.get(s["individual_id"], "unknown"), "batch": "sim"})
 
     truth = {
         "seed": seed,
