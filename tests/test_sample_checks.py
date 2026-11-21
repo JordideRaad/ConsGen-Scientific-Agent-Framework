@@ -247,3 +247,28 @@ def test_a_group_without_spread_in_f_is_not_reported_as_assessed(tmp_path, plink
     assert result.sample_checks.groups_no_spread == ["g"]
     assert "g" not in result.sample_checks.groups_assessed
     assert {r.het_status for r in result.sample_checks.rows} == {"no spread in F: cannot assess"}
+
+
+# --- Director decision 2026-11-21: one sample per individual defines the group's range ---
+
+
+def test_replicates_do_not_shift_the_range_that_defines_an_outlier(tmp_path, plink2):
+    # 12 individuals in HWE at 300 sites. Individual g1 is homozygous everywhere and has
+    # 14 extra libraries (g13 ... g26 are copies of g1). If all 26 samples defined the
+    # median and spread, g1's 15 copies would be the majority: the median would sit at g1's
+    # F and the 11 normal samples would be flagged instead. With one sample per individual
+    # defining the range (12 values), exactly g1's 15 libraries are flagged.
+    rng = np.random.default_rng(10)
+    genotypes = hwe_genotypes(rng, 12, 300)
+    genotypes[:, 0] = np.where(rng.random(300) < 0.5, 0, 2)
+    copies = np.repeat(genotypes[:, [0]], 14, axis=1)
+    vcf, sheet = write_dataset(tmp_path, [("g", 26)], np.hstack([genotypes, copies]))
+    text = sheet.read_text(encoding="utf-8")
+    for k in range(13, 27):
+        text = text.replace(f"g{k},g{k},", f"g{k},g1,")
+    sheet.write_text(text, encoding="utf-8")
+
+    result = run(tmp_path, vcf, sheet)
+
+    flagged = {f.sample for f in result.sample_checks.flags if f.check == "heterozygosity"}
+    assert flagged == {"g1"} | {f"g{k}" for k in range(13, 27)}

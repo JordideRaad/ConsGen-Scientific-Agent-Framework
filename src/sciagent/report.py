@@ -202,15 +202,17 @@ def _sample_flags(r: ReportInputs) -> list[str]:
     flagged = {f.sample for f in s.flags}
     lines += [
         "",
-        "Per sample: missingness and mean depth on the retained sites; F is PLINK 2's "
+        "Per sample: missingness and mean depth on the retained sites; F_HOM is the excess "
+        "homozygosity relative to the sample's own sampling group (PLINK 2 --het, method of "
+        "moments; see the glossary). It is a QC measure, not an estimate of inbreeding. PLINK 2's "
         "inbreeding coefficient against the sample's own sampling group (negative = more "
-        "heterozygous than expected). Without the small-sample correction, the F of the "
+        "heterozygous than expected). Without the small-sample correction, the F_HOM of the "
         "samples that define the group's allele frequencies is lowered by roughly 1/(2n) for "
         "n individuals (about 0.02 for 25). Replicates and samples left out of site "
-        "statistics do not contribute to those frequencies, so their F is not lowered in the "
+        "statistics do not contribute to those frequencies, so their F_HOM is not lowered in the "
         "same way and can sit slightly higher.",
         "",
-        "| Sample | Sampling group | Missingness | Mean depth | F | Heterozygosity check "
+        "| Sample | Sampling group | Missingness | Mean depth | F_HOM | Heterozygosity check "
         "| Flagged |",
         "|---|---|---|---|---|---|---|",
     ]
@@ -223,7 +225,7 @@ def _sample_flags(r: ReportInputs) -> list[str]:
     if s.groups_no_spread:
         lines += [
             "",
-            "No spread in F (scaled MAD 0), so no outlier can be defined; NOT assessed: "
+            "No spread in F_HOM (scaled MAD 0), so no outlier can be defined; NOT assessed: "
             + ", ".join(_cell(g) for g in s.groups_no_spread)
             + ".",
         ]
@@ -270,12 +272,13 @@ def _choices(r: ReportInputs) -> list[str]:
         "heterozygosity is above expected.",
         "- DECISION (director, 2026-11-21): mean site depth (T2) uses the raw DP of the "
         "site-statistic samples, including genotypes masked by T1.",
-        "- DECISION (director, 2026-11-21): heterozygosity is PLINK 2's --het F against the "
+        "- DECISION (director, 2026-11-21): heterozygosity is F_HOM, PLINK 2's --het F against the "
         "allele frequencies of the sample's own sampling group (--read-freq, from the "
         "site-statistic samples), without the small-sample correction, so every sample "
         "gets a value.",
         "- STANDARD (Leys et al. 2013; DECISION, director, 2026-11-21): a heterozygosity "
-        "outlier lies outside median +/- T8 x scaled MAD (MAD x 1.4826) of its group.",
+        "outlier lies outside median +/- T8 x scaled MAD (MAD x 1.4826) of its group; the median "
+        "and MAD come from one sample per individual (DECISION, director, 2026-11-21).",
         "- DECISION (director, 2026-11-21): sample missingness (T7) and mean depth are "
         "computed on the retained sites; mean depth uses raw DP.",
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
