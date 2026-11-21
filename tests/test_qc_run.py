@@ -168,7 +168,7 @@ def test_report_lists_sample_missingness(tiny_inputs, plink2):
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
 
-    section = _sections(result.report_path.read_text(encoding="utf-8"))["5. Sample flags"]
+    section = _sections(result.report_path.read_text(encoding="utf-8"))["4. Variant QC"]
     assert "| S3 | 0.500 |" in section
     assert "| S1 | 0.000 |" in section
 
@@ -361,7 +361,7 @@ def test_sample_name_with_a_pipe_does_not_break_the_report_table(tiny_inputs, pl
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
 
-    section = _sections(result.report_path.read_text(encoding="utf-8"))["5. Sample flags"]
+    section = _sections(result.report_path.read_text(encoding="utf-8"))["4. Variant QC"]
     assert "| pop\\|S3 | 0.500 |" in section
 
 

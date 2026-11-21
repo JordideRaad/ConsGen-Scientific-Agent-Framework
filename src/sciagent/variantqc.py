@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from sciagent.errors import QcInputError, ToolRunError
-from sciagent.plink import run_plink2
+from sciagent.plink import plink_number, read_plink_table, run_plink2, write_keep_file
 from sciagent.samplesheet import SampleRecord, SampleSheet
 from sciagent.vcf import MISSING, VcfData
 
@@ -50,6 +50,7 @@ class VariantQcResult:
     filtered_vcf: the retained sites, with masked genotypes, for every sample.
     not_pass_counts: FILTER value -> number of input sites the variant caller marked with
         it (anything other than PASS or '.'). Reported only, not used as a filter.
+    plink_vcf: working copy of the retained sites for PLINK 2 (deleted after the run).
     """
 
     n_input: int
@@ -62,6 +63,7 @@ class VariantQcResult:
     hwe_groups: list[str] = field(default_factory=list)
     filtered_vcf: Path | None = None
     not_pass_counts: dict[str, int] = field(default_factory=dict)
+    plink_vcf: Path | None = None
 
 
 def _is_biallelic_snp(ref: str, alt: str) -> bool:
@@ -70,7 +72,7 @@ def _is_biallelic_snp(ref: str, alt: str) -> bool:
     return ref.upper() in BASES and alt.upper() in BASES
 
 
-def _first_rows(sheet: SampleSheet) -> dict[str, SampleRecord]:
+def first_rows(sheet: SampleSheet) -> dict[str, SampleRecord]:
     """sample_id -> its first sheet row. A duplicated row is a sheet finding (section 3);
     variant QC always uses the first, for both the individual and the sampling group."""
     rows: dict[str, SampleRecord] = {}
@@ -148,30 +150,9 @@ def _write_vcf(
             )
 
 
-def _read_plink_table(path: Path) -> list[dict[str, str]]:
-    """Read a tab-separated PLINK 2 report (its header line starts with '#')."""
-    lines = path.read_text(encoding="utf-8").splitlines()
-    header = lines[0].lstrip("#").split("\t")
-    return [dict(zip(header, line.split("\t"), strict=True)) for line in lines[1:]]
-
-
-def _number(text: str) -> float:
-    """A PLINK 2 number, or NaN for values such as 'NA' (for example no genotypes)."""
-    try:
-        return float(text)
-    except ValueError:
-        return float("nan")
-
-
 def _row_of(variant_id: str) -> int:
     """The input row of a site in the PLINK 2 working file: "v12" -> 12."""
     return int(variant_id[1:])
-
-
-def _write_keep_file(path: Path, samples: list[str]) -> Path:
-    """Write a PLINK 2 --keep file: the sample names (IIDs) to use, one per line."""
-    path.write_text("#IID\n" + "".join(f"{s}\n" for s in samples), encoding="utf-8")
-    return path
 
 
 def _sample_missingness(masked_vcf: Path, work_dir: Path) -> dict[str, float]:
@@ -179,7 +160,7 @@ def _sample_missingness(masked_vcf: Path, work_dir: Path) -> dict[str, float]:
     run_plink2(["--vcf", str(masked_vcf), "--allow-extra-chr", "--missing", "sample-only"],
                work_dir / "samples")  # fmt: skip
     return {
-        row["IID"]: float(row["F_MISS"]) for row in _read_plink_table(work_dir / "samples.smiss")
+        row["IID"]: float(row["F_MISS"]) for row in read_plink_table(work_dir / "samples.smiss")
     }
 
 
@@ -194,10 +175,10 @@ def _call_rate_and_maf(
         work_dir / "sites",
     )  # fmt: skip
     call_rate, maf = np.zeros(n_sites), np.zeros(n_sites)
-    for row in _read_plink_table(work_dir / "sites.vmiss"):
+    for row in read_plink_table(work_dir / "sites.vmiss"):
         call_rate[_row_of(row["ID"])] = 1 - float(row["F_MISS"])
-    for row in _read_plink_table(work_dir / "sites.afreq"):
-        alt_freq = _number(row["ALT_FREQS"])
+    for row in read_plink_table(work_dir / "sites.afreq"):
+        alt_freq = plink_number(row["ALT_FREQS"])
         if np.isfinite(alt_freq):
             maf[_row_of(row["ID"])] = min(alt_freq, 1 - alt_freq)
     return call_rate, maf
@@ -215,18 +196,18 @@ def _heterozygote_excess(
     """
     excess = np.zeros(n_sites, dtype=bool)
     for k, group in enumerate(groups, start=1):
-        keep = _write_keep_file(work_dir / f"group{k}.txt", members[group])
+        keep = write_keep_file(work_dir / f"group{k}.txt", members[group])
         prefix = work_dir / f"hwe_group{k}"
         run_plink2(
             ["--vcf", str(masked_vcf), "--allow-extra-chr", "--keep", str(keep), "--hardy", "midp"],
             prefix,
         )
-        rows = _read_plink_table(prefix.with_suffix(".hardy"))
+        rows = read_plink_table(prefix.with_suffix(".hardy"))
         if rows and "MIDP" not in rows[0]:
             raise ToolRunError(f"PLINK 2 --hardy midp output {prefix}.hardy has no MIDP column")
         for row in rows:
-            more_hets = _number(row["O(HET_A1)"]) > _number(row["E(HET_A1)"])
-            if more_hets and _number(row["MIDP"]) < p_limit:  # NaN is never < p_limit
+            more_hets = plink_number(row["O(HET_A1)"]) > plink_number(row["E(HET_A1)"])
+            if more_hets and plink_number(row["MIDP"]) < p_limit:  # NaN is never < p_limit
                 excess[_row_of(row["ID"])] = True
     return excess
 
@@ -276,7 +257,7 @@ def run_variant_qc(
     missingness = _sample_missingness(masked_vcf, work_dir)
 
     # Stage 2: site statistics on one sample per individual, without failed samples.
-    rows = _first_rows(sheet)
+    rows = first_rows(sheet)
     chosen, left_out = _choose_site_stat_samples(
         data.samples, rows, missingness, thresholds["lax_sample_missingness"]
     )
@@ -285,7 +266,7 @@ def run_variant_qc(
             "no sample can be used for site statistics (all are missing from the sheet or "
             f"have missingness above {thresholds['lax_sample_missingness']})"
         )
-    keep = _write_keep_file(work_dir / "site_stat_samples.txt", chosen)
+    keep = write_keep_file(work_dir / "site_stat_samples.txt", chosen)
     call_rate, maf = _call_rate_and_maf(masked_vcf, keep, n_sites, work_dir)
 
     members: dict[str, list[str]] = {}
@@ -324,9 +305,10 @@ def run_variant_qc(
         remaining = remaining & ~fails
 
     _write_vcf(filtered_vcf, data, np.flatnonzero(remaining), genotypes, for_plink=False)
-    # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the large working VCF
-    # (it can be regenerated from the input and the config).
-    masked_vcf.unlink()
+    # A working copy of the retained sites with "v<row>" IDs, for the sample and pair
+    # checks (PLINK 2 needs unique IDs). The QC run deletes the working VCFs at the end.
+    retained_vcf = work_dir / "retained.vcf"
+    _write_vcf(retained_vcf, data, np.flatnonzero(remaining), genotypes, for_plink=True)
 
     # DECISION (director, 2026-11-21): the input FILTER column is reported, not used.
     not_pass = Counter(value for value in data.filter if value not in ("PASS", "."))
@@ -341,4 +323,5 @@ def run_variant_qc(
         hwe_groups=hwe_groups,
         filtered_vcf=filtered_vcf,
         not_pass_counts=dict(sorted(not_pass.items())),
+        plink_vcf=retained_vcf,
     )

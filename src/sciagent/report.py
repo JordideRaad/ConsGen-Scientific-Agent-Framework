@@ -6,6 +6,7 @@ This module only formats results; it does no calculations of its own.
 from dataclasses import dataclass
 from pathlib import Path
 
+from sciagent.samplechecks import SampleChecksResult
 from sciagent.samplesheet import SheetValidation
 from sciagent.variantqc import VariantQcResult
 
@@ -26,6 +27,7 @@ class ReportInputs:
     checks_not_run: list[str]
     sheet_check: SheetValidation
     variant_qc: VariantQcResult
+    sample_checks: SampleChecksResult
 
 
 def _cell(text: object) -> str:
@@ -138,6 +140,14 @@ def _variant_qc(r: ReportInputs) -> list[str]:
         )
         + ".",
     ]
+    lines += [
+        "",
+        "Sample missingness after the depth mask, over all biallelic SNPs (used for T6):",
+        "",
+        "| Sample | Missingness |",
+        "|---|---|",
+    ]
+    lines += [f"| {_cell(name)} | {share:.3f} |" for name, share in v.sample_missingness.items()]
     if v.not_pass_counts:
         counts = ", ".join(f"{_cell(k)}: {n}" for k, n in v.not_pass_counts.items())
         lines += [
@@ -160,16 +170,61 @@ def _variant_qc(r: ReportInputs) -> list[str]:
     return lines
 
 
+def _number(value: float | None, digits: int = 3) -> str:
+    """A table value: rounded, or a dash when there is none."""
+    if value is None or value != value:  # None or NaN
+        return "-"
+    return f"{value:.{digits}f}"
+
+
 def _sample_flags(r: ReportInputs) -> list[str]:
+    s = r.sample_checks
     lines = [
-        "Missingness: the share of biallelic SNPs where the sample's genotype is missing "
-        "after the depth mask (T1), before the site filters.",
+        "Sample checks on the retained sites (after variant QC). No sample has been removed.",
         "",
-        "| Sample | Missingness |",
-        "|---|---|",
     ]
-    lines += [f"| {_cell(name)} | {share:.3f} |" for name, share in r.sample_missingness.items()]
-    lines += ["", "Missingness flags (threshold T7), depth and heterozygosity: " + NOT_YET]
+    if s.flags:
+        lines += [
+            f"**{len(s.flags)} flag{'' if len(s.flags) == 1 else 's'}.** Each needs the "
+            "director's review.",
+            "",
+            "| Sample | Check | Value | Threshold | Evidence |",
+            "|---|---|---|---|---|",
+        ]
+        lines += [
+            f"| {_cell(f.sample)} | {f.check} | {_number(f.value)} | {_cell(f.threshold)} | "
+            f"{_cell(f.evidence)} |"
+            for f in s.flags
+        ]
+    else:
+        lines.append("No sample was flagged.")
+    flagged = {f.sample for f in s.flags}
+    lines += [
+        "",
+        "Per sample: missingness and mean depth on the retained sites; F is PLINK 2's "
+        "inbreeding coefficient against the sample's own sampling group (negative = more "
+        "heterozygous than expected). Without the small-sample correction, F is shifted by "
+        "about -1/(2n) for a group of n individuals (about -0.02 for 25); the shift is the "
+        "same for the whole group, so it does not change which samples are flagged.",
+        "",
+        "| Sample | Sampling group | Missingness | Mean depth | F | Heterozygosity check "
+        "| Flagged |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for row in s.rows:
+        lines.append(
+            f"| {_cell(row.sample)} | {_cell(row.group) or '-'} | {_number(row.missingness)} | "
+            f"{_number(row.mean_depth, 1)} | {_number(row.het_f)} | {row.het_status} | "
+            f"{'yes' if row.sample in flagged else ''} |"
+        )
+    if s.groups_too_small:
+        lines += [
+            "",
+            "Too small to assess for heterozygosity (fewer than T12 individuals used "
+            "for site statistics): " + ", ".join(_cell(g) for g in s.groups_too_small) + ".",
+        ]
+    lines += [""]
+    lines += [f"![{figure.stem}]({figure.name})" for figure in s.figures]
     return lines
 
 
@@ -199,10 +254,18 @@ def _choices(r: ReportInputs) -> list[str]:
         "heterozygosity is above expected.",
         "- DECISION (director, 2026-11-21): mean site depth (T2) uses the raw DP of the "
         "site-statistic samples, including genotypes masked by T1.",
+        "- DECISION (director, 2026-11-21): heterozygosity is PLINK 2's --het F against the "
+        "allele frequencies of the sample's own sampling group (--read-freq, from the "
+        "site-statistic samples), without the small-sample correction, so every sample "
+        "gets a value.",
+        "- STANDARD (Leys et al. 2013; DECISION, director, 2026-11-21): a heterozygosity "
+        "outlier lies outside median +/- T8 x scaled MAD (MAD x 1.4826) of its group.",
+        "- DECISION (director, 2026-11-21): sample missingness (T7) and mean depth are "
+        "computed on the retained sites; mean depth uses raw DP.",
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
         "- DECISION (director, 2026-11-21): sampling-group size (T12) counts "
         "individuals, so declared replicates count once.",
-        "- Thresholds from the config. This version uses T1 to T6 and T12; the others are "
+        "- Thresholds from the config. This version uses T1 to T8 and T12; the others are "
         "loaded but not yet used. Their labels "
         "are in the spec's threshold table:",
         "",
