@@ -229,3 +229,76 @@ def test_filtered_variant_set_and_report_section(tmp_path, plink2):
                  "heterozygote excess", "maximum mean depth"]:  # fmt: skip
         assert step in section
     assert "not yet implemented" not in section.lower()
+
+
+# --- Fixes from the ticket 04 reviews ------------------------------------------------------
+
+
+def test_filtered_vcf_keeps_the_input_id_qual_filter_info_and_contigs(tmp_path, plink2):
+    samples = [f"g{k}_L1" for k in range(1, 11)]
+    lines = [
+        "##fileformat=VCFv4.2",
+        "##contig=<ID=chr1,length=1000>",
+        '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">',
+        '##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Read depth">',
+        "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(samples),
+        "chr1\t100\tlocus7_12\tA\tG\t38.5\tLowQual\tNS=10\tGT:DP\t" + "\t".join(mixed(10)),
+    ]
+    vcf = tmp_path / "data.vcf"
+    vcf.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    sheet = tmp_path / "samples.csv"
+    sheet.write_text(
+        "sample_id,individual_id,sampling_group\n" + "".join(f"{s},{s[:-3]},g\n" for s in samples),
+        encoding="utf-8",
+    )
+
+    result = run(tmp_path, vcf, sheet)
+
+    text = result.variant_qc.filtered_vcf.read_text(encoding="utf-8")
+    assert "##contig=<ID=chr1,length=1000>" in text
+    assert "chr1\t100\tlocus7_12\tA\tG\t38.5\tLowQual\tNS=10\tGT:DP\t" in text
+
+
+def test_depth_baseline_ignores_sites_without_any_depth(tmp_path, plink2):
+    # Three sites at depth 10 and two sites with no DP at all (all genotypes missing, so
+    # they fail the call rate). The baseline is the median over sites WITH depth: 10, so
+    # a site at depth 25 is kept (25 < 2 x 10). Counting the no-DP sites as depth 0 would
+    # give a median of 10 too here, so a sixth no-DP site makes the difference: then the
+    # median over all six-plus sites would drop to 0... see the explicit check below.
+    no_depth = ["./.:."] * 10
+    deep = [g.replace(":10", ":25") for g in mixed(10)]
+    sites = [("A", "G", mixed(10))] * 2 + [("A", "G", deep)] + [("A", "G", no_depth)] * 3
+    vcf, sheet, _ = make_dataset(tmp_path, sites, [("g", 10)])
+
+    result = run(tmp_path, vcf, sheet)
+
+    # With no-DP sites counted as 0 the median of (10, 10, 25, 0, 0, 0) would be 5 and the
+    # depth-25 site would be removed (25 > 2 x 5). It must be kept.
+    assert removed_by(result)["maximum mean depth"] == 0
+    assert removed_by(result)["site call rate"] == 3
+
+
+def test_duplicated_sheet_row_uses_the_first_row_for_the_group(tmp_path, plink2):
+    # Every sample is in group "a" (20 individuals); a second, duplicated row puts a1_L1 in
+    # group "b". The first row counts, so group "b" does not exist for the HWE test.
+    vcf, sheet, _ = make_dataset(tmp_path, [("A", "G", mixed(20))], [("a", 20)])
+    with open(sheet, "a", encoding="utf-8") as handle:
+        handle.write("a1_L1,a1,b,unknown,b1\n")
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.variant_qc.hwe_groups == ["a"]
+
+
+def test_provenance_records_the_filtered_variant_set(tmp_path, plink2):
+    import hashlib
+    import json
+
+    vcf, sheet, _ = make_dataset(tmp_path, [("A", "G", mixed(10))], [("g", 10)])
+
+    result = run(tmp_path, vcf, sheet)
+
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    outputs = {item["role"]: item for item in record["outputs"]}
+    filtered = result.variant_qc.filtered_vcf
+    assert outputs["filtered_vcf"]["sha256"] == hashlib.sha256(filtered.read_bytes()).hexdigest()
