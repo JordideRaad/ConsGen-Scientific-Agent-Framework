@@ -260,11 +260,10 @@ def test_filtered_vcf_keeps_the_input_id_qual_filter_info_and_contigs(tmp_path, 
 
 
 def test_depth_baseline_ignores_sites_without_any_depth(tmp_path, plink2):
-    # Three sites at depth 10 and two sites with no DP at all (all genotypes missing, so
-    # they fail the call rate). The baseline is the median over sites WITH depth: 10, so
-    # a site at depth 25 is kept (25 < 2 x 10). Counting the no-DP sites as depth 0 would
-    # give a median of 10 too here, so a sixth no-DP site makes the difference: then the
-    # median over all six-plus sites would drop to 0... see the explicit check below.
+    # Two sites at depth 10, one at depth 25 and three with no DP at all (they fail the
+    # call rate). The baseline is the median over sites that have depth: 10, so the
+    # depth-25 site is kept (25 < 2 x 10). Counting the no-DP sites as depth 0 would give
+    # a median of (0, 0, 0, 10, 10, 25) = 5 and wrongly remove it (25 > 2 x 5).
     no_depth = ["./.:."] * 10
     deep = [g.replace(":10", ":25") for g in mixed(10)]
     sites = [("A", "G", mixed(10))] * 2 + [("A", "G", deep)] + [("A", "G", no_depth)] * 3
@@ -272,18 +271,17 @@ def test_depth_baseline_ignores_sites_without_any_depth(tmp_path, plink2):
 
     result = run(tmp_path, vcf, sheet)
 
-    # With no-DP sites counted as 0 the median of (10, 10, 25, 0, 0, 0) would be 5 and the
-    # depth-25 site would be removed (25 > 2 x 5). It must be kept.
     assert removed_by(result)["maximum mean depth"] == 0
     assert removed_by(result)["site call rate"] == 3
 
 
 def test_duplicated_sheet_row_uses_the_first_row_for_the_group(tmp_path, plink2):
-    # Every sample is in group "a" (20 individuals); a second, duplicated row puts a1_L1 in
-    # group "b". The first row counts, so group "b" does not exist for the HWE test.
+    # Every sample is in group "a" (20 individuals). Duplicated rows put a1_L1 ... a5_L1 in
+    # group "b". The first row counts, so "b" does not exist; if the last row counted, "b"
+    # would have 5 individuals (= T12) and be tested for heterozygote excess.
     vcf, sheet, _ = make_dataset(tmp_path, [("A", "G", mixed(20))], [("a", 20)])
     with open(sheet, "a", encoding="utf-8") as handle:
-        handle.write("a1_L1,a1,b,unknown,b1\n")
+        handle.write("".join(f"a{k}_L1,a{k},b,unknown,b1\n" for k in range(1, 6)))
 
     result = run(tmp_path, vcf, sheet)
 
