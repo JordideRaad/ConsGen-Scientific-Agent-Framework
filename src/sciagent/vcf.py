@@ -53,8 +53,12 @@ def _open_text(path: Path) -> TextIO:
     return open(path, encoding="utf-8")
 
 
-def _parse_genotype(text: str, line_number: int) -> tuple[int, int]:
-    """Turn a GT value such as '0/1', '1|1' or './.' into two allele indices."""
+def _parse_genotype(text: str, n_alleles: int, line_number: int) -> tuple[int, int]:
+    """Turn a GT value such as '0/1', '1|1' or './.' into two allele indices.
+
+    n_alleles: the number of alleles at the site (REF plus each ALT); a genotype may only
+    refer to alleles 0 to n_alleles - 1.
+    """
     if text in (".", "./.", ".|."):
         return (MISSING, MISSING)
     alleles = text.replace("|", "/").split("/")
@@ -77,6 +81,12 @@ def _parse_genotype(text: str, line_number: int) -> tuple[int, int]:
             f"line {line_number}: allele number in genotype '{text}' is outside 0 to "
             f"{MAX_ALLELE_INDEX}; sites with that many alleles are not supported"
         )
+    for allele in (first, second):
+        if allele >= n_alleles:
+            raise VcfFormatError(
+                f"line {line_number}: genotype '{text}' refers to allele {allele}, but the "
+                f"site has only {n_alleles} alleles (REF plus ALT)"
+            )
     return (first, second)
 
 
@@ -86,52 +96,80 @@ def read_vcf(path: Path) -> VcfData:
     Each sample column is one sequenced library (glossary: Sample); each data line is one
     site. Raises VcfFormatError, with the line number, for anything that cannot be read.
     """
+    try:
+        with _open_text(path) as handle:
+            return _parse_lines(handle, path)
+    except UnicodeDecodeError:
+        raise VcfFormatError(f"{path} is not UTF-8 text; is it a VCF file?") from None
+    except (OSError, EOFError) as error:
+        # For example a truncated or corrupt gzip file, or a folder instead of a file.
+        raise VcfFormatError(f"{path} cannot be read: {error}") from None
+
+
+def _parse_lines(handle: TextIO, path: Path) -> VcfData:
+    """Parse the lines of an open VCF file (see read_vcf)."""
     samples: list[str] | None = None
     chrom, pos, ref, alt, genotype_rows = [], [], [], [], []
 
-    with _open_text(path) as handle:
-        for line_number, line in enumerate(handle, start=1):
-            line = line.rstrip("\r\n")
-            if line.startswith("##") or not line:
-                continue  # meta-information lines and blank lines
-            fields = line.split("\t")
-            if line.startswith("#CHROM"):
-                if fields[:9] != FIXED_COLUMNS or len(fields) < 10:
-                    raise VcfFormatError(
-                        f"line {line_number}: header must start with the nine standard columns "
-                        "followed by at least one sample"
-                    )
-                samples = fields[9:]
-                continue
-            if samples is None:
-                raise VcfFormatError(f"line {line_number}: data line before the #CHROM header")
-            if len(fields) != 9 + len(samples):
+    for line_number, line in enumerate(handle, start=1):
+        line = line.rstrip("\r\n")
+        if line.startswith("##") or not line:
+            continue  # meta-information lines and blank lines
+        fields = line.split("\t")
+        if line.startswith("#CHROM"):
+            if samples is not None:
                 raise VcfFormatError(
-                    f"line {line_number}: expected {9 + len(samples)} tab-separated columns, "
-                    f"found {len(fields)}"
+                    f"line {line_number}: second #CHROM header line; were two VCF files "
+                    "joined together?"
                 )
-            try:
-                position = int(fields[1])
-            except ValueError:
+            if fields[:9] != FIXED_COLUMNS or len(fields) < 10:
                 raise VcfFormatError(
-                    f"line {line_number}: POS '{fields[1]}' is not a whole number"
-                ) from None
-            format_keys = fields[8].split(":")
-            if format_keys[0] != "GT":
-                raise VcfFormatError(f"line {line_number}: FORMAT must start with GT")
+                    f"line {line_number}: header must start with the nine standard columns "
+                    "followed by at least one sample"
+                )
+            samples = fields[9:]
+            repeated = sorted({name for name in samples if samples.count(name) > 1})
+            if repeated:
+                raise VcfFormatError(
+                    f"line {line_number}: sample names appear more than once in the "
+                    f"header: {', '.join(repeated)}"
+                )
+            continue
+        if line.startswith("#"):
+            raise VcfFormatError(
+                f"line {line_number}: unexpected header line starting with a single '#'"
+            )
+        if samples is None:
+            raise VcfFormatError(f"line {line_number}: data line before the #CHROM header")
+        if len(fields) != 9 + len(samples):
+            raise VcfFormatError(
+                f"line {line_number}: expected {9 + len(samples)} tab-separated columns, "
+                f"found {len(fields)}"
+            )
+        try:
+            position = int(fields[1])
+        except ValueError:
+            raise VcfFormatError(
+                f"line {line_number}: POS '{fields[1]}' is not a whole number"
+            ) from None
+        format_keys = fields[8].split(":")
+        if format_keys[0] != "GT":
+            raise VcfFormatError(f"line {line_number}: FORMAT must start with GT")
 
-            row = []
-            for sample_field in fields[9:]:
-                # The VCF standard allows trailing FORMAT values to be dropped, so GT is
-                # always the first value of the sample field.
-                gt_text = sample_field.split(":")[0]
-                row.append(_parse_genotype(gt_text, line_number))
+        # ALT is "." when the site has no alternative allele, otherwise a comma list.
+        n_alleles = 1 if fields[4] == "." else 1 + len(fields[4].split(","))
+        row = []
+        for sample_field in fields[9:]:
+            # The VCF standard allows trailing FORMAT values to be dropped, so GT is
+            # always the first value of the sample field.
+            gt_text = sample_field.split(":")[0]
+            row.append(_parse_genotype(gt_text, n_alleles, line_number))
 
-            chrom.append(fields[0])
-            pos.append(position)
-            ref.append(fields[3])
-            alt.append(fields[4])
-            genotype_rows.append(row)
+        chrom.append(fields[0])
+        pos.append(position)
+        ref.append(fields[3])
+        alt.append(fields[4])
+        genotype_rows.append(row)
 
     if samples is None:
         raise VcfFormatError("no #CHROM header line found; is this a VCF file?")

@@ -156,7 +156,11 @@ def test_unimplemented_checks_say_so_and_never_imply_a_pass(tiny_inputs):
     sections = _sections(result.report_path.read_text(encoding="utf-8"))
     for heading in ["3. Sample-sheet validation", "4. Variant QC", "6. Relatedness"]:
         assert "not yet implemented" in sections[heading].lower(), heading
-    assert "pass" not in result.report_path.read_text(encoding="utf-8").lower()
+    # Check only text the report writes itself: input paths (section 2) may contain "pass".
+    generated = [
+        body for heading, body in sections.items() if heading != "2. Inputs and provenance"
+    ]
+    assert "pass" not in " ".join(generated).lower()
 
 
 def test_report_lists_sample_missingness(tiny_inputs):
@@ -202,7 +206,7 @@ def test_provenance_records_inputs_config_versions_and_commit(tiny_inputs):
     assert "sciagent" in record["software"]["packages"]
     commit = record["git"]["commit"]
     assert commit == "unknown" or re.fullmatch(r"[0-9a-f]{40}", commit)
-    assert isinstance(record["git"]["uncommitted_changes"], bool)
+    assert record["git"]["uncommitted_changes"] in (True, False, "unknown")
     assert record["started"] <= record["finished"]
 
 
@@ -275,3 +279,87 @@ def test_git_state_is_unknown_when_git_cannot_run(tiny_inputs, tmp_path, monkeyp
 
     record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
     assert record["git"] == {"commit": "unknown", "uncommitted_changes": "unknown"}
+
+
+# --- Fixes from the bug review -----------------------------------------------------------
+
+
+def test_duplicate_sample_names_in_vcf_header_are_refused(tiny_inputs):
+    text = TINY_VCF.replace("\tS1\tS2\tS3\n", "\tS1\tS2\tS1\n")
+    tiny_inputs["vcf"].write_text(text, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="S1"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+
+def test_second_chrom_header_is_refused(tiny_inputs):
+    header_line = next(line for line in TINY_VCF.splitlines() if line.startswith("#CHROM"))
+    tiny_inputs["vcf"].write_text(TINY_VCF + header_line + "\n", encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="second #CHROM"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+
+def test_genotype_pointing_to_a_missing_allele_is_refused(tiny_inputs):
+    # The site has one ALT allele (G), so allele number 3 does not exist.
+    broken = FIRST_DATA_LINE.replace("1/1:8:0,8", "0/3:8:0,8")
+    tiny_inputs["vcf"].write_text(TINY_VCF.replace(FIRST_DATA_LINE, broken), encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="line 6.*allele 3"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+
+def test_truncated_gzip_vcf_gives_an_input_error(tiny_inputs):
+    gz_path = tiny_inputs["vcf"].with_suffix(".vcf.gz")
+    full = gzip.compress(TINY_VCF.encode("utf-8"))
+    gz_path.write_bytes(full[: len(full) // 2])
+
+    with pytest.raises(QcInputError, match="tiny.vcf.gz"):
+        run_qc(gz_path, tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+
+def test_sample_sheet_that_is_not_utf8_gives_an_input_error(tiny_inputs):
+    latin1_sheet = TINY_SHEET.replace("north", "nörth").encode("latin-1")
+    tiny_inputs["sheet"].write_bytes(latin1_sheet)
+
+    with pytest.raises(QcInputError, match="UTF-8"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+
+@pytest.mark.parametrize(
+    ("key", "bad_value"),
+    [
+        ("min_site_call_rate", "90"),  # a share must be between 0 and 1
+        ("min_maf", "nan"),  # not a number
+        ("min_genotype_depth", "-1"),  # a depth cannot be negative
+        ("min_group_size", "0"),  # a group needs at least one sample
+    ],
+)
+def test_threshold_outside_its_possible_range_is_refused(tiny_inputs, tmp_path, key, bad_value):
+    lines = DEFAULT_CONFIG.read_text(encoding="utf-8").splitlines()
+    lines = [f"{key} = {bad_value}" if line.startswith(f"{key} ") else line for line in lines]
+    config = tmp_path / "bad_value.toml"
+    config.write_text("\n".join(lines), encoding="utf-8")
+
+    with pytest.raises(QcInputError, match=key):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], config, tiny_inputs["out"])
+
+
+def test_two_runs_into_the_same_folder_keep_both_reports(tiny_inputs):
+    args = (tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+    first = run_qc(*args)
+    second = run_qc(*args)
+
+    assert first.report_path != second.report_path
+    assert first.report_path.exists() and first.provenance_path.exists()
+
+
+def test_sample_name_with_a_pipe_does_not_break_the_report_table(tiny_inputs):
+    tiny_inputs["vcf"].write_text(TINY_VCF.replace("\tS3\n", "\tpop|S3\n"), encoding="utf-8")
+
+    result = run_qc(
+        tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
+    )
+
+    section = _sections(result.report_path.read_text(encoding="utf-8"))["5. Sample flags"]
+    assert "| pop\\|S3 | 0.500 |" in section

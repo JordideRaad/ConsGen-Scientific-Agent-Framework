@@ -23,6 +23,11 @@ class ReportInputs:
     checks_not_run: list[str]
 
 
+def _cell(text: object) -> str:
+    """Make a value safe inside a Markdown table cell: a '|' would start a new column."""
+    return str(text).replace("|", "\\|")
+
+
 def _summary(r: ReportInputs) -> list[str]:
     return [
         f"Dataset `{r.dataset}`: {len(r.sample_missingness)} samples, "
@@ -59,7 +64,7 @@ def _sample_flags(r: ReportInputs) -> list[str]:
         "| Sample | Missingness |",
         "|---|---|",
     ]
-    lines += [f"| {name} | {share:.3f} |" for name, share in r.sample_missingness.items()]
+    lines += [f"| {_cell(name)} | {share:.3f} |" for name, share in r.sample_missingness.items()]
     lines += ["", "Missingness flags (threshold T7), depth and heterozygosity: " + NOT_YET]
     return lines
 
@@ -86,8 +91,8 @@ def _choices(r: ReportInputs) -> list[str]:
 
 def _limitations(r: ReportInputs) -> list[str]:
     return [
-        "- Missingness is computed on all input sites, before the depth mask and before "
-        "keeping only biallelic SNPs.",
+        "- DECISION (director, 2026-11-21): missingness is computed on all input sites, "
+        "before the depth mask and before keeping only biallelic SNPs (ticket 04 changes this).",
         "- Checks not run in this version: " + "; ".join(r.checks_not_run) + ".",
     ]
 

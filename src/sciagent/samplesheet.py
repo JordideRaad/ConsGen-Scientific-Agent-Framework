@@ -56,4 +56,11 @@ def read_sample_sheet(path: Path) -> list[SampleRecord]:
                 )
     except FileNotFoundError:
         raise QcInputError(f"sample sheet not found: {path}") from None
+    except UnicodeDecodeError:
+        raise QcInputError(
+            f"sample sheet {path} is not UTF-8 text. In Excel, save it as "
+            "'CSV UTF-8 (comma delimited)'."
+        ) from None
+    except OSError as error:
+        raise QcInputError(f"sample sheet {path} cannot be read: {error}") from None
     return records

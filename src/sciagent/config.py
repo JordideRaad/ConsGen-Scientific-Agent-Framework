@@ -1,5 +1,6 @@
 """Load and check the QC config file (TOML) that holds the thresholds T1 to T12."""
 
+import math
 import tomllib
 from pathlib import Path
 
@@ -25,6 +26,26 @@ THRESHOLD_TYPES = {
     "min_group_size": int,  # T12
 }
 
+# The range of values each threshold can possibly take (not a recommended range): a value
+# outside it is a typo or a mistake, for example 90 instead of 0.90. None = no upper limit.
+THRESHOLD_RANGES = {
+    "min_genotype_depth": (0, None),  # a read depth
+    "max_site_depth_multiplier": (0, None),
+    "min_site_call_rate": (0, 1),  # a share of samples
+    "min_maf": (0, 0.5),  # a minor allele frequency is at most 0.5
+    "het_excess_p": (0, 1),  # a p-value
+    "lax_sample_missingness": (0, 1),  # a share of sites
+    "max_sample_missingness": (0, 1),
+    "het_outlier_mads": (0, None),
+    "king_duplicate_min": (0, 0.5),  # KING kinship is at most 0.5
+    "king_first_degree_min": (0, 0.5),
+    "king_second_degree_min": (0, 0.5),
+    "king_third_degree_min": (0, 0.5),
+    "min_replicate_concordance": (0, 1),  # a share of genotypes
+    "extreme_kinship_median": (-1, 0.5),  # KING-robust kinship can be negative
+    "min_group_size": (1, None),  # a number of samples
+}
+
 
 def load_config(path: Path) -> dict[str, float | int]:
     """Read the config file and return its thresholds, after checking that all are present,
@@ -34,6 +55,8 @@ def load_config(path: Path) -> dict[str, float | int]:
             raw = tomllib.load(handle)
     except FileNotFoundError:
         raise QcInputError(f"config file not found: {path}") from None
+    except OSError as error:
+        raise QcInputError(f"config file {path} cannot be read: {error}") from None
     except tomllib.TOMLDecodeError as error:
         raise QcInputError(f"config file {path} is not valid TOML: {error}") from None
 
@@ -72,5 +95,13 @@ def load_config(path: Path) -> dict[str, float | int]:
             raise QcInputError(
                 f"config file {path}: threshold {name} must be a {expected_type.__name__}, "
                 f"got {value!r}"
+            )
+        low, high = THRESHOLD_RANGES[name]
+        # math.isfinite refuses nan and inf, which would make every comparison meaningless.
+        if not math.isfinite(value) or value < low or (high is not None and value > high):
+            allowed = f"{low} to {high}" if high is not None else f"at least {low}"
+            raise QcInputError(
+                f"config file {path}: threshold {name} = {value!r} is not possible; "
+                f"allowed: {allowed}"
             )
     return dict(thresholds)

@@ -47,6 +47,21 @@ def dataset_name(vcf: Path) -> str:
     return vcf.stem
 
 
+def _new_report_path(out_dir: Path, name: str, started: str) -> Path:
+    """A report path that does not exist yet, so an earlier run is never overwritten.
+
+    qc_<dataset>_<date>.md, then _2, _3, ... for later runs on the same day. The date comes
+    from the same UTC clock as the provenance times.
+    """
+    base = f"qc_{name}_{started[:10]}"
+    path = out_dir / f"{base}.md"
+    run = 2
+    while path.exists() or path.with_name(path.stem + ".provenance.json").exists():
+        path = out_dir / f"{base}_{run}.md"
+        run += 1
+    return path
+
+
 def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResult:
     """Run QC on a VCF and its sample sheet, using the thresholds in the config file.
 
@@ -61,8 +76,8 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     # STANDARD (as PLINK 2 --missing): sample missingness is the share of sites where the
     # sample's genotype is missing. Checking the first allele is enough, because the reader
     # refuses half-calls, so a missing genotype always has both alleles missing.
-    # Computed on all input sites for now; ticket 04 moves it after the depth mask
-    # (accepted by the director, 2026-11-21).
+    # DECISION (director, 2026-11-21): computed on all input sites for now; ticket 04
+    # moves it after the depth mask, as the spec requires.
     is_missing = data.genotypes[:, :, 0] == MISSING
     missing_share = is_missing.mean(axis=0)  # average over sites, per sample
     sample_missingness = {
@@ -82,8 +97,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             thresholds=thresholds,
             checks_not_run=CHECKS_NOT_RUN,
         ),
-        # The date comes from the same UTC clock as the provenance times.
-        out_dir / f"qc_{name}_{started[:10]}.md",
+        _new_report_path(out_dir, name, started),
     )
     provenance_path = write_provenance(
         report_path.with_name(report_path.stem + ".provenance.json"),
