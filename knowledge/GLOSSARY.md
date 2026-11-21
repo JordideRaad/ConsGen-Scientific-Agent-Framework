@@ -48,3 +48,18 @@ Entry format:
 **Definition:** A measure of genetic differentiation between two groups: F_ST = 1 − π_within / π_between, where π_within is the mean nucleotide diversity within the two groups and π_between the mean divergence between them. Averaged over sites or chromosomes as a ratio of averages. Used for the simulation target of 0.05 to 0.10.
 **Not to be confused with:** tskit's `Fst` statistic, (π_between − π_within) / (π_between + π_within), which gives about half the value for the same data; and Weir & Cockerham's θ, a different estimator that gives similar values to Hudson's for large samples.
 **Source:** Hudson, Slatkin & Maddison 1992 (Genetics 132:583); Bhatia et al. 2013 (Genome Res 23:1514) for the ratio of averages. Choice: DECISION (director, 2026-11-21).
+
+### Parent-offspring pair
+**Definition:** Two individuals where one is a parent of the other. Expected kinship coefficient 0.25 (first degree); every offspring carries exactly one allele from each parent at each site.
+**Not to be confused with:** Full-sib pair, which has the same expected kinship (0.25) but can be told apart because siblings may share zero alleles identical by descent at a site, while a parent and offspring always share one.
+**Source:** Standard pedigree relationship (e.g. Manichaikul et al. 2010 for kinship degrees). Proposed by Claude, 2026-11-21; awaiting director approval.
+
+### Full-sib pair
+**Definition:** Two individuals with the same father and the same mother. Expected kinship coefficient 0.25 (first degree), with realised values varying around it because of recombination.
+**Not to be confused with:** Parent-offspring pair (same expected kinship, different sharing pattern); Half-sib pair (one shared parent).
+**Source:** Standard pedigree relationship. Proposed by Claude, 2026-11-21; awaiting director approval.
+
+### Half-sib pair
+**Definition:** Two individuals that share exactly one parent. Expected kinship coefficient 0.125 (second degree), with realised values varying around it. In the Slice 1 simulation the shared parent is the father (paternal half-sibs).
+**Not to be confused with:** Full-sib pair (both parents shared).
+**Source:** Standard pedigree relationship. Proposed by Claude, 2026-11-21; awaiting director approval.
