@@ -268,7 +268,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T8 | Heterozygosity outlier, within the sampling group | outside median ± 3 scaled MAD (MAD × 1.4826) | Robust version of the ± 3 SD rule in Anderson et al. 2010 and Marees et al. 2018; scaled MAD: Leys et al. 2013 (DECISION, director, 2026-11-21). ASSUMPTION for the value 3 |
 | T9 | KING degree bins | 0.354 / 0.177 / 0.0884 / 0.0442 | Manichaikul et al. 2010 (Bioinformatics 26:2867). STANDARD |
 | T10 | Replicate concordance: share of identical non-missing genotypes | ≥ 0.95 counts as the same individual | ASSUMPTION; used together with KING |
-| T11 | Extreme kinship pattern: median kinship to all other samples | < −0.05 | ASSUMPTION; weakest value, no published basis |
+| T11 | Extreme kinship pattern: median kinship to the other samples of the same sampling group (declared replicates left out; DECISION, director, 2026-11-21) | < −0.05 | ASSUMPTION; weakest value, no published basis |
 | T12 | Minimum sampling group size for HWE and heterozygosity checks, in individuals (replicates count once) | 5 | ASSUMPTION for the value; counting individuals is a DECISION (director, 2026-11-21) |
 
 The cited sources were given from memory and are accepted as correct for now

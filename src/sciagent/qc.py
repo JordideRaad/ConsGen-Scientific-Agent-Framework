@@ -5,7 +5,7 @@ from pathlib import Path
 
 from sciagent.config import load_config
 from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure
-from sciagent.pairchecks import PairChecksResult, run_pair_checks
+from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
@@ -144,12 +144,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             pair_checks.pairs,
             pair_checks.flags,
             out_dir / f"{stem}_kinship.png",
-            {
-                "3rd": thresholds["king_third_degree_min"],
-                "2nd": thresholds["king_second_degree_min"],
-                "1st": thresholds["king_first_degree_min"],
-                "duplicate": thresholds["king_duplicate_min"],
-            },
+            bin_edges(thresholds),
         )
     finally:
         # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs

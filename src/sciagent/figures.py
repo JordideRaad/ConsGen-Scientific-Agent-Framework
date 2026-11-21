@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")  # draw to files only, no window
 import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the backend)
@@ -146,12 +147,13 @@ def kinship_figure(
         ax.axvline(edge, color=TEXT_SECONDARY, linewidth=1, linestyle="--")
         ax.annotate(name, (edge, 1.0), xycoords=("data", "axes fraction"), xytext=(3, -10),
                     textcoords="offset points", fontsize=7, color=TEXT_SECONDARY)  # fmt: skip
-    # A fixed vertical spread per pair (not random), so the figure is the same every run.
-    spread = [((i * 0.618034) % 1.0) for i in range(len(values))]
-    ringed = {(f.sample_a, f.sample_b) for f in flags if f.sample_b}
-    names = [f"{p.sample_a}-{p.sample_b}" for p in values]
-    ringed_names = {f"{a}-{b}" for a, b in ringed}
-    _mark(ax, [p.kinship for p in values], spread, names, ringed_names)
+    # Spread the dots vertically so they do not hide each other. The spread has no meaning;
+    # a fixed seed makes the figure the same on every run.
+    spread = np.random.default_rng(0).random(len(values)).tolist()
+    flagged_pairs = {(f.sample_a, f.sample_b) for f in flags if f.sample_b}
+    names = [f"{p.sample_a} - {p.sample_b}" for p in values]
+    ringed = {names[i] for i, p in enumerate(values) if (p.sample_a, p.sample_b) in flagged_pairs}
+    _mark(ax, [p.kinship for p in values], spread, names, ringed)
     ax.set_yticks([])
     ax.set_xlabel("KING-robust kinship coefficient", color=TEXT_SECONDARY, fontsize=8)
     return _save(fig, path)

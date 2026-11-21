@@ -287,7 +287,8 @@ def _relatedness(r: ReportInputs) -> list[str]:
         lines.append("No pair was flagged.")
     lines += [
         "",
-        "First- and second-degree pairs within a sampling group (listed, not flagged):",
+        "First- and second-degree pairs within a sampling group, or with a sample of "
+        "unknown group (listed, not flagged):",
         "",
     ]
     if p.listed:
@@ -298,6 +299,14 @@ def _relatedness(r: ReportInputs) -> list[str]:
         ]
     else:
         lines.append("- none")
+    if p.not_in_a_group:
+        lines += [
+            "",
+            "Samples without a sampling group are not assessed for relatives across groups or "
+            "for the extreme kinship pattern: "
+            + ", ".join(_cell(s) for s in p.not_in_a_group)
+            + ".",
+        ]
     if p.kinship_pattern_too_small:
         lines += [
             "",
@@ -315,7 +324,8 @@ def _relatedness(r: ReportInputs) -> list[str]:
             for x in replicates
         ]
     if p.figure:
-        lines += ["", "Figure: rings and names mark flagged pairs.", "",
+        lines += ["", "Figure: rings and names mark flagged pairs (sample-level flags are in the "
+                  "table above).", "",
                   f"![{p.figure.stem}]({p.figure.name})"]  # fmt: skip
     return lines
 
@@ -350,10 +360,15 @@ def _choices(r: ReportInputs) -> list[str]:
         "outlier lies outside median +/- T8 x scaled MAD (MAD x 1.4826) of its group; the median "
         "and MAD come from one sample per individual (DECISION, director, 2026-11-21).",
         "- STANDARD (Manichaikul et al. 2010): KING-robust kinship degree bins (T9).",
-        "- DECISION (spec, G-Q9): a duplicate needs KING at duplicate level and "
-        "concordance >= T10; declared replicates below either are a replicate discordance; "
-        "first- or second-degree pairs across sampling groups and samples with median "
-        "kinship below T11 are flagged as needs review.",
+        "- DECISION (spec review, 2026-11-20): a duplicate needs KING at duplicate level and "
+        "concordance >= T10; declared replicates below either are a replicate discordance.",
+        "- DECISION (G-Q9): relatives across sampling groups and the extreme kinship pattern "
+        "are 'needs review', not findings.",
+        "- ASSUMPTION: T10 (concordance 0.95) and T11 (median kinship -0.05) have no published "
+        "basis; both are in the sensitivity analysis.",
+        "- Declared replicates are one individual, so they are never treated as relatives "
+        "across groups; replicates that cannot be compared, and undeclared duplicate-level "
+        "pairs with low concordance, are 'needs review' so that nothing disappears silently.",
         "- DECISION (director, 2026-11-21): the median kinship for T11 is taken within the "
         "sample's own sampling group (declared replicates left out), because kinship across "
         "groups is negative from population structure alone.",
