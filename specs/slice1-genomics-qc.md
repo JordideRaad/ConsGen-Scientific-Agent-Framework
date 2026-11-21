@@ -245,7 +245,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 - Heterozygosity is computed per sampling group, with allele frequencies from that group's
   samples retained in step 3, passed to PLINK 2 (`--freq`, then `--read-freq`) (DECISION,
   G-Q18), without the small-sample correction, because PLINK 2's `small-sample` modifier
-  overrides `--read-freq` (DECISION, director, 2026-11-21). Relatives Relatives are kept in the frequency
+  overrides `--read-freq` (DECISION, director, 2026-11-21). Relatives are kept in the frequency
   calculation (ASSUMPTION, G-Q18): removing them would shrink the groups too far.
 - The VCF carries no pedigree, so PLINK 2 treats all samples as founders. This is
   intended.
