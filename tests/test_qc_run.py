@@ -154,7 +154,7 @@ def test_unimplemented_checks_say_so_and_never_imply_a_pass(tiny_inputs, plink2)
     )
 
     sections = _sections(result.report_path.read_text(encoding="utf-8"))
-    for heading in ["3. Sample-sheet validation", "4. Variant QC", "6. Relatedness"]:
+    for heading in ["4. Variant QC", "6. Relatedness"]:
         assert "not yet implemented" in sections[heading].lower(), heading
     # Check only text the report writes itself: input paths (section 2) may contain "pass".
     generated = [

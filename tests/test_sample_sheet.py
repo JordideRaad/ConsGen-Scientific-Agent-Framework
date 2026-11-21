@@ -1,0 +1,104 @@
+"""Ticket 03: sample-sheet validation, tested through the QC run seam."""
+
+import pytest
+from conftest import TINY_SHEET
+
+from sciagent.qc import run_qc
+
+HEADER = "sample_id,individual_id,sampling_group,sex,batch\n"
+
+
+def _run(tiny_inputs, sheet_text):
+    tiny_inputs["sheet"].write_text(sheet_text, encoding="utf-8")
+    return run_qc(
+        tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
+    )
+
+
+def _section_3(result):
+    text = result.report_path.read_text(encoding="utf-8")
+    return text.split("## 3. Sample-sheet validation")[1].split("## 4.")[0]
+
+
+def test_clean_sheet_has_no_findings(tiny_inputs, plink2):
+    result = _run(tiny_inputs, TINY_SHEET)
+
+    assert result.sample_sheet.findings == []
+    assert result.sample_sheet.replicates == {}
+    assert "No problems found" in _section_3(result)
+
+
+@pytest.mark.parametrize(
+    ("sheet_text", "problem", "detail"),
+    [
+        # S3 is in the VCF but has no row in the sheet.
+        (
+            HEADER + "S1,I1,north,F,plate1\nS2,I2,north,M,plate1\n",
+            "in VCF, not in sample sheet",
+            "S3",
+        ),
+        # S4 has a row but no VCF column.
+        (TINY_SHEET + "S4,I4,south,F,plate2\n", "in sample sheet, not in VCF", "S4"),
+        (TINY_SHEET + ",I9,south,F,plate2\n", "empty sample_id", "row 5"),
+        (TINY_SHEET + "S1,I1,north,F,plate1\n", "duplicated sample_id", "S1"),
+        (TINY_SHEET.replace("S2,I2,", "S2,,"), "empty individual_id", "S2"),
+        (TINY_SHEET.replace("S2,I2,north,", "S2,I2,,"), "empty sampling_group", "S2"),
+        (TINY_SHEET.replace("S2,I2,north,M,", "S2,I2,north,X,"), "invalid sex", "S2: 'X'"),
+        (TINY_SHEET.replace("S2,I2,north,M,", "S2,I2,north,,"), "empty sex", "S2"),
+        (TINY_SHEET.replace("S2,I2,north,M,plate1", "S2,I2,north,M,"), "empty batch", "S2"),
+    ],
+)
+def test_each_sheet_problem_is_found_and_named(tiny_inputs, plink2, sheet_text, problem, detail):
+    result = _run(tiny_inputs, sheet_text)
+
+    found = [(f.problem, f.detail) for f in result.sample_sheet.findings]
+    assert (problem, detail) in found
+    assert problem in _section_3(result)
+
+
+def test_samples_sharing_an_individual_are_declared_replicates(tiny_inputs, plink2):
+    # S3 is a second library from individual I1.
+    result = _run(tiny_inputs, TINY_SHEET.replace("S3,I3,south", "S3,I1,north"))
+
+    assert result.sample_sheet.replicates == {"I1": ["S1", "S3"]}
+    assert result.sample_sheet.findings == []
+    assert "I1: S1, S3" in _section_3(result)
+
+
+def test_optional_columns_may_be_absent(tiny_inputs, plink2):
+    sheet = "sample_id,individual_id,sampling_group\nS1,I1,north\nS2,I2,north\nS3,I3,south\n"
+
+    result = _run(tiny_inputs, sheet)
+
+    assert result.sample_sheet.findings == []
+
+
+def test_small_sampling_groups_are_too_small_to_assess(tiny_inputs, plink2):
+    # Default T12 = 5: "north" has 2 individuals and "south" 1, so both are too small.
+    result = _run(tiny_inputs, TINY_SHEET)
+
+    assert result.sample_sheet.individuals_per_group == {"north": 2, "south": 1}
+    assert result.sample_sheet.too_small_groups == ["north", "south"]
+    assert "too small to assess" in _section_3(result)
+
+
+def test_group_size_counts_individuals_not_samples(tiny_inputs, plink2, tmp_path):
+    # With T12 = 2, "north" has three samples but only two individuals (S1 and S3 are
+    # replicates of I1), so it is just large enough; "south" (one individual) is too small.
+    config = tmp_path / "t12_is_2.toml"
+    text = tiny_inputs["config"].read_text(encoding="utf-8")
+    config.write_text(text.replace("min_group_size = 5", "min_group_size = 2"), encoding="utf-8")
+    sheet = HEADER + "S1,I1,north,F,p1\nS2,I2,north,M,p1\nS3,I1,north,F,p2\n"
+    tiny_inputs["sheet"].write_text(sheet, encoding="utf-8")
+
+    result = run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], config, tiny_inputs["out"])
+
+    assert result.sample_sheet.individuals_per_group == {"north": 2}
+    assert result.sample_sheet.too_small_groups == []
+
+
+def test_sex_and_batch_are_summarised(tiny_inputs, plink2):
+    result = _run(tiny_inputs, TINY_SHEET)
+
+    assert result.sample_sheet.sex_counts == {"F": 1, "M": 1, "unknown": 1}
+    assert result.sample_sheet.batch_counts == {"plate1": 2, "plate2": 1}

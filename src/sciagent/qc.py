@@ -7,13 +7,12 @@ from sciagent.config import load_config
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
-from sciagent.samplesheet import read_sample_sheet
+from sciagent.samplesheet import SheetValidation, read_sample_sheet, validate_sample_sheet
 from sciagent.vcf import MISSING, read_vcf
 
 # Checks from the spec that this version does not run yet. Listed in the result and the
 # report so that a check that did not run is never mistaken for one that found nothing.
 CHECKS_NOT_RUN = [
-    "sample-sheet validation beyond the required columns",
     "variant QC",
     "missingness flags",
     "depth",
@@ -31,12 +30,14 @@ class QcResult:
     report_path: the Markdown report.
     provenance_path: the provenance record (JSON), named after the report.
     checks_not_run: checks from the spec that did not run in this version.
+    sample_sheet: sample-sheet findings, declared replicates and group sizes.
     """
 
     sample_missingness: dict[str, float]
     report_path: Path
     provenance_path: Path
     checks_not_run: list[str]
+    sample_sheet: SheetValidation
 
 
 def dataset_name(vcf: Path) -> str:
@@ -71,8 +72,9 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     started = now()
     vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
     thresholds = load_config(config)
-    read_sample_sheet(sample_sheet)
+    sheet = read_sample_sheet(sample_sheet)
     data = read_vcf(vcf)
+    sheet_check = validate_sample_sheet(sheet, data.samples, thresholds["min_group_size"])
     # Then PLINK 2, before anything is written, so a missing or broken tool never leaves a
     # report without its provenance record.
     plink2 = find_plink2()
@@ -107,6 +109,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             sample_missingness=sample_missingness,
             thresholds=thresholds,
             checks_not_run=CHECKS_NOT_RUN,
+            sheet_check=sheet_check,
         ),
         _new_report_path(out_dir, name, started),
     )
@@ -122,4 +125,5 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         report_path=report_path,
         provenance_path=provenance_path,
         checks_not_run=list(CHECKS_NOT_RUN),
+        sample_sheet=sheet_check,
     )

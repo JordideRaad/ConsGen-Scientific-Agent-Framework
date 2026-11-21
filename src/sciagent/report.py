@@ -6,6 +6,8 @@ This module only formats results; it does no calculations of its own.
 from dataclasses import dataclass
 from pathlib import Path
 
+from sciagent.samplesheet import SheetValidation
+
 NOT_YET = "_Not yet implemented in this version. Nothing has been checked here._"
 
 
@@ -21,6 +23,7 @@ class ReportInputs:
     sample_missingness: dict[str, float]
     thresholds: dict[str, float | int]
     checks_not_run: list[str]
+    sheet_check: SheetValidation
 
 
 def _cell(text: object) -> str:
@@ -50,7 +53,40 @@ def _inputs(r: ReportInputs) -> list[str]:
 
 
 def _sample_sheet(r: ReportInputs) -> list[str]:
-    return ["The required columns are present.", "", NOT_YET]
+    check = r.sheet_check
+    lines = ["The required columns are present.", ""]
+    if check.findings:
+        lines += [
+            f"**{len(check.findings)} problems found.** Each needs the director's review; "
+            "no sample has been removed.",
+            "",
+            "| Problem | Where |",
+            "|---|---|",
+        ]
+        lines += [f"| {_cell(f.problem)} | {_cell(f.detail)} |" for f in check.findings]
+    else:
+        lines.append("No problems found in the sample sheet.")
+    lines += ["", "**Declared replicates** (samples sharing an individual_id):", ""]
+    if check.replicates:
+        lines += [f"- {ind}: {', '.join(names)}" for ind, names in check.replicates.items()]
+    else:
+        lines.append("- none")
+    lines += [
+        "",
+        "**Individuals per sampling group** (samples in both the sheet and the VCF; "
+        "replicates count once):",
+        "",
+        "| Sampling group | Individuals | HWE and heterozygosity checks |",
+        "|---|---|---|",
+    ]
+    for group, n in check.individuals_per_group.items():
+        status = "too small to assess" if group in check.too_small_groups else "assessable"
+        lines.append(f"| {_cell(group)} | {n} | {status} |")
+    for label, counts in (("Sex", check.sex_counts), ("Batch", check.batch_counts)):
+        if counts:
+            summary = ", ".join(f"{_cell(k)}: {v}" for k, v in counts.items())
+            lines += ["", f"{label}: {summary} (validated only; not tested genetically)."]
+    return lines
 
 
 def _variant_qc(r: ReportInputs) -> list[str]:
@@ -79,7 +115,9 @@ def _choices(r: ReportInputs) -> list[str]:
         "PLINK 2 `--missing`.",
         "- DECISION (director, 2026-11-21): half-call genotypes (one allele missing) are "
         "refused, as PLINK 2 does by default (`--vcf-half-call error`).",
-        "- Thresholds loaded from the config (not yet used in this version); their labels "
+        "- ASSUMPTION (to be confirmed by the director): sampling-group size (T12) counts "
+        "individuals, so declared replicates count once.",
+        "- Thresholds loaded from the config (most not yet used in this version); their labels "
         "are in the spec's threshold table:",
         "",
         "| Threshold | Value |",
