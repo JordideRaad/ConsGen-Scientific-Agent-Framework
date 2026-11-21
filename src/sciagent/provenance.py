@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
 
-# Packages whose versions can change a result. PLINK 2 is added once it is used (ticket 02).
+# Python packages whose versions can change a result (external tools are passed in).
 PACKAGES = ["sciagent", "numpy", "msprime", "tskit", "matplotlib"]
 
 
@@ -37,7 +37,7 @@ def _package_versions() -> dict[str, str]:
     return versions
 
 
-def _git_state() -> dict[str, object]:
+def git_state() -> dict[str, object]:
     """The commit of the code that ran, and whether it had uncommitted changes.
 
     Looks in the folder of this source file, so it reports the code's repository even
@@ -64,11 +64,13 @@ def write_provenance(
     path: Path,
     inputs: dict[str, Path],
     thresholds: dict[str, float | int],
+    tools: dict[str, dict[str, str]],
     started: str,
 ) -> Path:
     """Write the provenance record as JSON and return its path.
 
     inputs: role (for example "vcf") -> file path.
+    tools: external tools used, by name, each with version, path and sha256.
     started: when the run started (from now()).
     """
     record = {
@@ -77,8 +79,12 @@ def write_provenance(
             for role, file in inputs.items()
         ],
         "thresholds": thresholds,
-        "software": {"python": platform.python_version(), "packages": _package_versions()},
-        "git": _git_state(),
+        "software": {
+            "python": platform.python_version(),
+            "packages": _package_versions(),
+            "tools": tools,
+        },
+        "git": git_state(),
         "started": started,
         "finished": now(),
     }

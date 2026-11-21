@@ -8,11 +8,11 @@ import re
 import pytest
 from conftest import DEFAULT_CONFIG, TINY_SHEET, TINY_VCF
 
-from sciagent.errors import QcInputError
+from sciagent.errors import QcInputError, ToolNotFoundError
 from sciagent.qc import run_qc
 
 
-def test_sample_missingness_known_answer(tiny_inputs):
+def test_sample_missingness_known_answer(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -25,7 +25,7 @@ def test_sample_missingness_known_answer(tiny_inputs):
     }
 
 
-def test_gzipped_vcf_gives_the_same_missingness(tiny_inputs):
+def test_gzipped_vcf_gives_the_same_missingness(tiny_inputs, plink2):
     gz_path = tiny_inputs["vcf"].with_suffix(".vcf.gz")
     with gzip.open(gz_path, "wt", encoding="utf-8") as handle:
         handle.write(TINY_VCF)
@@ -138,7 +138,7 @@ def _sections(report_text):
     return sections
 
 
-def test_report_has_the_nine_sections_in_order(tiny_inputs):
+def test_report_has_the_nine_sections_in_order(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -148,7 +148,7 @@ def test_report_has_the_nine_sections_in_order(tiny_inputs):
     assert list(sections) == REPORT_SECTIONS
 
 
-def test_unimplemented_checks_say_so_and_never_imply_a_pass(tiny_inputs):
+def test_unimplemented_checks_say_so_and_never_imply_a_pass(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -163,7 +163,7 @@ def test_unimplemented_checks_say_so_and_never_imply_a_pass(tiny_inputs):
     assert "pass" not in " ".join(generated).lower()
 
 
-def test_report_lists_sample_missingness(tiny_inputs):
+def test_report_lists_sample_missingness(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -173,7 +173,7 @@ def test_report_lists_sample_missingness(tiny_inputs):
     assert "| S1 | 0.000 |" in section
 
 
-def test_report_ends_with_an_approval_section(tiny_inputs):
+def test_report_ends_with_an_approval_section(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -189,7 +189,7 @@ def _sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_provenance_records_inputs_config_versions_and_commit(tiny_inputs):
+def test_provenance_records_inputs_config_versions_and_commit(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -210,7 +210,7 @@ def test_provenance_records_inputs_config_versions_and_commit(tiny_inputs):
     assert record["started"] <= record["finished"]
 
 
-def test_inputs_are_not_modified_and_output_stays_in_out_dir(tiny_inputs, tmp_path):
+def test_inputs_are_not_modified_and_output_stays_in_out_dir(tiny_inputs, tmp_path, plink2):
     before = {p: _sha256(p) for p in (tiny_inputs["vcf"], tiny_inputs["sheet"])}
     inputs_listing = sorted(p.name for p in tiny_inputs["vcf"].parent.iterdir())
 
@@ -251,7 +251,7 @@ def test_config_with_an_unknown_section_is_refused(tiny_inputs, tmp_path):
         run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], config, tiny_inputs["out"])
 
 
-def test_result_lists_the_checks_that_did_not_run(tiny_inputs):
+def test_result_lists_the_checks_that_did_not_run(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -261,7 +261,7 @@ def test_result_lists_the_checks_that_did_not_run(tiny_inputs):
     assert "missingness" not in result.checks_not_run
 
 
-def test_provenance_file_is_named_after_its_report(tiny_inputs):
+def test_provenance_file_is_named_after_its_report(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -269,7 +269,7 @@ def test_provenance_file_is_named_after_its_report(tiny_inputs):
     assert result.provenance_path.name == result.report_path.stem + ".provenance.json"
 
 
-def test_git_state_is_unknown_when_git_cannot_run(tiny_inputs, tmp_path, monkeypatch):
+def test_git_state_is_unknown_when_git_cannot_run(tiny_inputs, tmp_path, monkeypatch, plink2):
     # With an empty PATH, git cannot be found: provenance must say "unknown", not "clean".
     monkeypatch.setenv("PATH", str(tmp_path))
 
@@ -345,7 +345,7 @@ def test_threshold_outside_its_possible_range_is_refused(tiny_inputs, tmp_path, 
         run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], config, tiny_inputs["out"])
 
 
-def test_two_runs_into_the_same_folder_keep_both_reports(tiny_inputs):
+def test_two_runs_into_the_same_folder_keep_both_reports(tiny_inputs, plink2):
     args = (tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
     first = run_qc(*args)
     second = run_qc(*args)
@@ -354,7 +354,7 @@ def test_two_runs_into_the_same_folder_keep_both_reports(tiny_inputs):
     assert first.report_path.exists() and first.provenance_path.exists()
 
 
-def test_sample_name_with_a_pipe_does_not_break_the_report_table(tiny_inputs):
+def test_sample_name_with_a_pipe_does_not_break_the_report_table(tiny_inputs, plink2):
     tiny_inputs["vcf"].write_text(TINY_VCF.replace("\tS3\n", "\tpop|S3\n"), encoding="utf-8")
 
     result = run_qc(
@@ -363,3 +363,41 @@ def test_sample_name_with_a_pipe_does_not_break_the_report_table(tiny_inputs):
 
     section = _sections(result.report_path.read_text(encoding="utf-8"))["5. Sample flags"]
     assert "| pop\\|S3 | 0.500 |" in section
+
+
+# --- Ticket 02: PLINK 2 ------------------------------------------------------------------
+
+
+def test_provenance_records_the_plink2_build(tiny_inputs, plink2):
+    result = run_qc(
+        tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
+    )
+
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    tool = record["software"]["tools"]["plink2"]
+    assert tool["version"].startswith("PLINK v2")
+    assert tool["path"] == str(plink2.resolve())
+    assert tool["sha256"] == _sha256(plink2)
+
+
+def test_missing_plink2_stops_the_run_and_says_where_it_looked(tiny_inputs, tmp_path, monkeypatch):
+    monkeypatch.setenv("PLINK2", str(tmp_path / "no_such_plink2.exe"))
+
+    with pytest.raises(ToolNotFoundError) as caught:
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+    message = str(caught.value)
+    assert "no_such_plink2.exe" in message
+    for place in ["PLINK2", "tools", "PATH", "tools/README.md"]:
+        assert place in message
+    assert not tiny_inputs["out"].exists()  # stopped before writing anything
+
+
+def test_plink2_that_cannot_be_executed_gives_a_tool_error(tiny_inputs, tmp_path, monkeypatch):
+    not_a_program = tmp_path / "plink2.exe"
+    not_a_program.write_text("this is a text file, not a program", encoding="utf-8")
+    monkeypatch.setenv("PLINK2", str(not_a_program))
+
+    with pytest.raises(ToolNotFoundError, match="cannot be run"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+    assert not tiny_inputs["out"].exists()

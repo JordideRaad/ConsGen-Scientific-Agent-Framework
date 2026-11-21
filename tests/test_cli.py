@@ -10,7 +10,7 @@ def _run_cli(*args):
     )
 
 
-def test_qc_command_writes_report_and_provenance(tiny_inputs):
+def test_qc_command_writes_report_and_provenance(tiny_inputs, plink2):
     done = _run_cli(
         "qc",
         "--vcf",
@@ -43,4 +43,24 @@ def test_qc_command_reports_input_errors_without_a_traceback(tiny_inputs, tmp_pa
 
     assert done.returncode == 2
     assert "does_not_exist.vcf" in done.stderr
+    assert "Traceback" not in done.stderr
+
+
+def test_qc_command_reports_a_missing_tool_with_exit_code_3(tiny_inputs, tmp_path, monkeypatch):
+    monkeypatch.setenv("PLINK2", str(tmp_path / "no_such_plink2.exe"))
+
+    done = _run_cli(
+        "qc",
+        "--vcf",
+        tiny_inputs["vcf"],
+        "--samples",
+        tiny_inputs["sheet"],
+        "--config",
+        tiny_inputs["config"],
+        "--out",
+        tiny_inputs["out"],
+    )
+
+    assert done.returncode == 3
+    assert "PLINK 2" in done.stderr
     assert "Traceback" not in done.stderr

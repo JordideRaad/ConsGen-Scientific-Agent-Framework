@@ -4,10 +4,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from sciagent.errors import QcInputError
+from sciagent.errors import QcInputError, ToolNotFoundError, ToolRunError
 from sciagent.qc import run_qc
 
 EXIT_INPUT_ERROR = 2
+EXIT_TOOL_ERROR = 3
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -25,7 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the command given on the command line; return the exit code (0 = success,
-    2 = a problem with the inputs, explained on stderr)."""
+    2 = a problem with the inputs, 3 = a missing or failing tool; both explained on stderr)."""
     args = build_parser().parse_args(argv)
     if args.command == "qc":
         try:
@@ -34,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
             # Input problems are expected: show the message, not a Python traceback.
             print(f"error: {error}", file=sys.stderr)
             return EXIT_INPUT_ERROR
+        except (ToolNotFoundError, ToolRunError) as error:
+            # A missing or failing external tool (PLINK 2): a set-up problem, not the data.
+            print(f"error: {error}", file=sys.stderr)
+            return EXIT_TOOL_ERROR
         print(f"report: {result.report_path}")
         print(f"provenance: {result.provenance_path}")
     return 0

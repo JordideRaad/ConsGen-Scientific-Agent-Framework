@@ -43,3 +43,8 @@ Entry format:
 **Definition:** The label in the sample sheet that groups samples by where or how they were collected (for example a locality, a captive facility or a wild site). A descriptive label, not a genetic claim. HWE tests and heterozygosity outlier checks are done within each sampling group.
 **Not to be confused with:** Biological population (a group of interbreeding individuals) and management population (a group managed as one unit); a sampling group can coincide with either, but is not assumed to.
 **Source:** DECISION (director, 2026-11-20, grill-with-docs on Slice 1).
+
+### Hudson's F_ST
+**Definition:** A measure of genetic differentiation between two groups: F_ST = 1 − π_within / π_between, where π_within is the mean nucleotide diversity within the two groups and π_between the mean divergence between them. Averaged over sites or chromosomes as a ratio of averages. Used for the simulation target of 0.05 to 0.10.
+**Not to be confused with:** tskit's `Fst` statistic, (π_between − π_within) / (π_between + π_within), which gives about half the value for the same data; and Weir & Cockerham's θ, a different estimator that gives similar values to Hudson's for large samples.
+**Source:** Hudson, Slatkin & Maddison 1992 (Genetics 132:583); Bhatia et al. 2013 (Genome Res 23:1514) for the ratio of averages. Choice: DECISION (director, 2026-11-21).

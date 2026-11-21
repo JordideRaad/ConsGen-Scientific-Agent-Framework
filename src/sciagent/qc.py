@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sciagent.config import load_config
-from sciagent.provenance import now, write_provenance
+from sciagent.plink import find_plink2, plink2_version
+from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
 from sciagent.samplesheet import read_sample_sheet
 from sciagent.vcf import MISSING, read_vcf
@@ -72,6 +73,16 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     thresholds = load_config(config)
     read_sample_sheet(sample_sheet)
     data = read_vcf(vcf)
+    # Then PLINK 2, before anything is written, so a missing or broken tool never leaves a
+    # report without its provenance record.
+    plink2 = find_plink2()
+    tools = {
+        "plink2": {
+            "version": plink2_version(plink2),
+            "path": str(plink2.resolve()),
+            "sha256": sha256(plink2),
+        }
+    }
 
     # STANDARD (as PLINK 2 --missing): sample missingness is the share of sites where the
     # sample's genotype is missing. Checking the first allele is enough, because the reader
@@ -103,6 +114,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         report_path.with_name(report_path.stem + ".provenance.json"),
         inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
         thresholds=thresholds,
+        tools=tools,
         started=started,
     )
     return QcResult(

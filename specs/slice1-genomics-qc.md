@@ -314,7 +314,8 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
 ### Simulation (DECISION, G-Q3 option C, G-Q14)
 
 - Ancestry with msprime: three sampling groups split from a common ancestor, tuned for
-  modest differentiation (F_ST about 0.05 to 0.10). 25 individuals per group, about 10,000
+  modest differentiation (Hudson's F_ST about 0.05 to 0.10; DECISION, director,
+  2026-11-21). 25 individuals per group, about 10,000
   SNPs over 10 chromosomes (all PARAMETER, in the simulation config).
 - Known relatives: parent-offspring, full-sib and half-sib pairs within groups. Built
   either with msprime's fixed-pedigree model or, if that cannot be combined cleanly with the

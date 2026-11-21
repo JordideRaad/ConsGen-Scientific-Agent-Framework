@@ -32,10 +32,24 @@ S3,I3,south,unknown,plate2
 
 
 @pytest.fixture
+def plink2():
+    """The PLINK 2 binary. Tests that need it are skipped (never passed) if it is missing."""
+    from sciagent.errors import ToolNotFoundError
+    from sciagent.plink import find_plink2
+
+    try:
+        return find_plink2()
+    except ToolNotFoundError as error:
+        pytest.skip(f"PLINK 2 not available: {error}")
+
+
+@pytest.fixture
 def tiny_inputs(tmp_path):
     """Write the tiny VCF and sample sheet to a temporary folder.
 
     Returns a dict with the input paths and an output folder that does not exist yet.
+    Tests that complete a QC run also need the plink2 fixture; tests of input errors do
+    not, because inputs are checked before PLINK 2 is looked for.
     """
     inputs = tmp_path / "inputs"
     inputs.mkdir()
