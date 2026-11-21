@@ -7,16 +7,26 @@
 # with the same name.
 population_names = ["group1", "group2", "group3"]
 individuals_per_population = 25
-n_chromosomes = 10
+n_chromosomes = 20                 # DECISION (director, 2026-11-21): 20 x 1 Morgan, see below
 chromosome_length = 6_000_000      # base pairs per chromosome
-snps_per_chromosome = 1000         # biallelic SNPs kept per chromosome (10 x 1000 = 10,000)
+snps_per_chromosome = 500          # biallelic SNPs kept per chromosome (20 x 500 = 10,000)
+
+# Relatives and replicates (DECISION G-Q14). Relatives are counted inside
+# individuals_per_population; the rest of each population is unrelated founders.
+full_sib_families = 1             # per population: two sampled parents and their offspring
+offspring_per_family = 2          # sampled offspring per full-sib family
+half_sib_pairs = 1                # per population: two offspring sharing one (unsampled) parent
+replicate_pairs = 4               # over the whole dataset: individuals sequenced twice
 
 # Demography: three populations split at the same time from one ancestral population.
 # Expected Hudson's F_ST is about t / (2N + t) = 150 / 2150 = about 0.07.
 ancestral_ne = 1000                # effective population size before the split
 population_ne = 1000               # effective size of each population after the split
 split_generations = 150            # generations since the split
-recombination_rate = 1e-8          # per base pair per generation
+# DECISION (director, 2026-11-21): 1.7e-7 per bp gives about 1 Morgan per 6 Mb chromosome,
+# a 20 M genetic map close to a vertebrate genome. With the earlier 1e-8 (0.06 M per
+# chromosome) relatives could not be told apart reliably by KING.
+recombination_rate = 1.7e-7        # per base pair per generation
 mutation_rate = 1e-8               # per base pair per generation
 
 # Sequencing: reads per genotype and genotype calling.

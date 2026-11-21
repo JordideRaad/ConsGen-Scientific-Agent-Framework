@@ -4,10 +4,13 @@ Steps, per chromosome:
 1. msprime simulates the ancestry of three populations that split from one ancestral
    population, and mutations on it (the true genotypes). In the sample sheet each
    population becomes one sampling group (a label) with the same name.
+   A small pedigree inside each population (msprime fixed-pedigree model) gives known
+   parent-offspring, full-sib and half-sib pairs.
 2. A fixed number of biallelic SNPs is chosen at random.
 3. Read level: for each genotype a read depth is drawn (negative binomial), each read
    shows one of the two alleles (with a small sequencing error rate), and a genotype is
-   called from the read counts by maximum likelihood.
+   called from the read counts by maximum likelihood. A replicate is a second sample of
+   the same individual: same true genotypes, independently simulated reads.
 
 Outputs: a VCF (GT:DP:AD), a sample sheet, a truth file (JSON) and the true genotypes (NPZ).
 All randomness comes from one seed, so the same seed always gives the same dataset.
@@ -34,6 +37,10 @@ SETTING_TYPES = {
     "n_chromosomes": int,
     "chromosome_length": int,
     "snps_per_chromosome": int,
+    "full_sib_families": int,
+    "offspring_per_family": int,
+    "half_sib_pairs": int,
+    "replicate_pairs": int,
     "ancestral_ne": int,
     "population_ne": int,
     "split_generations": int,
@@ -59,7 +66,11 @@ POSITIVE_SETTINGS = [
     "mutation_rate",
     "mean_depth",
     "depth_dispersion",
+    "offspring_per_family",
 ]
+
+# Settings that may be zero but not negative (numbers of families, pairs, replicates).
+NON_NEGATIVE_SETTINGS = ["full_sib_families", "half_sib_pairs", "replicate_pairs"]
 
 # PLINK 2 assumes human chromosomes by default, where 23 to 26 are X, Y, XY and MT, so
 # simulated autosomes are numbered 1 to 22 at most.
@@ -115,11 +126,115 @@ def load_sim_config(path: Path) -> dict:
     for name in POSITIVE_SETTINGS:
         if not settings[name] > 0:
             raise problem(f"{name} must be greater than 0, got {settings[name]}")
+    for name in NON_NEGATIVE_SETTINGS:
+        if settings[name] < 0:
+            raise problem(f"{name} must be 0 or more, got {settings[name]}")
+    related = _related_per_population(settings)
+    if related > settings["individuals_per_population"]:
+        raise problem(
+            f"the families and half-sib pairs need {related} sampled individuals per "
+            f"population, more than individuals_per_population = "
+            f"{settings['individuals_per_population']}"
+        )
+    total = settings["individuals_per_population"] * len(names)
+    if settings["replicate_pairs"] > total:
+        raise problem(
+            f"replicate_pairs ({settings['replicate_pairs']}) exceeds the {total} individuals"
+        )
     if not 1 <= settings["n_chromosomes"] <= MAX_CHROMOSOMES:
         raise problem(f"n_chromosomes must be 1 to {MAX_CHROMOSOMES}")
     if not 0 < settings["sequencing_error_rate"] < 0.5:
         raise problem("sequencing_error_rate must be between 0 and 0.5")
     return settings
+
+
+def _related_per_population(settings: dict) -> int:
+    """Sampled individuals per population that belong to a family or half-sib pair."""
+    family = 2 + settings["offspring_per_family"]  # two sampled parents plus offspring
+    return settings["full_sib_families"] * family + settings["half_sib_pairs"] * 2
+
+
+@dataclass
+class PlannedIndividual:
+    """One individual of the simulated pedigree.
+
+    generation: 1 = parents, 0 = offspring and unrelated individuals (msprime's time,
+        in generations before the present).
+    father, mother: individual names, or None for a founder (no parents in the pedigree).
+    sampled: True if the individual is sequenced (has a sample in the VCF).
+    """
+
+    name: str
+    population: str
+    generation: int
+    father: str | None = None
+    mother: str | None = None
+    sampled: bool = True
+
+
+def _pedigree_plan(settings: dict) -> list[PlannedIndividual]:
+    """The pedigree inside each population, parents always before their offspring.
+
+    Per population: full-sib families (two sampled parents and their sampled offspring),
+    half-sib pairs (two sampled offspring with the same unsampled father and different
+    unsampled mothers), then unrelated founders up to individuals_per_population.
+    Sampled individuals are named <population>_01, _02, ...; unsampled parents are named
+    <population>_sire<k> and <population>_dam<k>.
+    """
+    plan = []
+    for pop in settings["population_names"]:
+        # The names of this population's sampled individuals, handed out in order.
+        names = iter(
+            [f"{pop}_{k:02d}" for k in range(1, settings["individuals_per_population"] + 1)]
+        )
+
+        for _ in range(settings["full_sib_families"]):
+            father = PlannedIndividual(next(names), pop, generation=1)
+            mother = PlannedIndividual(next(names), pop, generation=1)
+            plan += [father, mother]
+            for _ in range(settings["offspring_per_family"]):
+                plan.append(PlannedIndividual(next(names), pop, 0, father.name, mother.name))
+        for k in range(1, settings["half_sib_pairs"] + 1):
+            sire = PlannedIndividual(f"{pop}_sire{k}", pop, 1, sampled=False)
+            dams = [PlannedIndividual(f"{pop}_dam{k}{x}", pop, 1, sampled=False) for x in "ab"]
+            plan += [sire, *dams]
+            for dam in dams:
+                plan.append(PlannedIndividual(next(names), pop, 0, sire.name, dam.name))
+        for name in names:  # the remaining names: unrelated founders
+            plan.append(PlannedIndividual(name, pop, generation=0))
+    return plan
+
+
+def _relationships(plan: list[PlannedIndividual]) -> list[dict[str, str]]:
+    """Known relationships between sampled individuals, derived from the pedigree plan."""
+    sampled = [p for p in plan if p.sampled]
+    pairs = []
+    for child in sampled:
+        for parent in (child.father, child.mother):
+            if parent is not None and any(p.name == parent for p in sampled):
+                pairs.append({"a": parent, "b": child.name, "relation": "parent-offspring"})
+    for i, x in enumerate(sampled):
+        for y in sampled[i + 1 :]:
+            if x.father is None or y.father is None:
+                continue
+            shared = len({x.father, x.mother} & {y.father, y.mother})
+            if shared == 2:
+                pairs.append({"a": x.name, "b": y.name, "relation": "full-sib"})
+            elif shared == 1:
+                pairs.append({"a": x.name, "b": y.name, "relation": "half-sib"})
+    return pairs
+
+
+def _pedigree_tables(plan: list[PlannedIndividual], settings: dict):
+    """Build the pedigree in msprime. Returns (tables, name -> msprime individual id)."""
+    builder = msprime.PedigreeBuilder(demography=_demography(settings))
+    ids: dict[str, int] = {}
+    for p in plan:
+        parents = None if p.father is None else [ids[p.father], ids[p.mother]]
+        ids[p.name] = builder.add_individual(
+            time=p.generation, parents=parents, population=p.population, is_sample=p.sampled
+        )
+    return builder.finalise(sequence_length=settings["chromosome_length"]), ids
 
 
 def _demography(settings: dict) -> msprime.Demography:
@@ -139,29 +254,40 @@ def _demography(settings: dict) -> msprime.Demography:
     return demography
 
 
-def _simulate_chromosome(settings: dict, rng: np.random.Generator):
+def _simulate_chromosome(settings: dict, plan: list[PlannedIndividual], rng: np.random.Generator):
     """Simulate one chromosome. Returns (tree sequence, positions, REF, ALT, alt counts).
 
     The tree sequence keeps only the chosen SNPs, so statistics computed on it describe
     the sites that are written to the VCF.
-    alt counts: integer array (SNPs x individuals) with the true number of ALT alleles
-    (0, 1 or 2) of each individual. REF is the ancestral allele.
+    alt counts: integer array (SNPs x sampled individuals, in plan order) with the true
+    number of ALT alleles (0, 1 or 2) of each individual. REF is the ancestral allele.
     """
-    ancestry_seed, mutation_seed = (int(s) for s in rng.integers(1, 2**31 - 1, size=2))
+    pedigree_seed, ancestry_seed, mutation_seed = (
+        int(s) for s in rng.integers(1, 2**31 - 1, size=3)
+    )
+    # Step 1: inheritance through the known pedigree, with recombination.
+    tables, ids = _pedigree_tables(plan, settings)
     ts = msprime.sim_ancestry(
-        samples={
-            name: settings["individuals_per_population"] for name in settings["population_names"]
-        },
-        demography=_demography(settings),
-        sequence_length=settings["chromosome_length"],
+        initial_state=tables,
+        model="fixed_pedigree",
         recombination_rate=settings["recombination_rate"],
-        ploidy=2,
+        random_seed=pedigree_seed,
+    )
+    # Step 2: the founders' ancestry under the population split (coalescent).
+    ts = msprime.sim_ancestry(
+        initial_state=ts,
+        demography=_demography(settings),
+        recombination_rate=settings["recombination_rate"],
         random_seed=ancestry_seed,
     )
     ts = msprime.sim_mutations(ts, rate=settings["mutation_rate"], random_seed=mutation_seed)
 
-    # Each individual has two sample nodes (its two chromosome copies).
-    node_pairs = np.array([ts.individual(i).nodes for i in range(ts.num_individuals)])
+    # Each sampled individual has two sample nodes (its two chromosome copies). Genotype
+    # arrays are indexed by position in ts.samples(), not by node id.
+    index_of_node = {node: i for i, node in enumerate(ts.samples())}
+    node_pairs = np.array(
+        [[index_of_node[n] for n in ts.individual(ids[p.name]).nodes] for p in plan if p.sampled]
+    )
 
     # ASSUMPTION: only biallelic sites that vary among the sampled individuals are
     # candidates (like a SNP panel); multiallelic sites are dropped before sampling.
@@ -313,9 +439,10 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    plan = _pedigree_plan(settings)
     tree_sequences, chroms, positions, refs, alts, alt_counts = [], [], [], [], [], []
     for chromosome in range(1, settings["n_chromosomes"] + 1):
-        ts, pos, ref, alt, counts = _simulate_chromosome(settings, rng)
+        ts, pos, ref, alt, counts = _simulate_chromosome(settings, plan, rng)
         tree_sequences.append(ts)
         chroms += [str(chromosome)] * len(pos)
         positions.append(pos)
@@ -325,20 +452,33 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
     positions = np.concatenate(positions)
     alt_counts = np.concatenate(alt_counts)
 
-    depth, alt_reads, called = _simulate_reads(alt_counts, settings, rng)
-
-    # Individuals are in group order, as msprime numbers them. One sample (library) each.
-    n = settings["individuals_per_population"]
-    samples = [
-        {
-            "sample_id": f"{group}_{k:02d}_L1",
-            "individual_id": f"{group}_{k:02d}",
-            "sampling_group": group,
-        }
-        for group in settings["population_names"]
-        for k in range(1, n + 1)
-    ]
+    # Samples: one library (_L1) per sampled individual; replicate individuals get a second
+    # library (_L2) with the same true genotypes and independently simulated reads.
+    individuals = [p for p in plan if p.sampled]
+    replicate_rows = rng.choice(len(individuals), size=settings["replicate_pairs"], replace=False)
+    samples, columns, replicates = [], [], []
+    for row, person in enumerate(individuals):
+        libraries = ["L1", "L2"] if row in replicate_rows else ["L1"]
+        for library in libraries:
+            samples.append(
+                {
+                    "sample_id": f"{person.name}_{library}",
+                    "individual_id": person.name,
+                    "sampling_group": person.population,
+                }
+            )
+            columns.append(row)
+        if len(libraries) == 2:
+            replicates.append(
+                {
+                    "individual_id": person.name,
+                    "samples": [f"{person.name}_L1", f"{person.name}_L2"],
+                }
+            )
     sample_ids = [s["sample_id"] for s in samples]
+    alt_counts = alt_counts[:, columns]  # one column per sample (replicates repeat a column)
+
+    depth, alt_reads, called = _simulate_reads(alt_counts, settings, rng)
 
     stem = f"sim_seed{seed}"
     result = SimResult(
@@ -364,6 +504,18 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
         "config": settings,
         "software": {name: metadata.version(name) for name in ("msprime", "tskit", "numpy")},
         "samples": samples,
+        "pedigree": [
+            {
+                "individual_id": p.name,
+                "population": p.population,
+                "father": p.father,
+                "mother": p.mother,
+                "sampled": p.sampled,
+            }
+            for p in plan
+        ],
+        "relationships": _relationships(plan),
+        "replicates": replicates,
         "n_sites": int(len(positions)),
         "true_fst": _true_fst(tree_sequences, settings),
         "fst_method": "Hudson et al. 1992 (1 - pi_within / pi_between) from tskit diversity "
