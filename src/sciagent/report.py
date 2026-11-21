@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sciagent.samplesheet import SheetValidation
+from sciagent.variantqc import VariantQcResult
 
 NOT_YET = "_Not yet implemented in this version. Nothing has been checked here._"
 
@@ -24,6 +25,7 @@ class ReportInputs:
     thresholds: dict[str, float | int]
     checks_not_run: list[str]
     sheet_check: SheetValidation
+    variant_qc: VariantQcResult
 
 
 def _cell(text: object) -> str:
@@ -36,9 +38,9 @@ def _summary(r: ReportInputs) -> list[str]:
         f"Dataset `{r.dataset}`: {len(r.sample_missingness)} samples, "
         f"{r.n_sites} sites in the input VCF.",
         "",
-        "**This report is incomplete.** This version validates the sample sheet and "
-        "computes per-sample missingness; the sections below say which checks are not yet "
-        "implemented.",
+        "**This report is incomplete.** This version validates the sample sheet, runs "
+        "variant QC and computes per-sample missingness; the sections below say which "
+        "checks are not yet implemented.",
     ]
 
 
@@ -109,12 +111,51 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
 
 
 def _variant_qc(r: ReportInputs) -> list[str]:
-    return [f"No variant filters were applied: all {r.n_sites} input sites are used.", "", NOT_YET]
+    v = r.variant_qc
+    lines = [
+        "Filters in the order applied; each removed site is counted under the first filter "
+        "it fails. Genotypes with depth below T1 (or without depth) were set to missing first.",
+        "",
+        "| Step | Threshold | Sites removed | Sites remaining |",
+        "|---|---|---|---|",
+        f"| input VCF | | | {v.n_input} |",
+    ]
+    remaining = v.n_input
+    for step in v.steps:
+        remaining -= step.removed
+        lines.append(f"| {step.name} | {_cell(step.threshold)} | {step.removed} | {remaining} |")
+    lines += [
+        "",
+        f"**{v.n_retained} of {v.n_input} sites retained.** The filtered variant set "
+        f"(`{v.filtered_vcf.name}`) keeps every sample.",
+        "",
+        f"Site statistics used {len(v.site_stat_samples)} samples (one per individual). "
+        "Heterozygote excess was tested in: "
+        + (
+            ", ".join(_cell(g) for g in v.hwe_groups)
+            if v.hwe_groups
+            else "no group (all too small)"
+        )
+        + ".",
+    ]
+    if v.left_out_of_site_statistics:
+        lines += [
+            "",
+            "Samples left out of the site statistics (still checked in sections 5 and 6):",
+            "",
+            "| Sample | Reason |",
+            "|---|---|",
+        ]
+        lines += [
+            f"| {_cell(s)} | {_cell(why)} |" for s, why in v.left_out_of_site_statistics.items()
+        ]
+    return lines
 
 
 def _sample_flags(r: ReportInputs) -> list[str]:
     lines = [
-        "Missingness: the share of input sites where the sample's genotype is missing.",
+        "Missingness: the share of biallelic SNPs where the sample's genotype is missing "
+        "after the depth mask (T1), before the site filters.",
         "",
         "| Sample | Missingness |",
         "|---|---|",
@@ -134,6 +175,19 @@ def _choices(r: ReportInputs) -> list[str]:
         "PLINK 2 `--missing`.",
         "- DECISION (director, 2026-11-21): half-call genotypes (one allele missing) are "
         "refused, as PLINK 2 does by default (`--vcf-half-call error`).",
+        "- STANDARD: a biallelic SNP has one REF and one ALT base (A, C, G or T).",
+        "- DECISION (spec review, 2026-11-20): genotypes with DP below T1, or without DP, "
+        "are set to missing.",
+        "- DECISION (spec, G-Q8): site statistics leave out samples with missingness above "
+        "T6; every sample is still checked.",
+        "- DECISION (director, 2026-11-21): site statistics use one sample per individual "
+        "(the replicate with the lowest missingness).",
+        "- DECISION (director, 2026-11-21): heterozygote excess uses PLINK 2's exact test "
+        "(mid-p), per sampling group of at least T12 individuals, counted only when observed "
+        "heterozygosity is above expected.",
+        "- DECISION (director, 2026-11-21): mean site depth (T2) uses the raw DP of the "
+        "site-statistic samples, including genotypes masked by T1.",
+        "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
         "- DECISION (director, 2026-11-21): sampling-group size (T12) counts "
         "individuals, so declared replicates count once.",
         "- Thresholds loaded from the config (most not yet used in this version); their labels "
@@ -148,8 +202,9 @@ def _choices(r: ReportInputs) -> list[str]:
 
 def _limitations(r: ReportInputs) -> list[str]:
     return [
-        "- DECISION (director, 2026-11-21): missingness is computed on all input sites, "
-        "before the depth mask and before keeping only biallelic SNPs (ticket 04 changes this).",
+        "- ASSUMPTION (G-Q7): no pruning for linkage disequilibrium and no thinning to one "
+        "SNP per RAD locus. Linked SNPs remain and can bias heterozygosity and kinship.",
+        "- Relatives stay in the allele-frequency and HWE calculations (ASSUMPTION, G-Q18).",
         "- Checks not run in this version: " + "; ".join(r.checks_not_run) + ".",
     ]
 

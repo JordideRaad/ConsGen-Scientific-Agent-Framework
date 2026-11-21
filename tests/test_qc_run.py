@@ -257,7 +257,7 @@ def test_result_lists_the_checks_that_did_not_run(tiny_inputs, plink2):
     )
 
     assert "relatedness" in result.checks_not_run
-    assert "variant QC" in result.checks_not_run
+    assert "variant QC" not in result.checks_not_run  # implemented in ticket 04
     assert "missingness" not in result.checks_not_run
 
 

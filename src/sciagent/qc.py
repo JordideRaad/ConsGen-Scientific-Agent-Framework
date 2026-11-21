@@ -8,12 +8,12 @@ from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
 from sciagent.samplesheet import SheetValidation, read_sample_sheet, validate_sample_sheet
-from sciagent.vcf import MISSING, read_vcf
+from sciagent.variantqc import VariantQcResult, run_variant_qc
+from sciagent.vcf import read_vcf
 
 # Checks from the spec that this version does not run yet. Listed in the result and the
 # report so that a check that did not run is never mistaken for one that found nothing.
 CHECKS_NOT_RUN = [
-    "variant QC",
     "missingness flags",
     "depth",
     "heterozygosity",
@@ -25,12 +25,13 @@ CHECKS_NOT_RUN = [
 class QcResult:
     """What a QC run found, and where it wrote its files.
 
-    sample_missingness: for each sample (VCF column), the share of sites where its
-        genotype is missing, before any filtering.
+    sample_missingness: for each sample (VCF column), the share of biallelic SNPs where
+        its genotype is missing after the depth mask (T1), before the site filters.
     report_path: the Markdown report.
     provenance_path: the provenance record (JSON), named after the report.
     checks_not_run: checks from the spec that did not run in this version.
     sample_sheet: sample-sheet findings, declared replicates and group sizes.
+    variant_qc: the variant filters, sites removed and the filtered variant set.
     """
 
     sample_missingness: dict[str, float]
@@ -38,6 +39,7 @@ class QcResult:
     provenance_path: Path
     checks_not_run: list[str]
     sample_sheet: SheetValidation
+    variant_qc: VariantQcResult
 
 
 def dataset_name(vcf: Path) -> str:
@@ -86,19 +88,20 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         }
     }
 
-    # STANDARD (as PLINK 2 --missing): sample missingness is the share of sites where the
-    # sample's genotype is missing. Checking the first allele is enough, because the reader
-    # refuses half-calls, so a missing genotype always has both alleles missing.
-    # DECISION (director, 2026-11-21): computed on all input sites for now; ticket 04
-    # moves it after the depth mask, as the spec requires.
-    is_missing = data.genotypes[:, :, 0] == MISSING
-    missing_share = is_missing.mean(axis=0)  # average over sites, per sample
-    sample_missingness = {
-        name: float(share) for name, share in zip(data.samples, missing_share, strict=True)
-    }
-
     out_dir.mkdir(parents=True, exist_ok=True)
     name = dataset_name(vcf)
+    report_path = _new_report_path(out_dir, name, started)
+    stem = report_path.stem
+
+    # Variant QC (spec steps 1 to 3). Sample missingness comes from its stage 1.
+    variant_qc = run_variant_qc(
+        data,
+        sheet,
+        thresholds,
+        work_dir=out_dir / f"{stem}_work",
+        filtered_vcf=out_dir / f"{stem}.filtered.vcf",
+    )
+    sample_missingness = variant_qc.sample_missingness
     report_path = write_report(
         ReportInputs(
             dataset=name,
@@ -110,8 +113,9 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             thresholds=thresholds,
             checks_not_run=CHECKS_NOT_RUN,
             sheet_check=sheet_check,
+            variant_qc=variant_qc,
         ),
-        _new_report_path(out_dir, name, started),
+        report_path,
     )
     provenance_path = write_provenance(
         report_path.with_name(report_path.stem + ".provenance.json"),
@@ -126,4 +130,5 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         provenance_path=provenance_path,
         checks_not_run=list(CHECKS_NOT_RUN),
         sample_sheet=sheet_check,
+        variant_qc=variant_qc,
     )
