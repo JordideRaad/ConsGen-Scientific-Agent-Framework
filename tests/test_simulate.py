@@ -1,12 +1,14 @@
 """Tests for the simulation seam: simulate(sim_config, seed, out_dir) (spec seam 2)."""
 
 import csv
+import hashlib
 import json
 
 import numpy as np
 import pytest
 from conftest import REPO_ROOT
 
+from sciagent.errors import SimConfigError
 from sciagent.plink import run_plink2
 from sciagent.qc import run_qc
 from sciagent.simulate import simulate
@@ -18,7 +20,7 @@ QC_CONFIG = REPO_ROOT / "config" / "qc_default.toml"
 
 def _small_config(tmp_path, **changes):
     """The default simulation config with some values changed, for fast tests."""
-    small = {"individuals_per_group": 8, "n_chromosomes": 2, "snps_per_chromosome": 300}
+    small = {"individuals_per_population": 8, "n_chromosomes": 2, "snps_per_chromosome": 300}
     small.update(changes)
     lines = []
     for line in SIM_CONFIG.read_text(encoding="utf-8").splitlines():
@@ -63,7 +65,7 @@ def test_writes_a_vcf_sample_sheet_and_truth_file(tmp_path):
 
     truth = json.loads(result.truth.read_text(encoding="utf-8"))
     assert truth["seed"] == 1
-    assert truth["config"]["individuals_per_group"] == 8
+    assert truth["config"]["individuals_per_population"] == 8
     assert {s["sample_id"]: s["sampling_group"] for s in truth["samples"]} == {
         row["sample_id"]: row["sampling_group"] for row in rows
     }
@@ -132,3 +134,54 @@ def test_plink2_and_the_qc_run_accept_the_simulated_data(tmp_path, plink2):
     run_plink2(["--vcf", str(result.vcf), "--missing"], tmp_path / "plink")
     qc = run_qc(result.vcf, result.sample_sheet, QC_CONFIG, tmp_path / "qc")
     assert len(qc.sample_missingness) == 24
+
+
+def test_truth_file_records_the_config_checksum_and_git_commit(tmp_path):
+    config = _small_config(tmp_path)
+    result = simulate(config, seed=1, out_dir=tmp_path / "sim")
+
+    provenance = json.loads(result.truth.read_text(encoding="utf-8"))["provenance"]
+    assert provenance["config"]["sha256"] == hashlib.sha256(config.read_bytes()).hexdigest()
+    assert "commit" in provenance["git"]
+    assert provenance["started"] <= provenance["finished"]
+
+
+# Planted errors in the simulation config: each must stop with a message naming the problem.
+@pytest.mark.parametrize(
+    ("changes", "expected_message"),
+    [
+        ({"mean_depth": 0}, "mean_depth"),
+        ({"depth_dispersion": -1.0}, "depth_dispersion"),
+        ({"individuals_per_population": 0}, "individuals_per_population"),
+        ({"sequencing_error_rate": 0.6}, "sequencing_error_rate"),
+        ({"n_chromosomes": 23}, "n_chromosomes"),
+        ({"population_names": '["a", "a"]'}, "population_names"),
+        ({"population_names": '["ancestral", "b"]'}, "reserved"),
+        ({"mean_depth": '"fifteen"'}, "mean_depth"),
+    ],
+)
+def test_impossible_simulation_settings_are_refused(tmp_path, changes, expected_message):
+    with pytest.raises(SimConfigError, match=expected_message):
+        simulate(_small_config(tmp_path, **changes), seed=1, out_dir=tmp_path / "sim")
+
+
+def test_unknown_or_missing_simulation_setting_is_refused(tmp_path):
+    text = SIM_CONFIG.read_text(encoding="utf-8").replace("mean_depth =", "mean_dept =")
+    config = tmp_path / "typo.toml"
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(SimConfigError, match="mean_dept"):
+        simulate(config, seed=1, out_dir=tmp_path / "sim")
+
+
+def test_missing_simulation_config_file_is_refused(tmp_path):
+    with pytest.raises(SimConfigError, match="no_such.toml"):
+        simulate(tmp_path / "no_such.toml", seed=1, out_dir=tmp_path / "sim")
+
+
+def test_too_few_snps_for_the_request_is_refused(tmp_path):
+    # A 10 kb chromosome carries only a handful of SNPs, far fewer than 300.
+    config = _small_config(tmp_path, chromosome_length=10_000)
+
+    with pytest.raises(SimConfigError, match="increase chromosome_length"):
+        simulate(config, seed=1, out_dir=tmp_path / "sim")

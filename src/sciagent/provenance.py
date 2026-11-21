@@ -37,7 +37,7 @@ def _package_versions() -> dict[str, str]:
     return versions
 
 
-def _git_state() -> dict[str, object]:
+def git_state() -> dict[str, object]:
     """The commit of the code that ran, and whether it had uncommitted changes.
 
     Looks in the folder of this source file, so it reports the code's repository even
@@ -82,9 +82,9 @@ def write_provenance(
         "software": {
             "python": platform.python_version(),
             "packages": _package_versions(),
-            **tools,
+            "tools": tools,
         },
-        "git": _git_state(),
+        "git": git_state(),
         "started": started,
         "finished": now(),
     }

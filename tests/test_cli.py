@@ -10,7 +10,7 @@ def _run_cli(*args):
     )
 
 
-def test_qc_command_writes_report_and_provenance(tiny_inputs):
+def test_qc_command_writes_report_and_provenance(tiny_inputs, plink2):
     done = _run_cli(
         "qc",
         "--vcf",

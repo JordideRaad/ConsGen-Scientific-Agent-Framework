@@ -44,10 +44,13 @@ def plink2():
 
 
 @pytest.fixture
-def tiny_inputs(tmp_path, plink2):
-    """Every QC run needs PLINK 2, so these tests are skipped when it is missing."""
-    # Write the tiny VCF and sample sheet to a temporary folder.
-    # Returns a dict with the input paths and an output folder that does not exist yet.
+def tiny_inputs(tmp_path):
+    """Write the tiny VCF and sample sheet to a temporary folder.
+
+    Returns a dict with the input paths and an output folder that does not exist yet.
+    Tests that complete a QC run also need the plink2 fixture; tests of input errors do
+    not, because inputs are checked before PLINK 2 is looked for.
+    """
     inputs = tmp_path / "inputs"
     inputs.mkdir()
     vcf = inputs / "tiny.vcf"

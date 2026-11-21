@@ -11,7 +11,9 @@ from pathlib import Path
 
 from sciagent.errors import ToolNotFoundError, ToolRunError
 
-REPO_ROOT = Path(__file__).resolve().parents[2]  # src/sciagent/plink.py -> repository root
+# src/sciagent/plink.py -> repository root. This holds for the editable install the README
+# uses (pip install -e .); a regular install would need PLINK2 or PATH instead.
+REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOLS_BINARY = REPO_ROOT / "tools" / "plink2" / ("plink2.exe" if os.name == "nt" else "plink2")
 LOG_LINES_IN_ERROR = 15  # how much of the PLINK 2 log to quote when it fails
 
@@ -43,12 +45,23 @@ def find_plink2() -> Path:
     )
 
 
+def _start(command: list[str]) -> subprocess.CompletedProcess:
+    """Run a PLINK 2 command; a file that is not a working program gives ToolNotFoundError."""
+    try:
+        return subprocess.run(command, capture_output=True, text=True)
+    except OSError as error:
+        raise ToolNotFoundError(
+            f"PLINK 2 at {command[0]} cannot be run ({error}). Check that it is the Windows "
+            "64-bit plink2.exe from tools/README.md."
+        ) from None
+
+
 def plink2_version(binary: Path) -> str:
     """The build string PLINK 2 reports, for example 'PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)'."""
-    done = subprocess.run([str(binary), "--version"], capture_output=True, text=True)
-    if done.returncode != 0:
-        raise PlinkError(f"PLINK 2 at {binary} did not report a version: {done.stderr.strip()}")
-    return done.stdout.strip()
+    result = _start([str(binary), "--version"])
+    if result.returncode != 0:
+        raise PlinkError(f"PLINK 2 at {binary} did not report a version: {result.stderr.strip()}")
+    return result.stdout.strip()
 
 
 def run_plink2(args: list[str], out_prefix: Path) -> Path:
@@ -58,16 +71,17 @@ def run_plink2(args: list[str], out_prefix: Path) -> Path:
     last lines of its log, which is where PLINK 2 explains what went wrong.
     """
     binary = find_plink2()
-    command = [str(binary), *args, "--out", str(out_prefix)]
-    done = subprocess.run(command, capture_output=True, text=True)
     log_path = Path(f"{out_prefix}.log")
-    if done.returncode != 0:
+    # Remove a log left by an earlier run, so an error never quotes the wrong log.
+    log_path.unlink(missing_ok=True)
+    result = _start([str(binary), *args, "--out", str(out_prefix)])
+    if result.returncode != 0:
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
         tail = "\n".join(
-            (log or done.stdout or done.stderr).strip().splitlines()[-LOG_LINES_IN_ERROR:]
+            (log or result.stdout or result.stderr).strip().splitlines()[-LOG_LINES_IN_ERROR:]
         )
         raise PlinkError(
-            f"PLINK 2 failed (exit code {done.returncode}) running: {' '.join(args)}\n"
+            f"PLINK 2 failed (exit code {result.returncode}) running: {' '.join(args)}\n"
             f"Last lines of its log ({log_path}):\n{tail}"
         )
     return log_path

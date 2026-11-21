@@ -17,3 +17,7 @@ class ToolNotFoundError(RuntimeError):
 
 class ToolRunError(RuntimeError):
     """An external tool ran but reported an error; the message quotes its log."""
+
+
+class SimConfigError(ValueError):
+    """A simulation config cannot be used; the message names the setting and the fix."""
