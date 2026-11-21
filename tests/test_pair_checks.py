@@ -185,8 +185,10 @@ def test_report_section_6_figure_and_provenance(tmp_path, plink2):
 
 def test_population_structure_alone_does_not_flag_an_extreme_kinship_pattern(tmp_path, plink2):
     # Two clearly differentiated groups of 20 (allele frequencies differ by 0.3 per site).
-    # Kinship across groups is negative, but within each group it is near 0, so no sample
-    # has an extreme pattern within its own group.
+    # Kinship across groups is negative; measured over all samples, every sample would be
+    # flagged. Within each group kinship is near 0, so at most the expected few unrelated
+    # samples fall below T11 by chance (about 5% on simulated data, accepted by the
+    # director on 2026-11-21 pending the T11 sensitivity analysis).
     rng = np.random.default_rng(7)
     p = rng.uniform(0.2, 0.5, size=N_SITES)
     a, _ = founders(rng, 20, p=p)
@@ -199,7 +201,7 @@ def test_population_structure_alone_does_not_flag_an_extreme_kinship_pattern(tmp
 
     across = [x.kinship for x in result.pair_checks.pairs if x.sample_a[0] != x.sample_b[0]]
     assert np.median(across) < -0.05  # the structure is really there
-    assert flags(result, "extreme kinship pattern") == []
+    assert len(flags(result, "extreme kinship pattern")) <= 0.1 * 40
 
 
 def test_extreme_kinship_pattern_needs_t12_individuals_in_the_group(tmp_path, plink2):

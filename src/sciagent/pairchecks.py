@@ -64,7 +64,11 @@ class PairFlag:
 
 @dataclass
 class PairChecksResult:
-    """All pairs, the flags, the listed within-group relatives and counts per degree."""
+    """All pairs, the flags, the listed within-group relatives and counts per degree.
+
+    median_kinship: per sample, the median kinship within its own sampling group (check d).
+    kinship_pattern_too_small: groups below T12 individuals, not assessed for check d.
+    """
 
     pairs: list[PairRow]
     flags: list[PairFlag]
@@ -73,6 +77,7 @@ class PairChecksResult:
     status: str = "assessed"
     figure: Path | None = None
     median_kinship: dict[str, float] = field(default_factory=dict)
+    kinship_pattern_too_small: list[str] = field(default_factory=list)
 
 
 def degree_of(kinship: float, t: dict[str, float | int]) -> str:
@@ -115,6 +120,7 @@ def run_pair_checks(
     genotypes: np.ndarray,
     samples: list[str],
     rows: dict[str, SampleRecord],
+    site_stat_samples: list[str],
     thresholds: dict[str, float | int],
     work_dir: Path,
 ) -> PairChecksResult:
@@ -123,8 +129,9 @@ def run_pair_checks(
     plink_vcf: the retained sites (variant QC's working copy) for PLINK 2.
     genotypes: the same sites as ALT counts, sites x samples (-1 = missing after the mask).
     samples: VCF order; rows: sample_id -> its first sample-sheet row.
-    thresholds: uses T9 (king_*_min), T10 (min_replicate_concordance) and T11
-        (extreme_kinship_median).
+    site_stat_samples: one sample per individual; counts the individuals per group (T12).
+    thresholds: uses T9 (king_*_min), T10 (min_replicate_concordance), T11
+        (extreme_kinship_median) and T12 (min_group_size).
     """
     if len(genotypes) == 0:
         return PairChecksResult([], [], [], dict.fromkeys(DEGREES, 0), status="no retained sites")
@@ -198,13 +205,23 @@ def run_pair_checks(
         and group[p.sample_a] == group[p.sample_b]
     ]
 
-    # d. Extreme kinship pattern: the median of a sample's kinship to all other samples.
-    to_others: dict[str, list[float]] = {s: [] for s in samples}
+    # d. Extreme kinship pattern. DECISION (director, 2026-11-21): a sample's median KING
+    # kinship to the other samples of its own sampling group, leaving out its declared
+    # replicates; kinship across groups is negative from population structure alone.
+    # Groups need at least T12 site-statistic individuals (as for F_HOM).
+    individuals_in: dict[str, set[str]] = {}
+    for s in site_stat_samples:
+        if group.get(s):
+            individuals_in.setdefault(group[s], set()).add(individual[s])
+    groups = {group[s] for s in samples if group[s]}
+    large_enough = {g for g in groups if len(individuals_in.get(g, set())) >= t["min_group_size"]}
+    within: dict[str, list[float]] = {s: [] for s in samples if group[s] in large_enough}
     for p in pairs:
-        if np.isfinite(p.kinship):
-            to_others[p.sample_a].append(p.kinship)
-            to_others[p.sample_b].append(p.kinship)
-    median_kinship = {s: float(np.median(v)) for s, v in to_others.items() if v}
+        same_group = group[p.sample_a] == group[p.sample_b] and group[p.sample_a] in large_enough
+        if same_group and not p.declared_replicates and np.isfinite(p.kinship):
+            within[p.sample_a].append(p.kinship)
+            within[p.sample_b].append(p.kinship)
+    median_kinship = {s: float(np.median(v)) for s, v in within.items() if v}
     for sample in samples:
         m = median_kinship.get(sample)
         if m is not None and m < t["extreme_kinship_median"]:
@@ -215,9 +232,9 @@ def run_pair_checks(
                     "extreme kinship pattern",
                     NEEDS_REVIEW,
                     m,
-                    f"median kinship < {t['extreme_kinship_median']}",
-                    f"median KING kinship to the {len(to_others[sample])} other "
-                    "samples; can reflect contamination or a sample from another "
+                    f"median kinship within the group < {t['extreme_kinship_median']}",
+                    f"median KING kinship to the {len(within[sample])} other samples of group "
+                    f"{group[sample]}; can reflect contamination or a sample from another "
                     "population",
                 )
             )
@@ -227,7 +244,14 @@ def run_pair_checks(
     pairs.sort(key=lambda p: (order[p.sample_a], order[p.sample_b]))
     listed.sort(key=lambda p: (order[p.sample_a], order[p.sample_b]))
     flags.sort(key=lambda f: (order[f.sample_a], order.get(f.sample_b, -1), f.check))
-    return PairChecksResult(pairs, flags, listed, counts, median_kinship=median_kinship)
+    return PairChecksResult(
+        pairs,
+        flags,
+        listed,
+        counts,
+        median_kinship=median_kinship,
+        kinship_pattern_too_small=sorted(groups - large_enough),
+    )
 
 
 def degree_bounds(degree: str, t: dict[str, float | int]) -> str:

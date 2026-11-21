@@ -136,6 +136,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             genotypes=variant_qc.retained_genotypes,
             samples=data.samples,
             rows=first_rows(sheet),
+            site_stat_samples=variant_qc.site_stat_samples,
             thresholds=thresholds,
             work_dir=work_dir,
         )

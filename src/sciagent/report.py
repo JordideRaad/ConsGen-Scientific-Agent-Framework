@@ -298,6 +298,13 @@ def _relatedness(r: ReportInputs) -> list[str]:
         ]
     else:
         lines.append("- none")
+    if p.kinship_pattern_too_small:
+        lines += [
+            "",
+            "Extreme kinship pattern not assessed (fewer than T12 individuals): "
+            + ", ".join(_cell(g) for g in p.kinship_pattern_too_small)
+            + ".",
+        ]
     replicates = [x for x in p.pairs if x.declared_replicates]
     if replicates:
         lines += ["", "Declared replicates:", "", "| Sample | Sample | Kinship | Concordance |",
@@ -347,6 +354,9 @@ def _choices(r: ReportInputs) -> list[str]:
         "concordance >= T10; declared replicates below either are a replicate discordance; "
         "first- or second-degree pairs across sampling groups and samples with median "
         "kinship below T11 are flagged as needs review.",
+        "- DECISION (director, 2026-11-21): the median kinship for T11 is taken within the "
+        "sample's own sampling group (declared replicates left out), because kinship across "
+        "groups is negative from population structure alone.",
         "- DECISION (director, 2026-11-21): sample missingness (T7) and mean depth are "
         "computed on the retained sites; mean depth uses raw DP.",
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
