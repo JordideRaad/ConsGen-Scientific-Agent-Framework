@@ -51,6 +51,8 @@ class VariantQcResult:
     not_pass_counts: FILTER value -> number of input sites the variant caller marked with
         it (anything other than PASS or '.'). Reported only, not used as a filter.
     plink_vcf: working copy of the retained sites for PLINK 2 (deleted after the run).
+    retained_genotypes: the retained sites' masked genotypes as ALT allele counts
+        (sites x samples; -1 = missing).
     """
 
     n_input: int
@@ -64,6 +66,7 @@ class VariantQcResult:
     filtered_vcf: Path | None = None
     not_pass_counts: dict[str, int] = field(default_factory=dict)
     plink_vcf: Path | None = None
+    retained_genotypes: np.ndarray | None = None
 
 
 def _is_biallelic_snp(ref: str, alt: str) -> bool:
@@ -315,4 +318,7 @@ def run_variant_qc(
         filtered_vcf=filtered_vcf,
         not_pass_counts=dict(sorted(not_pass.items())),
         plink_vcf=retained_vcf,
+        retained_genotypes=np.where(
+            genotypes[remaining, :, 0] == MISSING, -1, genotypes[remaining].sum(axis=2)
+        ),
     )

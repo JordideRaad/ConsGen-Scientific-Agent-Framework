@@ -11,10 +11,12 @@ import math
 from pathlib import Path
 
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")  # draw to files only, no window
 import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the backend)
 
+from sciagent.pairchecks import PairFlag, PairRow  # noqa: E402
 from sciagent.samplechecks import NO_SITES, SampleFlag, SampleRow  # noqa: E402
 
 SURFACE = "#fcfcfb"
@@ -124,4 +126,34 @@ def depth_figure(rows: list[SampleRow], flags: list[SampleFlag], path: Path) -> 
         ax.set_xlabel("mean depth (reads)", color=TEXT_SECONDARY, fontsize=8)
         ax.set_xlim(left=0)  # depth is a magnitude: start at 0, so small differences look small
     axes[0].set_ylabel("samples, sorted by depth", color=TEXT_SECONDARY, fontsize=8)
+    return _save(fig, path)
+
+
+def kinship_figure(
+    pairs: list[PairRow], flags: list[PairFlag], path: Path, bin_edges: dict[str, float]
+) -> Path:
+    """KING kinship of every pair as a dot (spread vertically so dots do not overlap), with
+    the degree-bin boundaries (T9). Rings and names: pairs with a pair flag."""
+    fig, axes = _panels(1, "KING-robust kinship of every pair of samples, with degree bins (T9)")
+    ax = axes[0]
+    fig.set_size_inches(9.0, 3.6)
+    values = [p for p in pairs if not math.isnan(p.kinship)]
+    if not values:
+        _message(ax, "No retained sites")
+        return _save(fig, path)
+    _style(ax)
+    ax.grid(axis="y", visible=False)
+    for name, edge in bin_edges.items():
+        ax.axvline(edge, color=TEXT_SECONDARY, linewidth=1, linestyle="--")
+        ax.annotate(name, (edge, 1.0), xycoords=("data", "axes fraction"), xytext=(3, -10),
+                    textcoords="offset points", fontsize=7, color=TEXT_SECONDARY)  # fmt: skip
+    # Spread the dots vertically so they do not hide each other. The spread has no meaning;
+    # a fixed seed makes the figure the same on every run.
+    spread = np.random.default_rng(0).random(len(values)).tolist()
+    flagged_pairs = {(f.sample_a, f.sample_b) for f in flags if f.sample_b}
+    names = [f"{p.sample_a} - {p.sample_b}" for p in values]
+    ringed = {names[i] for i, p in enumerate(values) if (p.sample_a, p.sample_b) in flagged_pairs}
+    _mark(ax, [p.kinship for p in values], spread, names, ringed)
+    ax.set_yticks([])
+    ax.set_xlabel("KING-robust kinship coefficient", color=TEXT_SECONDARY, fontsize=8)
     return _save(fig, path)

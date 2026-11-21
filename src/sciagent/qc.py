@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sciagent.config import load_config
-from sciagent.figures import depth_figure, heterozygosity_figure
+from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure
+from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
@@ -20,9 +21,7 @@ from sciagent.vcf import read_vcf
 
 # Checks from the spec that this version does not run yet. Listed in the result and the
 # report so that a check that did not run is never mistaken for one that found nothing.
-CHECKS_NOT_RUN = [
-    "relatedness",
-]
+CHECKS_NOT_RUN = []
 
 
 @dataclass
@@ -38,6 +37,7 @@ class QcResult:
     variant_qc: the variant filters, sites removed and the filtered variant set.
     sample_checks: per-sample missingness, depth and heterozygosity on the retained
         sites, with flags and figures.
+    pair_checks: KING kinship, concordance and pair flags on the retained sites.
     """
 
     sample_missingness: dict[str, float]
@@ -47,6 +47,7 @@ class QcResult:
     sample_sheet: SheetValidation
     variant_qc: VariantQcResult
     sample_checks: SampleChecksResult
+    pair_checks: PairChecksResult
 
 
 def dataset_name(vcf: Path) -> str:
@@ -129,6 +130,22 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             ),
             depth_figure(sample_checks.rows, sample_checks.flags, out_dir / f"{stem}_depth.png"),
         ]
+        # Pair checks on the retained sites, and their figure.
+        pair_checks = run_pair_checks(
+            variant_qc.plink_vcf,
+            genotypes=variant_qc.retained_genotypes,
+            samples=data.samples,
+            rows=first_rows(sheet),
+            site_stat_samples=variant_qc.site_stat_samples,
+            thresholds=thresholds,
+            work_dir=work_dir,
+        )
+        pair_checks.figure = kinship_figure(
+            pair_checks.pairs,
+            pair_checks.flags,
+            out_dir / f"{stem}_kinship.png",
+            bin_edges(thresholds),
+        )
     finally:
         # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs
         # (large; they can be regenerated from the input and the config), also after an error.
@@ -148,6 +165,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             sheet_check=sheet_check,
             variant_qc=variant_qc,
             sample_checks=sample_checks,
+            pair_checks=pair_checks,
         ),
         report_path,
     )
@@ -161,6 +179,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             "filtered_vcf": variant_qc.filtered_vcf,
             "figure_heterozygosity": sample_checks.figures[0],
             "figure_depth": sample_checks.figures[1],
+            "figure_kinship": pair_checks.figure,
         },
     )
     return QcResult(
@@ -171,4 +190,5 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         sample_sheet=sheet_check,
         variant_qc=variant_qc,
         sample_checks=sample_checks,
+        pair_checks=pair_checks,
     )

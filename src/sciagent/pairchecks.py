@@ -1,0 +1,367 @@
+"""Pair checks on the retained sites (spec: Pair checks; ticket 06).
+
+KING-robust kinship (PLINK 2) for every pair of samples, sorted into degree bins (T9),
+genotype concordance for declared replicates and duplicate-level pairs (T10), and flags:
+  a. duplicate (finding): an undeclared pair at duplicate level with concordance >= T10;
+  b. replicate discordance (finding): declared replicates below the duplicate bin or T10;
+  c. relatives across sampling groups (needs review): a first- or second-degree pair in
+     different sampling groups;
+  d. extreme kinship pattern (needs review): a sample whose median kinship to the other
+     samples of its own sampling group is below T11;
+and two flags so that nothing disappears silently (needs review): declared replicates that
+cannot be compared, and an undeclared duplicate-level pair with low concordance.
+First- and second-degree pairs within a sampling group (or with a sample of unknown group)
+are listed, not flagged. No sample is removed.
+"""
+
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from sciagent.plink import plink_number, read_plink_table, run_plink2
+from sciagent.samplesheet import SampleRecord
+
+FINDING = "finding"
+NEEDS_REVIEW = "needs review"
+
+# STANDARD (Manichaikul et al. 2010; T9): the degree bins, from closest to most distant,
+# each with the config key of its lower bound. A pair goes in the first bin whose lower
+# bound its kinship reaches; for "duplicate" the kinship must be above the bound (> 0.354),
+# for the other bins at or above it, as in Manichaikul et al. (DECISION, director,
+# 2026-11-21).
+BINS = [
+    ("duplicate", "king_duplicate_min"),
+    ("first degree", "king_first_degree_min"),
+    ("second degree", "king_second_degree_min"),
+    ("third degree", "king_third_degree_min"),
+]
+UNRELATED = "unrelated"
+NOT_ASSESSED = "not assessed"  # PLINK 2 could not compute the kinship (no shared sites)
+DEGREES = [name for name, _ in BINS] + [UNRELATED, NOT_ASSESSED]
+CLOSE = ("first degree", "second degree")
+
+
+@dataclass
+class PairRow:
+    """One pair of samples (sample_a comes first in the VCF).
+
+    kinship: KING-robust kinship coefficient (PLINK 2); about 0.5 for the same individual,
+        0.25 first degree, 0.125 second degree, 0 or below for unrelated; NaN if PLINK 2
+        could not compute it.
+    degree: the T9 bin the kinship falls in, or "not assessed".
+    concordance: share of identical genotypes among sites where both are called; computed
+        only for declared replicates and duplicate-level pairs (None otherwise, or when no
+        site is called in both).
+    declared_replicates: True if the sample sheet gives both the same individual_id.
+    flags: the checks that flagged this pair.
+    """
+
+    sample_a: str
+    sample_b: str
+    kinship: float
+    degree: str
+    concordance: float | None
+    declared_replicates: bool
+    flags: list[str] = field(default_factory=list)
+
+
+@dataclass
+class PairFlag:
+    """A pair flag, or for the extreme kinship pattern a sample flag (sample_b is "").
+
+    kind: "finding" (an error is likely) or "needs review".
+    """
+
+    sample_a: str
+    sample_b: str
+    check: str
+    kind: str
+    value: float
+    threshold: str
+    evidence: str
+
+
+@dataclass
+class PairChecksResult:
+    """All pairs, the flags, the listed close relatives and counts per degree.
+
+    status: "assessed", or why the pair checks could not run.
+    median_kinship: per sample, the median kinship within its own sampling group (check d).
+    kinship_pattern_too_small: groups below T12 individuals, not assessed for check d.
+    not_in_a_group: samples without a sampling group, not assessed for checks c and d.
+    """
+
+    pairs: list[PairRow]
+    flags: list[PairFlag]
+    listed: list[PairRow]
+    degree_counts: dict[str, int]
+    status: str = "assessed"
+    figure: Path | None = None
+    median_kinship: dict[str, float] = field(default_factory=dict)
+    kinship_pattern_too_small: list[str] = field(default_factory=list)
+    not_in_a_group: list[str] = field(default_factory=list)
+
+
+def degree_of(kinship: float, t: dict[str, float | int]) -> str:
+    """The degree of relationship that a KING kinship value indicates (T9 bins, BINS)."""
+    if math.isnan(kinship):
+        return NOT_ASSESSED
+    for name, key in BINS:
+        above = kinship > t[key] if name == "duplicate" else kinship >= t[key]
+        if above:
+            return name
+    return UNRELATED
+
+
+def degree_bounds(degree: str, t: dict[str, float | int]) -> str:
+    """The kinship range of a degree bin, as text (T9)."""
+    names = [name for name, _ in BINS]
+    if degree == NOT_ASSESSED:
+        return "kinship not computable"
+    if degree == UNRELATED:
+        return f"< {t[BINS[-1][1]]}"
+    i = names.index(degree)
+    low = t[BINS[i][1]]
+    return f"> {low}" if i == 0 else f"{low} to {t[BINS[i - 1][1]]}"
+
+
+def bin_edges(t: dict[str, float | int]) -> dict[str, float]:
+    """Short bin name -> lower bound, for the figure (T9)."""
+    short = {
+        "duplicate": "duplicate",
+        "first degree": "1st",
+        "second degree": "2nd",
+        "third degree": "3rd",
+    }
+    return {short[name]: t[key] for name, key in BINS}
+
+
+def _king_table(plink_vcf: Path, work_dir: Path) -> dict[tuple[str, str], float]:
+    """PLINK 2 --make-king-table on the retained sites: (sample, sample) -> kinship."""
+    prefix = work_dir / "king"
+    run_plink2(["--vcf", str(plink_vcf), "--allow-extra-chr", "--make-king-table"], prefix)
+    table = {}
+    for row in read_plink_table(prefix.with_suffix(".kin0")):
+        table[(row["IID1"], row["IID2"])] = plink_number(row["KINSHIP"])
+    return table
+
+
+def concordance(genotypes: np.ndarray, a: int, b: int) -> float | None:
+    """Share of identical genotypes (ALT counts) at sites where both samples are called.
+
+    genotypes: sites x samples, ALT allele count (0, 1, 2) or -1 for missing.
+    None when no site is called in both.
+    """
+    both = (genotypes[:, a] >= 0) & (genotypes[:, b] >= 0)
+    if not both.any():
+        return None
+    return float((genotypes[both, a] == genotypes[both, b]).mean())
+
+
+def _pair_flags(
+    pair: PairRow, group: dict[str, str], individual: dict[str, str], t: dict[str, float | int]
+) -> list[PairFlag]:
+    """Flags a, b and c, and the two 'nothing silent' flags, for one pair."""
+    a, b, kinship, conc = pair.sample_a, pair.sample_b, pair.kinship, pair.concordance
+    evidence = f"KING {kinship:.3f}" + (f", concordance {conc:.3f}" if conc is not None else "")
+    min_conc = t["min_replicate_concordance"]
+    duplicate_level = pair.degree == "duplicate"
+    matches = duplicate_level and conc is not None and conc >= min_conc
+    flags = []
+    if pair.declared_replicates:
+        if math.isnan(kinship) or conc is None:
+            flags.append(
+                PairFlag(
+                    a,
+                    b,
+                    "replicates not comparable",
+                    NEEDS_REVIEW,
+                    kinship,
+                    "kinship and concordance need sites called in both",
+                    f"{evidence}; no evidence either way",
+                )
+            )
+        elif not matches:
+            flags.append(
+                PairFlag(
+                    a,
+                    b,
+                    "replicate discordance",
+                    FINDING,
+                    kinship,
+                    f"declared replicates need KING >= {t['king_duplicate_min']} "
+                    f"and concordance >= {min_conc}",
+                    f"{evidence}; declared as individual {individual[a]}",
+                )
+            )
+        return flags  # declared replicates are one individual: not relatives (c)
+    if matches:
+        unsheeted = not individual[a] or not individual[b]
+        why = (
+            "a sample is not in the sheet" if unsheeted else "the sheet gives different individuals"
+        )
+        flags.append(
+            PairFlag(
+                a,
+                b,
+                "duplicate",
+                FINDING,
+                kinship,
+                f"KING >= {t['king_duplicate_min']} and concordance >= {min_conc}",
+                f"{evidence}; {why}",
+            )
+        )
+    elif duplicate_level:
+        flags.append(
+            PairFlag(
+                a,
+                b,
+                "duplicate-level pair with low concordance",
+                NEEDS_REVIEW,
+                kinship,
+                f"concordance < {min_conc}",
+                f"{evidence}; can reflect contamination or a poor library",
+            )
+        )
+    if pair.degree in CLOSE and group[a] and group[b] and group[a] != group[b]:
+        flags.append(
+            PairFlag(
+                a,
+                b,
+                "relatives across sampling groups",
+                NEEDS_REVIEW,
+                kinship,
+                f"{pair.degree} ({degree_bounds(pair.degree, t)})",
+                f"KING {kinship:.3f}; groups {group[a]} and {group[b]}",
+            )
+        )
+    return flags
+
+
+def _extreme_kinship_pattern(
+    pairs: list[PairRow],
+    samples: list[str],
+    group: dict[str, str],
+    individual: dict[str, str],
+    site_stat_samples: list[str],
+    t: dict[str, float | int],
+) -> tuple[dict[str, float], list[PairFlag], list[str]]:
+    """Check d. DECISION (director, 2026-11-21): a sample's median KING kinship to the
+    site-statistic samples of its own sampling group, leaving out its declared replicates
+    (kinship across groups is negative from population structure alone). Groups need at least T12
+    site-statistic individuals (as for F_HOM). Returns (medians, flags, groups too small)."""
+    individuals_in: dict[str, set[str]] = {}
+    for s in site_stat_samples:
+        if group.get(s):
+            individuals_in.setdefault(group[s], set()).add(individual[s])
+    groups = {group[s] for s in samples if group[s]}
+    large_enough = {g for g in groups if len(individuals_in.get(g, set())) >= t["min_group_size"]}
+    # DECISION (director, 2026-11-21): each sample is compared only with the site-statistic
+    # samples of its group (one per individual, no failed samples), as for F_HOM.
+    reference = set(site_stat_samples)
+    within: dict[str, list[float]] = {s: [] for s in samples if group[s] in large_enough}
+    for p in pairs:
+        same_group = group[p.sample_a] == group[p.sample_b] and group[p.sample_a] in large_enough
+        if not same_group or p.declared_replicates or math.isnan(p.kinship):
+            continue
+        if p.sample_b in reference:
+            within[p.sample_a].append(p.kinship)
+        if p.sample_a in reference:
+            within[p.sample_b].append(p.kinship)
+    medians = {s: float(np.median(v)) for s, v in within.items() if v}
+    limit = t["extreme_kinship_median"]
+    flags = [
+        PairFlag(
+            s,
+            "",
+            "extreme kinship pattern",
+            NEEDS_REVIEW,
+            medians[s],
+            f"median kinship within the group < {limit}",
+            f"median KING kinship to the {len(within[s])} other samples of group "
+            f"{group[s]}; can reflect contamination or a sample from another population",
+        )
+        for s in samples
+        if s in medians and medians[s] < limit
+    ]
+    return medians, flags, sorted(groups - large_enough)
+
+
+def run_pair_checks(
+    plink_vcf: Path,
+    genotypes: np.ndarray,
+    samples: list[str],
+    rows: dict[str, SampleRecord],
+    site_stat_samples: list[str],
+    thresholds: dict[str, float | int],
+    work_dir: Path,
+) -> PairChecksResult:
+    """Run the pair checks on the retained sites.
+
+    plink_vcf: the retained sites (variant QC's working copy) for PLINK 2.
+    genotypes: the same sites as ALT counts, sites x samples (-1 = missing after the mask).
+    samples: VCF order; rows: sample_id -> its first sample-sheet row.
+    site_stat_samples: one sample per individual; counts the individuals per group (T12).
+    thresholds: uses T9 (king_*_min), T10 (min_replicate_concordance), T11
+        (extreme_kinship_median) and T12 (min_group_size).
+    """
+    empty_counts = dict.fromkeys(DEGREES, 0)
+    if len(samples) < 2:
+        return PairChecksResult([], [], [], empty_counts, status="fewer than two samples")
+    if len(genotypes) == 0:
+        return PairChecksResult([], [], [], empty_counts, status="no retained sites")
+    t = thresholds
+    king = _king_table(plink_vcf, work_dir)
+    position = {s: i for i, s in enumerate(samples)}
+    individual = {s: (rows[s].individual_id if s in rows else "") for s in samples}
+    group = {s: (rows[s].sampling_group if s in rows else "") for s in samples}
+
+    pairs: list[PairRow] = []
+    flags: list[PairFlag] = []
+    for (s1, s2), kinship in king.items():
+        a, b = sorted((s1, s2), key=position.get)  # VCF order
+        declared = bool(individual[a]) and individual[a] == individual[b]
+        degree = degree_of(kinship, t)
+        needs_concordance = declared or degree == "duplicate"
+        conc = concordance(genotypes, position[a], position[b]) if needs_concordance else None
+        pair = PairRow(a, b, kinship, degree, conc, declared)
+        pair_flags = _pair_flags(pair, group, individual, t)
+        pair.flags = [f.check for f in pair_flags]
+        pairs.append(pair)
+        flags += pair_flags
+
+    # Close relatives that are not flagged: within a group, or with a sample of unknown group.
+    def not_flagged_across(p: PairRow) -> bool:
+        """Same group, or at least one sample without a group (so check c cannot apply)."""
+        a, b = group[p.sample_a], group[p.sample_b]
+        return a == b or not a or not b
+
+    listed = [
+        p
+        for p in pairs
+        if p.degree in CLOSE and not p.declared_replicates and not_flagged_across(p)
+    ]
+
+    medians, pattern_flags, too_small = _extreme_kinship_pattern(
+        pairs, samples, group, individual, site_stat_samples, t
+    )
+    flags += pattern_flags
+
+    def order(name: str) -> int:
+        return position.get(name, -1)
+
+    pairs.sort(key=lambda p: (order(p.sample_a), order(p.sample_b)))
+    listed.sort(key=lambda p: (order(p.sample_a), order(p.sample_b)))
+    flags.sort(key=lambda f: (order(f.sample_a), order(f.sample_b), f.check))
+    counts = {d: sum(p.degree == d for p in pairs) for d in DEGREES}
+    return PairChecksResult(
+        pairs,
+        flags,
+        listed,
+        counts,
+        median_kinship=medians,
+        kinship_pattern_too_small=too_small,
+        not_in_a_group=[s for s in samples if not group[s]],
+    )
