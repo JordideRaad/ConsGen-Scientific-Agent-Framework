@@ -16,6 +16,10 @@ from sciagent.errors import QcInputError
 REQUIRED_COLUMNS = ["sample_id", "individual_id", "sampling_group"]
 OPTIONAL_COLUMNS = ["sex", "batch"]
 ALLOWED_SEX = ["M", "F", "unknown"]  # DECISION G-Q11
+# DECISION (director, 2026-11-21): sex is read case-insensitively and normalised to the
+# allowed spelling; each normalisation is noted in the report. Other spellings (for
+# example "male") stay findings: guessing what they mean would be inventing data.
+SEX_SPELLINGS = {value.lower(): value for value in ALLOWED_SEX}
 
 
 @dataclass
@@ -26,7 +30,8 @@ class SampleRecord:
     sample_id: the sequenced library; must match a VCF column name.
     individual_id: the organism; samples sharing it are declared replicates.
     sampling_group: where or how the sample was collected (a label, not a genetic claim).
-    sex, batch: optional; empty string when absent.
+    sex, batch: optional; empty string when absent. sex is normalised (see SEX_SPELLINGS).
+    sex_as_written: the sex value exactly as it appears in the file.
     """
 
     row: int
@@ -35,6 +40,7 @@ class SampleRecord:
     sampling_group: str
     sex: str = ""
     batch: str = ""
+    sex_as_written: str = ""
 
 
 @dataclass
@@ -64,6 +70,7 @@ class SheetValidation:
         sample in both the sheet and the VCF.
     too_small_groups: sampling groups with fewer individuals than the minimum group size;
         their HWE and heterozygosity checks are "too small to assess".
+    sex_normalised: 'as written -> normalised' -> how many rows were normalised.
     sex_counts, batch_counts: how often each value occurs among the samples in the VCF
         (empty when the column is absent).
     """
@@ -72,6 +79,7 @@ class SheetValidation:
     replicates: dict[str, list[str]] = field(default_factory=dict)
     individuals_per_group: dict[str, int] = field(default_factory=dict)
     too_small_groups: list[str] = field(default_factory=list)
+    sex_normalised: dict[str, int] = field(default_factory=dict)
     sex_counts: dict[str, int] = field(default_factory=dict)
     batch_counts: dict[str, int] = field(default_factory=dict)
 
@@ -102,7 +110,8 @@ def read_sample_sheet(path: Path) -> SampleSheet:
                         sample_id=row["sample_id"],
                         individual_id=row["individual_id"],
                         sampling_group=row["sampling_group"],
-                        sex=row.get("sex", ""),
+                        sex=SEX_SPELLINGS.get(row.get("sex", "").lower(), row.get("sex", "")),
+                        sex_as_written=row.get("sex", ""),
                         batch=row.get("batch", ""),
                     )
                 )
@@ -159,6 +168,9 @@ def validate_sample_sheet(
                 result.findings.append(SheetFinding("empty sex", where))
             elif r.sex not in ALLOWED_SEX:
                 result.findings.append(SheetFinding("invalid sex", f"{where}: '{r.sex}'"))
+            elif r.sex != r.sex_as_written:
+                change = f"{r.sex_as_written} -> {r.sex}"
+                result.sex_normalised[change] = result.sex_normalised.get(change, 0) + 1
         if "batch" in sheet.optional_columns and not r.batch:
             result.findings.append(SheetFinding("empty batch", where))
 

@@ -161,3 +161,27 @@ def test_one_finding_is_reported_in_the_singular(tiny_inputs, plink2):
     result = _run(tiny_inputs, TINY_SHEET.replace("S2,I2,north,M,", "S2,I2,north,X,"))
 
     assert "**1 problem found.**" in _section_3(result)
+
+
+# --- Sex spelling (DECISION, director, 2026-11-21) -----------------------------------------
+
+
+def test_sex_is_read_case_insensitively_and_normalised_with_a_note(tiny_inputs, plink2):
+    sheet = (
+        TINY_SHEET.replace(",F,", ",f,").replace(",M,", ", m ,").replace(",unknown,", ",UNKNOWN,")
+    )
+
+    result = _run(tiny_inputs, sheet)
+
+    assert result.sample_sheet.findings == []
+    assert result.sample_sheet.sex_counts == {"F": 1, "M": 1, "unknown": 1}
+    assert result.sample_sheet.sex_normalised == {"f -> F": 1, "m -> M": 1, "UNKNOWN -> unknown": 1}
+    assert "3 sex values were normalised" in _section_3(result)
+
+
+def test_other_sex_spellings_are_still_invalid(tiny_inputs, plink2):
+    result = _run(tiny_inputs, TINY_SHEET.replace(",M,", ",male,"))
+
+    assert ("invalid sex", "S2: 'male'") in [
+        (f.problem, f.detail) for f in result.sample_sheet.findings
+    ]

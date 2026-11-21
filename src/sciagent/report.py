@@ -88,6 +88,15 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
             else "large enough (checks not yet run)"
         )
         lines.append(f"| {_cell(group)} | {n} | {status} |")
+    if check.sex_normalised:
+        n = sum(check.sex_normalised.values())
+        changes = ", ".join(f"{_cell(k)} ({v})" for k, v in check.sex_normalised.items())
+        lines += [
+            "",
+            f"Note: {n} sex value{'' if n == 1 else 's'} {'was' if n == 1 else 'were'} "
+            f"normalised to M, F or unknown: {changes}. Not an error, but the source data "
+            "uses inconsistent spellings.",
+        ]
     for label, counts in (("Sex", check.sex_counts), ("Batch", check.batch_counts)):
         if counts:
             summary = ", ".join(f"{_cell(k)}: {v}" for k, v in counts.items())
