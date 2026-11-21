@@ -5,7 +5,7 @@ heterozygosity with flags, each showing value, threshold and evidence, plus two 
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-21)
 
 - [ ] Mean depth per sample is reported
 - [ ] Missingness above T7 is flagged
