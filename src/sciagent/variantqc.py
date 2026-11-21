@@ -20,7 +20,7 @@ import numpy as np
 
 from sciagent.errors import QcInputError, ToolRunError
 from sciagent.plink import plink_number, read_plink_table, run_plink2, write_keep_file
-from sciagent.samplesheet import SampleRecord, SampleSheet
+from sciagent.samplesheet import SampleRecord, SampleSheet, first_rows
 from sciagent.vcf import MISSING, VcfData
 
 BASES = {"A", "C", "G", "T"}
@@ -70,15 +70,6 @@ def _is_biallelic_snp(ref: str, alt: str) -> bool:
     """STANDARD (as PLINK 2 --snps-only just-acgt with --max-alleles 2): one REF base and
     one ALT base, each A, C, G or T."""
     return ref.upper() in BASES and alt.upper() in BASES
-
-
-def first_rows(sheet: SampleSheet) -> dict[str, SampleRecord]:
-    """sample_id -> its first sheet row. A duplicated row is a sheet finding (section 3);
-    variant QC always uses the first, for both the individual and the sampling group."""
-    rows: dict[str, SampleRecord] = {}
-    for r in sheet.records:
-        rows.setdefault(r.sample_id, r)
-    return rows
 
 
 def _choose_site_stat_samples(

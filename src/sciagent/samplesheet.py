@@ -229,3 +229,12 @@ def validate_sample_sheet(
             sorted(Counter(r.batch for r in analysed_rows if r.batch).items())
         )
     return result
+
+
+def first_rows(sheet: SampleSheet) -> dict[str, SampleRecord]:
+    """sample_id -> its first sheet row. A duplicated row is a sheet finding (section 3);
+    variant QC always uses the first, for both the individual and the sampling group."""
+    rows: dict[str, SampleRecord] = {}
+    for r in sheet.records:
+        rows.setdefault(r.sample_id, r)
+    return rows

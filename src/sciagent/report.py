@@ -3,6 +3,7 @@
 This module only formats results; it does no calculations of its own.
 """
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,8 +42,8 @@ def _summary(r: ReportInputs) -> list[str]:
         f"{r.n_sites} sites in the input VCF.",
         "",
         "**This report is incomplete.** This version validates the sample sheet, runs "
-        "variant QC and computes per-sample missingness; the sections below say which "
-        "checks are not yet implemented.",
+        "variant QC and the sample checks (missingness, depth, heterozygosity); the "
+        "sections below say which checks are not yet implemented.",
     ]
 
 
@@ -89,7 +90,7 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
         status = (
             "too small to assess"
             if group in check.too_small_groups
-            else "large enough (checks not yet run)"
+            else "large enough (see sections 4 and 5 for the individuals actually tested)"
         )
         lines.append(f"| {_cell(group)} | {n} | {status} |")
     if check.sex_normalised:
@@ -172,7 +173,7 @@ def _variant_qc(r: ReportInputs) -> list[str]:
 
 def _number(value: float | None, digits: int = 3) -> str:
     """A table value: rounded, or a dash when there is none."""
-    if value is None or value != value:  # None or NaN
+    if value is None or math.isnan(value):
         return "-"
     return f"{value:.{digits}f}"
 
@@ -203,9 +204,11 @@ def _sample_flags(r: ReportInputs) -> list[str]:
         "",
         "Per sample: missingness and mean depth on the retained sites; F is PLINK 2's "
         "inbreeding coefficient against the sample's own sampling group (negative = more "
-        "heterozygous than expected). Without the small-sample correction, F is shifted by "
-        "about -1/(2n) for a group of n individuals (about -0.02 for 25); the shift is the "
-        "same for the whole group, so it does not change which samples are flagged.",
+        "heterozygous than expected). Without the small-sample correction, the F of the "
+        "samples that define the group's allele frequencies is lowered by roughly 1/(2n) for "
+        "n individuals (about 0.02 for 25). Replicates and samples left out of site "
+        "statistics do not contribute to those frequencies, so their F is not lowered in the "
+        "same way and can sit slightly higher.",
         "",
         "| Sample | Sampling group | Missingness | Mean depth | F | Heterozygosity check "
         "| Flagged |",
@@ -217,6 +220,13 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             f"{_number(row.mean_depth, 1)} | {_number(row.het_f)} | {row.het_status} | "
             f"{'yes' if row.sample in flagged else ''} |"
         )
+    if s.groups_no_spread:
+        lines += [
+            "",
+            "No spread in F (scaled MAD 0), so no outlier can be defined; NOT assessed: "
+            + ", ".join(_cell(g) for g in s.groups_no_spread)
+            + ".",
+        ]
     if s.groups_too_small:
         lines += [
             "",
@@ -224,6 +234,12 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             "for site statistics): " + ", ".join(_cell(g) for g in s.groups_too_small) + ".",
         ]
     lines += [""]
+    if s.figures:
+        lines += [
+            "Figures: a ring and a name mark samples flagged for heterozygosity (first "
+            "figure) or missingness (second figure).",
+            "",
+        ]
     lines += [f"![{figure.stem}]({figure.name})" for figure in s.figures]
     return lines
 

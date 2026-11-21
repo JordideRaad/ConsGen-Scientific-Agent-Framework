@@ -9,8 +9,13 @@ from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
 from sciagent.samplechecks import SampleChecksResult, run_sample_checks
-from sciagent.samplesheet import SheetValidation, read_sample_sheet, validate_sample_sheet
-from sciagent.variantqc import VariantQcResult, first_rows, run_variant_qc
+from sciagent.samplesheet import (
+    SheetValidation,
+    first_rows,
+    read_sample_sheet,
+    validate_sample_sheet,
+)
+from sciagent.variantqc import VariantQcResult, run_variant_qc
 from sciagent.vcf import read_vcf
 
 # Checks from the spec that this version does not run yet. Listed in the result and the
@@ -95,39 +100,41 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     report_path = _new_report_path(out_dir, name, started)
     stem = report_path.stem
 
-    # Variant QC (spec steps 1 to 3). Sample missingness comes from its stage 1.
-    variant_qc = run_variant_qc(
-        data,
-        sheet,
-        thresholds,
-        work_dir=out_dir / f"{stem}_work",
-        filtered_vcf=out_dir / f"{stem}.filtered.vcf",
-    )
+    work_dir = out_dir / f"{stem}_work"
+    try:
+        # Variant QC (spec steps 1 to 3). Sample missingness comes from its stage 1.
+        variant_qc = run_variant_qc(
+            data,
+            sheet,
+            thresholds,
+            work_dir=work_dir,
+            filtered_vcf=out_dir / f"{stem}.filtered.vcf",
+        )
+        # Sample checks on the retained sites (spec step 4), and their figures.
+        sample_checks = run_sample_checks(
+            variant_qc.plink_vcf,
+            depths=data.depths[variant_qc.retained],
+            samples=data.samples,
+            rows=first_rows(sheet),
+            site_stat_samples=variant_qc.site_stat_samples,
+            thresholds=thresholds,
+            work_dir=work_dir,
+        )
+        sample_checks.figures = [
+            heterozygosity_figure(
+                sample_checks.rows,
+                sample_checks.flags,
+                out_dir / f"{stem}_heterozygosity.png",
+                thresholds["max_sample_missingness"],
+            ),
+            depth_figure(sample_checks.rows, sample_checks.flags, out_dir / f"{stem}_depth.png"),
+        ]
+    finally:
+        # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs
+        # (large; they can be regenerated from the input and the config), also after an error.
+        for working_vcf in work_dir.glob("*.vcf"):
+            working_vcf.unlink()
     sample_missingness = variant_qc.sample_missingness
-
-    # Sample checks on the retained sites (spec step 4), and their figures.
-    sample_checks = run_sample_checks(
-        variant_qc.plink_vcf,
-        first_rows(sheet),
-        variant_qc.site_stat_samples,
-        thresholds,
-        work_dir=out_dir / f"{stem}_work",
-        samples=data.samples,
-        n_retained=variant_qc.n_retained,
-    )
-    sample_checks.figures = [
-        heterozygosity_figure(
-            sample_checks.rows,
-            sample_checks.flags,
-            out_dir / f"{stem}_heterozygosity.png",
-            thresholds["max_sample_missingness"],
-        ),
-        depth_figure(sample_checks.rows, sample_checks.flags, out_dir / f"{stem}_depth.png"),
-    ]
-    # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs (large;
-    # they can be regenerated from the input and the config).
-    for working_vcf in (out_dir / f"{stem}_work").glob("*.vcf"):
-        working_vcf.unlink()
     report_path = write_report(
         ReportInputs(
             dataset=name,
