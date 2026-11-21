@@ -6,7 +6,7 @@ with read-level depth and genotype calls (spec seam 2).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-21)
 
 - [ ] msprime simulates three groups split from a common ancestor; sizes, SNP count, chromosomes and demography come from the config (PARAMETER)
 - [ ] Per genotype: depth from a negative binomial (mean from config), reads per allele with a sequencing error rate (config), genotype called from allele depths

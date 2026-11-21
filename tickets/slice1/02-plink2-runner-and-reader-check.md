@@ -6,7 +6,7 @@ PLINK 2's reading of the same VCF (spec seam 4, DECISION G-Q12).
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-21)
 
 - [ ] PLINK 2 is found via the `PLINK2` environment variable, then the local tools folder, then `PATH` (ADR 0001)
 - [ ] If not found, the error names all three places checked and points to the tools README
