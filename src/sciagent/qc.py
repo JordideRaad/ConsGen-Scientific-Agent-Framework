@@ -1,0 +1,113 @@
+"""The QC run: the main entry point of Slice 1 (spec seam 1)."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from sciagent.config import load_config
+from sciagent.provenance import now, write_provenance
+from sciagent.report import ReportInputs, write_report
+from sciagent.samplesheet import read_sample_sheet
+from sciagent.vcf import MISSING, read_vcf
+
+# Checks from the spec that this version does not run yet. Listed in the result and the
+# report so that a check that did not run is never mistaken for one that found nothing.
+CHECKS_NOT_RUN = [
+    "sample-sheet validation beyond the required columns",
+    "variant QC",
+    "missingness flags",
+    "depth",
+    "heterozygosity",
+    "relatedness",
+]
+
+
+@dataclass
+class QcResult:
+    """What a QC run found, and where it wrote its files.
+
+    sample_missingness: for each sample (VCF column), the share of sites where its
+        genotype is missing, before any filtering.
+    report_path: the Markdown report.
+    provenance_path: the provenance record (JSON), named after the report.
+    checks_not_run: checks from the spec that did not run in this version.
+    """
+
+    sample_missingness: dict[str, float]
+    report_path: Path
+    provenance_path: Path
+    checks_not_run: list[str]
+
+
+def dataset_name(vcf: Path) -> str:
+    """The VCF file name without .vcf or .vcf.gz, used to name the report."""
+    name = vcf.name
+    for suffix in (".vcf.gz", ".vcf"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return vcf.stem
+
+
+def _new_report_path(out_dir: Path, name: str, started: str) -> Path:
+    """A report path that does not exist yet, so an earlier run is never overwritten.
+
+    qc_<dataset>_<date>.md, then _2, _3, ... for later runs on the same day. The date comes
+    from the same UTC clock as the provenance times.
+    """
+    base = f"qc_{name}_{started[:10]}"
+    path = out_dir / f"{base}.md"
+    run = 2
+    while path.exists() or path.with_name(path.stem + ".provenance.json").exists():
+        path = out_dir / f"{base}_{run}.md"
+        run += 1
+    return path
+
+
+def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResult:
+    """Run QC on a VCF and its sample sheet, using the thresholds in the config file.
+
+    Inputs are only read. All output is written into `out_dir`, which is created if needed.
+    """
+    started = now()
+    vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
+    thresholds = load_config(config)
+    read_sample_sheet(sample_sheet)
+    data = read_vcf(vcf)
+
+    # STANDARD (as PLINK 2 --missing): sample missingness is the share of sites where the
+    # sample's genotype is missing. Checking the first allele is enough, because the reader
+    # refuses half-calls, so a missing genotype always has both alleles missing.
+    # DECISION (director, 2026-11-21): computed on all input sites for now; ticket 04
+    # moves it after the depth mask, as the spec requires.
+    is_missing = data.genotypes[:, :, 0] == MISSING
+    missing_share = is_missing.mean(axis=0)  # average over sites, per sample
+    sample_missingness = {
+        name: float(share) for name, share in zip(data.samples, missing_share, strict=True)
+    }
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    name = dataset_name(vcf)
+    report_path = write_report(
+        ReportInputs(
+            dataset=name,
+            vcf=vcf,
+            sample_sheet=sample_sheet,
+            config=config,
+            n_sites=len(data.pos),
+            sample_missingness=sample_missingness,
+            thresholds=thresholds,
+            checks_not_run=CHECKS_NOT_RUN,
+        ),
+        _new_report_path(out_dir, name, started),
+    )
+    provenance_path = write_provenance(
+        report_path.with_name(report_path.stem + ".provenance.json"),
+        inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
+        thresholds=thresholds,
+        started=started,
+    )
+    return QcResult(
+        sample_missingness=sample_missingness,
+        report_path=report_path,
+        provenance_path=provenance_path,
+        checks_not_run=list(CHECKS_NOT_RUN),
+    )

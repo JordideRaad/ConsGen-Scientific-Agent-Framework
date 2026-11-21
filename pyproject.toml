@@ -16,6 +16,9 @@ dependencies = [
     "matplotlib>=3.9",
 ]
 
+[project.scripts]
+sciagent = "sciagent.cli:main"
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
 

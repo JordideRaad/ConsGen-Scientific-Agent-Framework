@@ -206,8 +206,10 @@ they come after 28 November and will be measured against this baseline (DECISION
    string, and turns a non-zero exit into an error message that quotes the relevant log
    lines.
 2. **VCF reader.** Our own small parser for plain and gzipped VCF that reads sample names,
-   CHROM, POS, REF, ALT and the FORMAT fields GT, DP and AD (DECISION, G-Q12). No indexed
-   access. Returns genotype, depth and allele-depth arrays (numpy).
+   CHROM, POS, REF, ALT and the FORMAT fields GT and DP (DECISION, G-Q12). No indexed
+   access. Returns genotype and depth arrays (numpy). AD is not read: no QC check uses it
+   (DECISION, director, 2026-11-21); the simulator still writes it. Half-call genotypes
+   are refused, as PLINK 2 does by default (DECISION, director, 2026-11-21).
 3. **Sample-sheet validator.** Reads the CSV and returns a list of findings (missing
    columns, ID mismatches with the VCF, empty or duplicated IDs, invalid optional values,
    groups below the minimum size). Required columns `sample_id`, `individual_id`,
