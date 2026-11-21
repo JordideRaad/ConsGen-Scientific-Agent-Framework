@@ -12,6 +12,7 @@ PLINK 2 computes missingness, call rates, allele frequencies and the HWE exact t
 sample is ever removed: the filtered variant set keeps every sample.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -47,6 +48,8 @@ class VariantQcResult:
     left_out_of_site_statistics: sample -> why it was not used (it is still checked).
     hwe_groups: sampling groups large enough to be tested for heterozygote excess.
     filtered_vcf: the retained sites, with masked genotypes, for every sample.
+    not_pass_counts: FILTER value -> number of input sites the variant caller marked with
+        it (anything other than PASS or '.'). Reported only, not used as a filter.
     """
 
     n_input: int
@@ -58,6 +61,7 @@ class VariantQcResult:
     left_out_of_site_statistics: dict[str, str] = field(default_factory=dict)
     hwe_groups: list[str] = field(default_factory=list)
     filtered_vcf: Path | None = None
+    not_pass_counts: dict[str, int] = field(default_factory=dict)
 
 
 def _is_biallelic_snp(ref: str, alt: str) -> bool:
@@ -320,6 +324,12 @@ def run_variant_qc(
         remaining = remaining & ~fails
 
     _write_vcf(filtered_vcf, data, np.flatnonzero(remaining), genotypes, for_plink=False)
+    # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the large working VCF
+    # (it can be regenerated from the input and the config).
+    masked_vcf.unlink()
+
+    # DECISION (director, 2026-11-21): the input FILTER column is reported, not used.
+    not_pass = Counter(value for value in data.filter if value not in ("PASS", "."))
     return VariantQcResult(
         n_input=n_sites,
         n_retained=int(remaining.sum()),
@@ -330,4 +340,5 @@ def run_variant_qc(
         left_out_of_site_statistics=left_out,
         hwe_groups=hwe_groups,
         filtered_vcf=filtered_vcf,
+        not_pass_counts=dict(sorted(not_pass.items())),
     )

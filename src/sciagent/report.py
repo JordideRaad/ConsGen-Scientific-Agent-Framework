@@ -138,6 +138,13 @@ def _variant_qc(r: ReportInputs) -> list[str]:
         )
         + ".",
     ]
+    if v.not_pass_counts:
+        counts = ", ".join(f"{_cell(k)}: {n}" for k, n in v.not_pass_counts.items())
+        lines += [
+            "",
+            f"Sites the variant caller marked in the FILTER column: {counts}. Reported only; "
+            "they were not removed for this (DECISION, director, 2026-11-21).",
+        ]
     if v.left_out_of_site_statistics:
         lines += [
             "",
