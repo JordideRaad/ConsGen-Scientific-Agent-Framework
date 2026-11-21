@@ -46,7 +46,7 @@ class SampleRow:
 
     missingness: share of retained sites where the genotype is missing (after the depth mask).
     mean_depth: mean raw DP over the retained sites where DP is known (NaN if none).
-    het_f: PLINK 2's method-of-moments inbreeding coefficient F, against the allele
+    het_f: F_HOM (glossary), PLINK 2's method-of-moments F, against the allele
         frequencies of the sample's own sampling group. Negative = more heterozygous than
         expected, positive = less. None when the check could not run (see het_status).
     """
@@ -65,7 +65,7 @@ class SampleChecksResult:
 
     groups_assessed: groups whose samples were checked for heterozygosity outliers.
     groups_too_small: groups with fewer than T12 site-statistic individuals.
-    groups_no_spread: groups where F has no spread (scaled MAD 0), so no outlier can be
+    groups_no_spread: groups where F_HOM has no spread (scaled MAD 0), so no outlier can be
         defined; reported, never treated as a pass.
     figures: the heterozygosity and depth figures, once drawn.
     """
@@ -147,9 +147,9 @@ def _outlier_flags(
         if not np.isfinite(f) or low <= f <= high:
             continue
         direction = (
-            "more heterozygous than its group (F below the group range)"
+            "more heterozygous than its group (F_HOM below the group range)"
             if f < low
-            else "less heterozygous than its group (F above the group range)"
+            else "less heterozygous than its group (F_HOM above the group range)"
         )
         flags.append(
             SampleFlag(
@@ -157,7 +157,8 @@ def _outlier_flags(
                 "heterozygosity",
                 f,
                 f"outside {low:.3f} to {high:.3f}",
-                f"{direction}; group {group}: median F {median:.3f}, scaled MAD {scaled_mad:.3f}",
+                f"{direction}; group {group}: median F_HOM {median:.3f}, "
+                f"scaled MAD {scaled_mad:.3f}",
             )
         )
     return flags
@@ -211,9 +212,11 @@ def run_sample_checks(
     for k, group in enumerate(large_enough, start=1):
         group_f = _group_f(plink_vcf, reference[group], members[group], work_dir / f"het_group{k}")
         f_value.update(group_f)
-        # ASSUMPTION (awaiting the director): the group's median and spread come from all
-        # its samples, including replicates and samples left out of site statistics.
-        group_flags = _outlier_flags(group_f, members[group], thresholds["het_outlier_mads"], group)
+        # DECISION (director, 2026-11-21): the group's median and spread come from its
+        # site-statistic samples (one per individual); every sample is tested against them.
+        group_flags = _outlier_flags(
+            group_f, reference[group], thresholds["het_outlier_mads"], group
+        )
         if group_flags is None:
             no_spread.append(group)
         else:

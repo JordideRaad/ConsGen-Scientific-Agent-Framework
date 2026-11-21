@@ -78,3 +78,18 @@ Entry format:
 **Definition:** More heterozygous genotypes at a site than Hardy-Weinberg proportions predict within a sampling group, tested with the exact HWE test (mid-p). In RAD data a strong excess often signals paralogous loci collapsed into one site; it can also have biological causes.
 **Not to be confused with:** Heterozygote deficit (fewer heterozygotes than expected, for example from population structure or inbreeding), which variant QC does not filter on; and a heterozygosity outlier, which is a property of a sample, not of a site.
 **Source:** O'Leary et al. 2018; McKinney et al. 2017; test as PLINK 2 `--hardy midp` / `--hwe keep-fewhet`. Approved by the director, 2026-11-21.
+
+### F_HOM (excess homozygosity)
+**Definition:** For one sample, the observed number of homozygous genotypes in excess of the number expected under Hardy-Weinberg proportions, scaled to the maximum possible excess: F_HOM = (O(HOM) − E(HOM)) / (N − E(HOM)), with E(HOM) = Σ(1 − 2pq) over the sample's non-missing sites (a ratio of sums). In this project p and q are the allele frequencies of the sample's own sampling group, so F_HOM is excess homozygosity relative to that group: a QC measure, not an estimate of the individual's inbreeding. Negative values mean more heterozygous than expected.
+**Not to be confused with:** F_ROH (share of the genome in runs of homozygosity); F_PED (expected inbreeding from the pedigree); GCTA's F̂II (also excess homozygosity, but a mean of per-site ratios, not a ratio of sums); Hudson's F_ST (differentiation between groups).
+**Source:** PLINK 2 `--het` (method-of-moments F; Purcell et al. 2007, Am J Hum Genet 81:559). Name as in Keller, Visscher & Goddard 2011 (Genetics 189:237), cited from memory and still to be verified. Name and definition: DECISION (director, 2026-11-21).
+
+### Heterozygosity outlier
+**Definition:** A sample whose F_HOM lies outside median ± T8 × scaled MAD (MAD × 1.4826) of its sampling group, where the median and MAD come from one sample per individual. Flagged in both directions: below the range (more heterozygous, for example a contaminated library) or above it (less heterozygous, for example an inbred individual or one from another population). A flag, not a conclusion.
+**Not to be confused with:** Heterozygote excess, which is a property of a site, not of a sample.
+**Source:** Leys et al. 2013 for the scaled MAD. DECISION (director, 2026-11-21).
+
+### Sample missingness
+**Definition:** For one sample, the share of sites where its genotype is missing after the depth mask (genotypes with DP below T1, or without DP, count as missing). Computed on all biallelic SNPs for leaving samples out of site statistics (T6), and on the retained sites for the missingness flag (T7).
+**Not to be confused with:** Site call rate (per site, over samples).
+**Source:** As PLINK 2 `--missing` (sample report, F_MISS). DECISION (director, 2026-11-21) for which sites are used.

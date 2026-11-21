@@ -81,10 +81,12 @@ def _save(fig, path: Path) -> Path:
 def heterozygosity_figure(
     rows: list[SampleRow], flags: list[SampleFlag], path: Path, missingness_limit: float
 ) -> Path:
-    """F against missingness, one panel per group with F values. Rings: heterozygosity flags."""
+    """F_HOM against missingness, one panel per group with values. Rings: heterozygosity flags."""
     groups = sorted({r.group for r in rows if r.het_f is not None})
     ringed = {f.sample for f in flags if f.check == "heterozygosity"}
-    fig, axes = _panels(len(groups), "Heterozygosity (F) against missingness, per sampling group")
+    fig, axes = _panels(
+        len(groups), "Excess homozygosity (F_HOM) against missingness, per sampling group"
+    )
     if not groups:
         no_sites = any(r.het_status == NO_SITES for r in rows)
         _message(
@@ -98,7 +100,7 @@ def heterozygosity_figure(
         _mark(ax, x, y, [r.sample for r in mine], ringed)
         ax.set_title(group, color=TEXT, fontsize=9, loc="left")
         ax.set_xlabel("missingness (retained sites)", color=TEXT_SECONDARY, fontsize=8)
-    axes[0].set_ylabel("F (negative = more heterozygous)", color=TEXT_SECONDARY, fontsize=8)
+    axes[0].set_ylabel("F_HOM (negative = more heterozygous)", color=TEXT_SECONDARY, fontsize=8)
     return _save(fig, path)
 
 
