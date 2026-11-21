@@ -154,7 +154,7 @@ def test_unimplemented_checks_say_so_and_never_imply_a_pass(tiny_inputs, plink2)
     )
 
     sections = _sections(result.report_path.read_text(encoding="utf-8"))
-    for heading in ["4. Variant QC", "6. Relatedness"]:
+    for heading in ["6. Relatedness"]:
         assert "not yet implemented" in sections[heading].lower(), heading
     # Check only text the report writes itself: input paths (section 2) may contain "pass".
     generated = [
@@ -257,7 +257,7 @@ def test_result_lists_the_checks_that_did_not_run(tiny_inputs, plink2):
     )
 
     assert "relatedness" in result.checks_not_run
-    assert "variant QC" in result.checks_not_run
+    assert "variant QC" not in result.checks_not_run  # implemented in ticket 04
     assert "missingness" not in result.checks_not_run
 
 

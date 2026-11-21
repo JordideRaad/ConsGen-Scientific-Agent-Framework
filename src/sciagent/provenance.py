@@ -66,17 +66,23 @@ def write_provenance(
     thresholds: dict[str, float | int],
     tools: dict[str, dict[str, str]],
     started: str,
+    outputs: dict[str, Path] | None = None,
 ) -> Path:
     """Write the provenance record as JSON and return its path.
 
     inputs: role (for example "vcf") -> file path.
     tools: external tools used, by name, each with version, path and sha256.
     started: when the run started (from now()).
+    outputs: result files written by the run (role -> path), recorded with checksums.
     """
     record = {
         "inputs": [
             {"role": role, "path": str(file.resolve()), "sha256": sha256(file)}
             for role, file in inputs.items()
+        ],
+        "outputs": [
+            {"role": role, "path": str(file.resolve()), "sha256": sha256(file)}
+            for role, file in (outputs or {}).items()
         ],
         "thresholds": thresholds,
         "software": {

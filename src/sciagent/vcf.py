@@ -13,7 +13,7 @@ import numpy as np
 
 from sciagent.errors import QcInputError
 
-MISSING = -1  # code for a missing allele in the genotype array
+MISSING = -1  # code for a missing allele in the genotype array, or a missing depth
 MAX_ALLELE_INDEX = 127  # largest allele number that fits in the int8 genotype array
 
 FIXED_COLUMNS = ["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO", "FORMAT"]
@@ -24,9 +24,13 @@ class VcfData:
     """Genotypes from a VCF.
 
     samples: sample names, in VCF column order (one name per sequenced library).
-    chrom, pos, ref, alt: one entry per site (row of the VCF).
+    chrom, pos, ref, alt, ids, qual, filter, info: one entry per site (row of the VCF),
+        as text exactly as in the file (except pos, a number).
     genotypes: integer array of shape (sites, samples, 2) with the two allele indices of each
         diploid genotype (0 = REF, 1 = first ALT, ...). A missing genotype is (-1, -1).
+    depths: integer array of shape (sites, samples) with the read depth (FORMAT/DP) of
+        each genotype, or -1 where the VCF gives no DP value.
+    meta: the '##' header lines, in order.
     """
 
     samples: list[str]
@@ -35,6 +39,12 @@ class VcfData:
     ref: list[str]
     alt: list[str]
     genotypes: np.ndarray
+    depths: np.ndarray
+    ids: list[str]
+    qual: list[str]
+    filter: list[str]
+    info: list[str]
+    meta: list[str]
 
 
 class VcfFormatError(QcInputError):
@@ -90,6 +100,21 @@ def _parse_genotype(text: str, n_alleles: int, line_number: int) -> tuple[int, i
     return (first, second)
 
 
+def _parse_depth(values: list[str], dp_index: int | None, line_number: int) -> int:
+    """The DP value of one sample field, or MISSING when there is none ('.' or dropped)."""
+    if dp_index is None or dp_index >= len(values) or values[dp_index] in ("", "."):
+        return MISSING
+    try:
+        depth = int(values[dp_index])
+    except ValueError:
+        raise VcfFormatError(
+            f"line {line_number}: DP '{values[dp_index]}' is not a whole number"
+        ) from None
+    if depth < 0:
+        raise VcfFormatError(f"line {line_number}: DP {depth} is negative")
+    return depth
+
+
 def read_vcf(path: Path) -> VcfData:
     """Read a VCF file and return its sample names, sites and genotypes.
 
@@ -109,12 +134,16 @@ def read_vcf(path: Path) -> VcfData:
 def _parse_lines(handle: TextIO, path: Path) -> VcfData:
     """Parse the lines of an open VCF file (see read_vcf)."""
     samples: list[str] | None = None
-    chrom, pos, ref, alt, genotype_rows = [], [], [], [], []
+    chrom, pos, ref, alt, genotype_rows, depth_rows = [], [], [], [], [], []
+    ids, qual, filters, info, meta = [], [], [], [], []
 
     for line_number, line in enumerate(handle, start=1):
         line = line.rstrip("\r\n")
-        if line.startswith("##") or not line:
-            continue  # meta-information lines and blank lines
+        if line.startswith("##"):
+            meta.append(line)  # meta-information line
+            continue
+        if not line:
+            continue  # blank line
         fields = line.split("\t")
         if line.startswith("#CHROM"):
             if samples is not None:
@@ -158,18 +187,26 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
 
         # ALT is "." when the site has no alternative allele, otherwise a comma list.
         n_alleles = 1 if fields[4] == "." else 1 + len(fields[4].split(","))
-        row = []
+        # DP is optional and may sit anywhere in FORMAT after GT.
+        dp_index = format_keys.index("DP") if "DP" in format_keys else None
+        row, depth_row = [], []
         for sample_field in fields[9:]:
             # The VCF standard allows trailing FORMAT values to be dropped, so GT is
             # always the first value of the sample field.
-            gt_text = sample_field.split(":")[0]
-            row.append(_parse_genotype(gt_text, n_alleles, line_number))
+            values = sample_field.split(":")
+            row.append(_parse_genotype(values[0], n_alleles, line_number))
+            depth_row.append(_parse_depth(values, dp_index, line_number))
 
         chrom.append(fields[0])
         pos.append(position)
         ref.append(fields[3])
         alt.append(fields[4])
+        ids.append(fields[2])
+        qual.append(fields[5])
+        filters.append(fields[6])
+        info.append(fields[7])
         genotype_rows.append(row)
+        depth_rows.append(depth_row)
 
     if samples is None:
         raise VcfFormatError("no #CHROM header line found; is this a VCF file?")
@@ -177,4 +214,8 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
         raise VcfFormatError(f"{path} has a header but no data lines (no sites to check)")
 
     genotypes = np.array(genotype_rows, dtype=np.int8).reshape(len(genotype_rows), len(samples), 2)
-    return VcfData(samples, chrom, np.array(pos, dtype=np.int64), ref, alt, genotypes)
+    depths = np.array(depth_rows, dtype=np.int32).reshape(len(depth_rows), len(samples))
+    return VcfData(
+        samples, chrom, np.array(pos, dtype=np.int64), ref, alt, genotypes, depths,
+        ids, qual, filters, info, meta,
+    )  # fmt: skip

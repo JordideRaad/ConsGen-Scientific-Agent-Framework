@@ -293,9 +293,11 @@ def _king_table(vcf, prefix):
     return table
 
 
-# Pass marks for the KING test: PARAMETERs whose values the director set (2026-11-21). Realised
-# relatedness varies around its expected value, so not every pair lands in its bin.
-MIN_SHARE_IN_BIN = {"replicate": 1.0, "parent-offspring": 0.9, "full-sib": 0.9, "half-sib": 0.7}
+# Pass marks for the KING test: PARAMETERs whose values the director set (2026-11-21; the
+# half-sib mark was lowered from 70% to 60% the same day, because with 9 pairs one seed
+# in five or six had only 6 of 9 in the bin). The half-sib mean must still be in its bin.
+# Realised relatedness varies around its expected value, so not every pair lands in its bin.
+MIN_SHARE_IN_BIN = {"replicate": 1.0, "parent-offspring": 0.9, "full-sib": 0.9, "half-sib": 0.6}
 # Degree bins (T9, Manichaikul et al. 2010): duplicate > 0.354, first degree 0.177 to
 # 0.354, second degree 0.0884 to 0.177.
 EXPECTED_BIN = {
