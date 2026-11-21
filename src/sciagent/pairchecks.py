@@ -28,7 +28,9 @@ NEEDS_REVIEW = "needs review"
 
 # STANDARD (Manichaikul et al. 2010; T9): the degree bins, from closest to most distant,
 # each with the config key of its lower bound. A pair goes in the first bin whose lower
-# bound its kinship reaches.
+# bound its kinship reaches; for "duplicate" the kinship must be above the bound (> 0.354),
+# for the other bins at or above it, as in Manichaikul et al. (DECISION, director,
+# 2026-11-21).
 BINS = [
     ("duplicate", "king_duplicate_min"),
     ("first degree", "king_first_degree_min"),
@@ -107,7 +109,8 @@ def degree_of(kinship: float, t: dict[str, float | int]) -> str:
     if math.isnan(kinship):
         return NOT_ASSESSED
     for name, key in BINS:
-        if kinship >= t[key]:
+        above = kinship > t[key] if name == "duplicate" else kinship >= t[key]
+        if above:
             return name
     return UNRELATED
 
@@ -121,7 +124,7 @@ def degree_bounds(degree: str, t: dict[str, float | int]) -> str:
         return f"< {t[BINS[-1][1]]}"
     i = names.index(degree)
     low = t[BINS[i][1]]
-    return f">= {low}" if i == 0 else f"{low} to {t[BINS[i - 1][1]]}"
+    return f"> {low}" if i == 0 else f"{low} to {t[BINS[i - 1][1]]}"
 
 
 def bin_edges(t: dict[str, float | int]) -> dict[str, float]:
@@ -245,9 +248,9 @@ def _extreme_kinship_pattern(
     site_stat_samples: list[str],
     t: dict[str, float | int],
 ) -> tuple[dict[str, float], list[PairFlag], list[str]]:
-    """Check d. DECISION (director, 2026-11-21): a sample's median KING kinship to the other
-    samples of its own sampling group, leaving out its declared replicates (kinship across
-    groups is negative from population structure alone). Groups need at least T12
+    """Check d. DECISION (director, 2026-11-21): a sample's median KING kinship to the
+    site-statistic samples of its own sampling group, leaving out its declared replicates
+    (kinship across groups is negative from population structure alone). Groups need at least T12
     site-statistic individuals (as for F_HOM). Returns (medians, flags, groups too small)."""
     individuals_in: dict[str, set[str]] = {}
     for s in site_stat_samples:
@@ -255,11 +258,17 @@ def _extreme_kinship_pattern(
             individuals_in.setdefault(group[s], set()).add(individual[s])
     groups = {group[s] for s in samples if group[s]}
     large_enough = {g for g in groups if len(individuals_in.get(g, set())) >= t["min_group_size"]}
+    # DECISION (director, 2026-11-21): each sample is compared only with the site-statistic
+    # samples of its group (one per individual, no failed samples), as for F_HOM.
+    reference = set(site_stat_samples)
     within: dict[str, list[float]] = {s: [] for s in samples if group[s] in large_enough}
     for p in pairs:
         same_group = group[p.sample_a] == group[p.sample_b] and group[p.sample_a] in large_enough
-        if same_group and not p.declared_replicates and not math.isnan(p.kinship):
+        if not same_group or p.declared_replicates or math.isnan(p.kinship):
+            continue
+        if p.sample_b in reference:
             within[p.sample_a].append(p.kinship)
+        if p.sample_a in reference:
             within[p.sample_b].append(p.kinship)
     medians = {s: float(np.median(v)) for s, v in within.items() if v}
     limit = t["extreme_kinship_median"]

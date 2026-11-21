@@ -370,8 +370,11 @@ def _choices(r: ReportInputs) -> list[str]:
         "across groups; replicates that cannot be compared, and undeclared duplicate-level "
         "pairs with low concordance, are 'needs review' so that nothing disappears silently.",
         "- DECISION (director, 2026-11-21): the median kinship for T11 is taken within the "
-        "sample's own sampling group (declared replicates left out), because kinship across "
-        "groups is negative from population structure alone.",
+        "sample's own sampling group, against its site-statistic samples (one per individual, "
+        "declared replicates left out), because kinship across groups is negative from "
+        "population structure alone.",
+        "- DECISION (director, 2026-11-21): duplicate means kinship > 0.354 (Manichaikul et "
+        "al. 2010); the other bins include their lower bound.",
         "- DECISION (director, 2026-11-21): sample missingness (T7) and mean depth are "
         "computed on the retained sites; mean depth uses raw DP.",
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
