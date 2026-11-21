@@ -7,12 +7,14 @@ deliberately simple, so that every line can be explained.
 import gzip
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
 
 import numpy as np
 
 from sciagent.errors import QcInputError
 
 MISSING = -1  # code for a missing allele in the genotype array
+MAX_ALLELE_INDEX = 127  # largest allele number that fits in the int8 genotype array
 
 FIXED_COLUMNS = ["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO", "FORMAT"]
 
@@ -39,7 +41,7 @@ class VcfFormatError(QcInputError):
     """The VCF file cannot be read; the message says where and why."""
 
 
-def _open_text(path: Path):
+def _open_text(path: Path) -> TextIO:
     """Open a plain or gzipped (including bgzipped) text file for reading."""
     try:
         with open(path, "rb") as handle:
@@ -61,19 +63,29 @@ def _parse_genotype(text: str, line_number: int) -> tuple[int, int]:
             f"line {line_number}: genotype '{text}' is not diploid; only diploid data is supported"
         )
     if "." in alleles:
-        # A half-call such as './1'. PLINK 2 refuses these by default (--vcf-half-call
-        # error), so we do the same rather than silently choose how to treat them.
+        # A half-call such as './1'. DECISION (director, 2026-11-21): refuse them, as
+        # PLINK 2 does by default (--vcf-half-call error), rather than treat them as missing.
         raise VcfFormatError(
             f"line {line_number}: half-call genotype '{text}' (one allele missing) is not supported"
         )
     try:
-        return (int(alleles[0]), int(alleles[1]))
+        first, second = int(alleles[0]), int(alleles[1])
     except ValueError:
         raise VcfFormatError(f"line {line_number}: genotype '{text}' is not valid") from None
+    if max(first, second) > MAX_ALLELE_INDEX or min(first, second) < 0:
+        raise VcfFormatError(
+            f"line {line_number}: allele number in genotype '{text}' is outside 0 to "
+            f"{MAX_ALLELE_INDEX}; sites with that many alleles are not supported"
+        )
+    return (first, second)
 
 
 def read_vcf(path: Path) -> VcfData:
-    """Read a VCF file and return its sample names, sites and genotypes."""
+    """Read a VCF file and return its sample names, sites and genotypes.
+
+    Each sample column is one sequenced library (glossary: Sample); each data line is one
+    site. Raises VcfFormatError, with the line number, for anything that cannot be read.
+    """
     samples: list[str] | None = None
     chrom, pos, ref, alt, genotype_rows = [], [], [], [], []
 
@@ -123,6 +135,8 @@ def read_vcf(path: Path) -> VcfData:
 
     if samples is None:
         raise VcfFormatError("no #CHROM header line found; is this a VCF file?")
+    if not genotype_rows:
+        raise VcfFormatError(f"{path} has a header but no data lines (no sites to check)")
 
     genotypes = np.array(genotype_rows, dtype=np.int8).reshape(len(genotype_rows), len(samples), 2)
     return VcfData(samples, chrom, np.array(pos, dtype=np.int64), ref, alt, genotypes)

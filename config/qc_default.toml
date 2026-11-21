@@ -1,5 +1,7 @@
 # QC thresholds for Slice 1: starting values from specs/slice1-genomics-qc.md.
-# Every value is a PARAMETER (DECISION G-Q13, G-Q17: starting values approved 2026-11-20).
+# Starting values approved by the director (DECISION G-Q13, G-Q17, 2026-11-20). Each
+# threshold's label (STANDARD, ASSUMPTION or PARAMETER) and source are in the spec's
+# threshold table; all of them are settings that may need sensitivity analysis.
 # Change values here, never in code. The T-numbers match the spec's threshold table.
 
 [thresholds]

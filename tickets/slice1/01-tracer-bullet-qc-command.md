@@ -10,7 +10,7 @@ the QC run seam.
 
 **Status:** ready-for-agent
 
-- [ ] Our own VCF reader reads plain and gzipped VCF: sample names, CHROM, POS, REF, ALT and FORMAT GT, DP, AD
+- [ ] Our own VCF reader reads plain and gzipped VCF: sample names, CHROM, POS, REF, ALT and FORMAT GT (DP moved to ticket 04; AD dropped: DECISION, director, 2026-11-21)
 - [ ] The QC config (TOML) is loaded; an unknown or missing key gives an actionable error
 - [ ] The sample sheet is read and the required columns (`sample_id`, `individual_id`, `sampling_group`) are checked
 - [ ] Per-sample missingness is computed (known-answer test on a hand-made VCF)

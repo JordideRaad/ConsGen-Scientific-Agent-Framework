@@ -11,6 +11,7 @@ EXIT_INPUT_ERROR = 2
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Define the commands and their options."""
     parser = argparse.ArgumentParser(prog="sciagent", description="Scientific Agent Framework")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -23,6 +24,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command given on the command line; return the exit code (0 = success,
+    2 = a problem with the inputs, explained on stderr)."""
     args = build_parser().parse_args(argv)
     if args.command == "qc":
         try:

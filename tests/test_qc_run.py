@@ -215,3 +215,63 @@ def test_inputs_are_not_modified_and_output_stays_in_out_dir(tiny_inputs, tmp_pa
     assert {p: _sha256(p) for p in before} == before
     assert sorted(p.name for p in tiny_inputs["vcf"].parent.iterdir()) == inputs_listing
     assert sorted(p.name for p in tmp_path.iterdir()) == ["inputs", "out"]
+
+
+# --- Fixes from the ticket 01 review ---------------------------------------------------
+
+
+def test_vcf_without_data_lines_is_refused(tiny_inputs):
+    header_only = "".join(line + "\n" for line in TINY_VCF.splitlines() if line.startswith("#"))
+    tiny_inputs["vcf"].write_text(header_only, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="no data lines"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+
+def test_allele_index_too_large_is_refused(tiny_inputs):
+    # Allele numbers are stored in a small integer type; a value that does not fit must stop
+    # the run rather than silently wrap around.
+    broken = FIRST_DATA_LINE.replace("1/1:8:0,8", "0/200:8:0,8")
+    tiny_inputs["vcf"].write_text(TINY_VCF.replace(FIRST_DATA_LINE, broken), encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="line 6.*allele"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
+
+
+def test_config_with_an_unknown_section_is_refused(tiny_inputs, tmp_path):
+    text = DEFAULT_CONFIG.read_text(encoding="utf-8") + "\n[threshold_extra]\nmin_maf = 0.5\n"
+    config = tmp_path / "extra_section.toml"
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="threshold_extra"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], config, tiny_inputs["out"])
+
+
+def test_result_lists_the_checks_that_did_not_run(tiny_inputs):
+    result = run_qc(
+        tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
+    )
+
+    assert "relatedness" in result.checks_not_run
+    assert "variant QC" in result.checks_not_run
+    assert "missingness" not in result.checks_not_run
+
+
+def test_provenance_file_is_named_after_its_report(tiny_inputs):
+    result = run_qc(
+        tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
+    )
+
+    assert result.provenance_path.name == result.report_path.stem + ".provenance.json"
+
+
+def test_git_state_is_unknown_when_git_cannot_run(tiny_inputs, tmp_path, monkeypatch):
+    # With an empty PATH, git cannot be found: provenance must say "unknown", not "clean".
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    result = run_qc(
+        tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
+    )
+
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    assert record["git"] == {"commit": "unknown", "uncommitted_changes": "unknown"}

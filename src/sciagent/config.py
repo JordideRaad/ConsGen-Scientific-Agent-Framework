@@ -37,6 +37,14 @@ def load_config(path: Path) -> dict[str, float | int]:
     except tomllib.TOMLDecodeError as error:
         raise QcInputError(f"config file {path} is not valid TOML: {error}") from None
 
+    # Anything outside [thresholds] would be ignored, so a misplaced setting is refused.
+    unknown_sections = sorted(set(raw) - {"thresholds"})
+    if unknown_sections:
+        raise QcInputError(
+            f"config file {path} has unknown sections or keys outside [thresholds]: "
+            f"{', '.join(unknown_sections)}"
+        )
+
     thresholds = raw.get("thresholds")
     if not isinstance(thresholds, dict):
         raise QcInputError(f"config file {path} needs a [thresholds] section")

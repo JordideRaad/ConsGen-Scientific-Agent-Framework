@@ -24,7 +24,7 @@ def test_qc_command_writes_report_and_provenance(tiny_inputs):
     )
 
     assert done.returncode == 0, done.stderr
-    assert (tiny_inputs["out"] / "provenance.json").exists()
+    assert len(list(tiny_inputs["out"].glob("qc_tiny_*.provenance.json"))) == 1
     assert len(list(tiny_inputs["out"].glob("qc_tiny_*.md"))) == 1
 
 

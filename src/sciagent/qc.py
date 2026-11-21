@@ -1,7 +1,6 @@
 """The QC run: the main entry point of Slice 1 (spec seam 1)."""
 
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 
 from sciagent.config import load_config
@@ -9,6 +8,17 @@ from sciagent.provenance import now, write_provenance
 from sciagent.report import ReportInputs, write_report
 from sciagent.samplesheet import read_sample_sheet
 from sciagent.vcf import MISSING, read_vcf
+
+# Checks from the spec that this version does not run yet. Listed in the result and the
+# report so that a check that did not run is never mistaken for one that found nothing.
+CHECKS_NOT_RUN = [
+    "sample-sheet validation beyond the required columns",
+    "variant QC",
+    "missingness flags",
+    "depth",
+    "heterozygosity",
+    "relatedness",
+]
 
 
 @dataclass
@@ -18,12 +28,14 @@ class QcResult:
     sample_missingness: for each sample (VCF column), the share of sites where its
         genotype is missing, before any filtering.
     report_path: the Markdown report.
-    provenance_path: the provenance record (JSON).
+    provenance_path: the provenance record (JSON), named after the report.
+    checks_not_run: checks from the spec that did not run in this version.
     """
 
     sample_missingness: dict[str, float]
     report_path: Path
     provenance_path: Path
+    checks_not_run: list[str]
 
 
 def dataset_name(vcf: Path) -> str:
@@ -46,8 +58,11 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     read_sample_sheet(sample_sheet)
     data = read_vcf(vcf)
 
-    # A genotype is missing when its first allele is missing (half-calls are refused
-    # by the reader, so both alleles are then missing).
+    # STANDARD (as PLINK 2 --missing): sample missingness is the share of sites where the
+    # sample's genotype is missing. Checking the first allele is enough, because the reader
+    # refuses half-calls, so a missing genotype always has both alleles missing.
+    # Computed on all input sites for now; ticket 04 moves it after the depth mask
+    # (accepted by the director, 2026-11-21).
     is_missing = data.genotypes[:, :, 0] == MISSING
     missing_share = is_missing.mean(axis=0)  # average over sites, per sample
     sample_missingness = {
@@ -65,11 +80,13 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             n_sites=len(data.pos),
             sample_missingness=sample_missingness,
             thresholds=thresholds,
+            checks_not_run=CHECKS_NOT_RUN,
         ),
-        out_dir / f"qc_{name}_{date.today().isoformat()}.md",
+        # The date comes from the same UTC clock as the provenance times.
+        out_dir / f"qc_{name}_{started[:10]}.md",
     )
     provenance_path = write_provenance(
-        out_dir / "provenance.json",
+        report_path.with_name(report_path.stem + ".provenance.json"),
         inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
         thresholds=thresholds,
         started=started,
@@ -78,4 +95,5 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         sample_missingness=sample_missingness,
         report_path=report_path,
         provenance_path=provenance_path,
+        checks_not_run=list(CHECKS_NOT_RUN),
     )

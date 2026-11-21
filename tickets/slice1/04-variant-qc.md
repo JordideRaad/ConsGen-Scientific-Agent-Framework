@@ -2,12 +2,14 @@
 
 **What to build:** the QC run applies the spec's two-stage variant QC and report section 4
 shows how many sites each filter removed, in order. The filtered variant set is written to
-the output folder.
+the output folder. Sample missingness is now computed after the depth mask and the
+biallelic filter, as the spec's step 2 requires (ticket 01 computed it on all input sites).
 
 **Blocked by:** 02, 03
 
 **Status:** ready-for-agent
 
+- [ ] The VCF reader also reads FORMAT DP (moved here from ticket 01; DECISION, director, 2026-11-21)
 - [ ] Only biallelic SNPs are kept
 - [ ] Genotypes with DP below T1 are set to missing; a genotype with no DP counts as missing (DECISION, spec review)
 - [ ] Site statistics leave out samples with missingness above T6; the report says which samples were left out of the site statistics and that they are still checked

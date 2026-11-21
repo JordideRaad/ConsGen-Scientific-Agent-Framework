@@ -56,7 +56,8 @@ def _git_state() -> dict[str, object]:
             "uncommitted_changes": git("status", "--porcelain") != "",
         }
     except (OSError, subprocess.CalledProcessError):
-        return {"commit": "unknown", "uncommitted_changes": False}
+        # Not checked, so not claimed: "unknown" rather than False.
+        return {"commit": "unknown", "uncommitted_changes": "unknown"}
 
 
 def write_provenance(

@@ -20,6 +20,7 @@ class ReportInputs:
     n_sites: int
     sample_missingness: dict[str, float]
     thresholds: dict[str, float | int]
+    checks_not_run: list[str]
 
 
 def _summary(r: ReportInputs) -> list[str]:
@@ -38,8 +39,8 @@ def _inputs(r: ReportInputs) -> list[str]:
         f"- Sample sheet: `{r.sample_sheet}`",
         f"- Config: `{r.config}`",
         "",
-        "Checksums, software versions and the git commit are in `provenance.json` next to "
-        "this report.",
+        "Checksums, software versions and the git commit are in the `.provenance.json` file "
+        "with the same name as this report.",
     ]
 
 
@@ -71,9 +72,10 @@ def _choices(r: ReportInputs) -> list[str]:
     lines = [
         "- STANDARD: sample missingness is the share of sites with a missing genotype, as in "
         "PLINK 2 `--missing`.",
-        "- STANDARD: half-call genotypes (one allele missing) are refused, as PLINK 2 does by "
-        "default (`--vcf-half-call error`).",
-        "- PARAMETER: thresholds loaded from the config (most not yet used in this version):",
+        "- DECISION (director, 2026-11-21): half-call genotypes (one allele missing) are "
+        "refused, as PLINK 2 does by default (`--vcf-half-call error`).",
+        "- Thresholds loaded from the config (not yet used in this version); their labels "
+        "are in the spec's threshold table:",
         "",
         "| Threshold | Value |",
         "|---|---|",
@@ -86,8 +88,7 @@ def _limitations(r: ReportInputs) -> list[str]:
     return [
         "- Missingness is computed on all input sites, before the depth mask and before "
         "keeping only biallelic SNPs.",
-        "- Sample-sheet validation beyond the required columns, variant QC, depth, "
-        "heterozygosity and relatedness checks are not yet implemented.",
+        "- Checks not run in this version: " + "; ".join(r.checks_not_run) + ".",
     ]
 
 
