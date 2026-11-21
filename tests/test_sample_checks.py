@@ -169,3 +169,81 @@ def test_report_section_5_and_figures(tmp_path, plink2):
     record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
     roles = {item["role"] for item in record["outputs"]}
     assert {"figure_heterozygosity", "figure_depth"} <= roles
+
+
+# --- Fixes from the ticket 05 reviews ------------------------------------------------------
+
+
+def test_a_sample_homozygous_everywhere_is_flagged_as_less_heterozygous(tmp_path, plink2):
+    # The other direction: a sample homozygous at every site (as an inbred individual or a
+    # sample from another population would look) has F far above its group's range.
+    rng = np.random.default_rng(6)
+    genotypes = hwe_genotypes(rng, 20, 300)
+    genotypes[:, 0] = np.where(rng.random(300) < 0.5, 0, 2)
+    vcf, sheet = write_dataset(tmp_path, [("g", 20)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    flag = next(f for f in flags_of(result, "g1") if f.check == "heterozygosity")
+    assert flag.value > 0
+    assert "less heterozygous" in flag.evidence
+
+
+def test_a_replicate_also_gets_an_f_value(tmp_path, plink2):
+    # Sample g21 is a second library of individual g1 (same genotypes). It is not used for
+    # the group's allele frequencies (one sample per individual), but it still gets F.
+    rng = np.random.default_rng(7)
+    genotypes = hwe_genotypes(rng, 20, 200)
+    vcf, sheet = write_dataset(tmp_path, [("g", 21)], np.column_stack([genotypes, genotypes[:, 0]]))
+    sheet.write_text(
+        sheet.read_text(encoding="utf-8").replace("g21,g21,", "g21,g1,"), encoding="utf-8"
+    )
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert row(result, "g21").het_f is not None
+    assert row(result, "g21").het_status == "assessed"
+
+
+def test_a_sample_without_a_group_is_not_assessed(tmp_path, plink2):
+    rng = np.random.default_rng(8)
+    vcf, sheet = write_dataset(tmp_path, [("g", 20)], hwe_genotypes(rng, 20, 100))
+    sheet.write_text(
+        sheet.read_text(encoding="utf-8").replace("g20,g20,g,", "g20,g20,,"), encoding="utf-8"
+    )
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert row(result, "g20").het_f is None
+    assert row(result, "g20").het_status == "no sampling group"
+
+
+def test_no_retained_sites_is_reported_as_such(tmp_path, plink2):
+    # A single site with one ALT allele among 30 individuals fails the MAF filter (T4).
+    genotypes = np.zeros((1, 30), dtype=int)
+    genotypes[0, 0] = 1
+    vcf, sheet = write_dataset(tmp_path, [("g", 30)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.variant_qc.n_retained == 0
+    assert {r.het_status for r in result.sample_checks.rows} == {"no retained sites"}
+    section = result.report_path.read_text(encoding="utf-8").split("## 5. Sample flags")[1]
+    assert "no retained sites" in section.split("## 6.")[0].lower()
+
+
+def test_a_group_without_spread_in_f_is_not_reported_as_assessed(tmp_path, plink2):
+    # 10 individuals: 6 have identical genotypes (so 6 of 10 F values are equal and the
+    # median absolute deviation is 0); 4 random individuals keep the sites polymorphic.
+    # An outlier cannot be defined, and the group must say so, not look like a clean pass.
+    rng = np.random.default_rng(9)
+    same = np.repeat(hwe_genotypes(rng, 1, 200, 0.4, 0.6), 6, axis=1)
+    genotypes = np.hstack([same, hwe_genotypes(rng, 4, 200, 0.4, 0.6)])
+    vcf, sheet = write_dataset(tmp_path, [("g", 10)], genotypes)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.variant_qc.n_retained > 0
+    assert result.sample_checks.groups_no_spread == ["g"]
+    assert "g" not in result.sample_checks.groups_assessed
+    assert {r.het_status for r in result.sample_checks.rows} == {"no spread in F: cannot assess"}
