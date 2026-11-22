@@ -375,6 +375,8 @@ def _simulate_reads(
     # and no allelic bias in heterozygotes (each allele 50%).
     p_alt_read = np.array([error, 0.5, 1 - error])
     p_alt = p_alt_read[alt_counts]  # per site and sample
+    # ASSUMPTION (contamination model): each read comes from the contaminant's DNA with
+    # probability `fraction`, independently; the library's depth is unchanged.
     if mixing is not None:  # contamination: a share of the reads comes from another DNA
         sample, contaminant, fraction = mixing
         p_alt[:, sample] = (1 - fraction) * p_alt[:, sample] + fraction * p_alt[:, contaminant]
@@ -549,15 +551,15 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
         planted.append(record)
     mixing = None
     if errors["contamination_fraction"] > 0:
-        x, y, record = plantederrors.plant_contamination(
-            samples, errors["contamination_fraction"], touched, error_rng
+        sample, contaminant, record = plantederrors.plant_contamination(
+            samples, columns, errors["contamination_fraction"], touched, error_rng
         )
-        mixing = (x, y, errors["contamination_fraction"])
+        mixing = (sample, contaminant, errors["contamination_fraction"])
         planted.append(record)
     paralog_rows = None
     if errors["paralog_sites"] > 0:
         paralog_rows, record = plantederrors.plant_paralogs(
-            len(positions), errors["paralog_sites"], error_rng
+            chroms, positions, errors["paralog_sites"], error_rng
         )
         planted.append(record)
     depth, alt_reads, called = _simulate_reads(

@@ -39,7 +39,7 @@ def test_a_contaminated_sample_is_more_heterozygous_than_its_clean_self(tmp_path
     dirty, truth = _run(tmp_path, "dirty", contamination_fraction=fraction)
 
     (error,) = _planted(truth, "contamination")
-    sample, contaminant = error["samples"]
+    (sample,) = error["samples"]
     assert error["fraction"] == fraction
     before, after = read_vcf(clean.vcf), read_vcf(dirty.vcf)
     column = before.samples.index(sample)
@@ -53,7 +53,7 @@ def test_the_contaminant_is_another_individual_of_the_same_sampling_group(tmp_pa
     _, truth = _run(tmp_path, contamination_fraction=0.3)
 
     (error,) = _planted(truth, "contamination")
-    sample, contaminant = error["samples"]
+    (sample,), contaminant = error["samples"], error["contaminant"]
     info = {s["sample_id"]: s for s in truth["samples"]}
     assert info[sample]["individual_id"] != info[contaminant]["individual_id"]
     assert info[sample]["sampling_group"] == info[contaminant]["sampling_group"]
@@ -92,8 +92,7 @@ def test_impossible_read_level_settings_are_refused(tmp_path, setting, value):
         _run(tmp_path, **{setting: value})
 
 
-# --- Fixes from the ticket 10 reviews (expected to fail until implemented) -----------------
-REVIEW_FIX = pytest.mark.xfail(strict=True, reason="ticket 10 review fixes not implemented yet")
+# --- Fixes from the ticket 10 reviews ------------------------------------------------------
 
 
 def _alt_share(result, column, sites):
@@ -107,12 +106,11 @@ def _alt_share(result, column, sites):
     return alt / (ref + alt)
 
 
-@REVIEW_FIX
 def test_contamination_known_answer_from_allele_depths(tmp_path):
     # At sites where the sample is truly 0/0 and its contaminant truly 1/1, a read shows ALT
     # with probability f(1 - e) + (1 - f)e = 0.3 x 0.99 + 0.7 x 0.01 = 0.304 (f = 0.3,
     # e = 0.01, the default sequencing error rate).
-    result, truth = _run(tmp_path, n_chromosomes=4, contamination_fraction=0.3)
+    result, truth = _run(tmp_path, n_chromosomes=10, contamination_fraction=0.3)
     (error,) = _planted(truth, "contamination")
     samples = read_vcf(result.vcf).samples
     x, y = samples.index(error["samples"][0]), samples.index(error["contaminant"])
@@ -122,7 +120,6 @@ def test_contamination_known_answer_from_allele_depths(tmp_path):
     assert _alt_share(result, x, sites) == pytest.approx(0.304, abs=0.04)
 
 
-@REVIEW_FIX
 def test_paralog_known_answer_from_allele_depths(tmp_path):
     # At a paralog site where the real locus is 0/0, half the reads come from the copy fixed
     # for ALT: ALT share 0.5 x 0.99 + 0.5 x 0.01 = 0.5.
@@ -137,7 +134,6 @@ def test_paralog_known_answer_from_allele_depths(tmp_path):
     assert len(error["sites"]) == 60 and all(":" in s for s in error["sites"])  # chrom:pos
 
 
-@REVIEW_FIX
 def test_the_contaminant_is_recorded_apart_and_kept_free_of_other_errors(tmp_path):
     # Only the contaminated sample is "affected"; the contaminant is named separately, and no
     # other planted error may move or change it.
@@ -152,7 +148,6 @@ def test_the_contaminant_is_recorded_apart_and_kept_free_of_other_errors(tmp_pat
     assert error["contaminant"] not in others
 
 
-@REVIEW_FIX
 def test_the_contaminant_never_carries_the_same_dna(tmp_path):
     # An undeclared duplicate's copy has the same DNA as its source under another ID; it must
     # never be chosen to contaminate that same DNA. Checked over several seeds.
@@ -170,7 +165,6 @@ def test_the_contaminant_never_carries_the_same_dna(tmp_path):
         assert not np.array_equal(true[:, x], true[:, y])
 
 
-@REVIEW_FIX
 def test_a_boolean_is_not_a_number_of_paralog_sites(tmp_path):
     with pytest.raises(SimConfigError, match="paralog_sites"):
         _run(tmp_path, paralog_sites="true")
