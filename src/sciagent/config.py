@@ -59,7 +59,8 @@ THRESHOLD_RANGES = {
     "lax_sample_missingness": (0, 1),  # a share of sites
     "max_sample_missingness": (0, 1),
     "het_outlier_mads": (0, None),
-    "het_outlier_min_scaled_mad": (0, None),  # an F_HOM spread
+    # An F_HOM spread is far below 1; above 1 is a typo (DECISION, director, 2026-11-22).
+    "het_outlier_min_scaled_mad": (0, 1),
     "king_duplicate_min": (0, 0.5),  # KING kinship is at most 0.5
     "king_first_degree_min": (0, 0.5),
     "king_second_degree_min": (0, 0.5),

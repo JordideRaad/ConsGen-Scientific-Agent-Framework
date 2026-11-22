@@ -7,7 +7,7 @@ the details with provenance (`.json`: configs with checksums, software versions,
 |---|---|
 | [`config_20261122T124834`](config_20261122T124834.md) | **Current.** Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Notes below. |
 | [`config_20261122T110027`](config_20261122T110027.md) | Ticket 05 tracer run (undeclared duplicate only). Kept for history. |
-| [`sensitivity_20261122T151308`](sensitivity_20261122T151308.md) | Ticket 13: sensitivity analysis (T1, T4, T5, T8, T11 halved and doubled; T8 floor), git commit `fec7f71`, clean tree. **Awaiting director review.** Notes at the end of this file. |
+| [`sensitivity_20261122T151308`](sensitivity_20261122T151308.md) | Ticket 13: sensitivity analysis (T1, T4, T5, T8, T11 halved and doubled; T8 floor), git commit `fec7f71`, clean tree. Approved by the director, 2026-11-22. Notes at the end of this file. |
 
 Run the eval with `sciagent eval --config evals/config.toml` and the sensitivity analysis with
 `sciagent sensitivity --config evals/sensitivity.toml`.
@@ -119,7 +119,7 @@ truth:
 
 ## Notes on the sensitivity analysis (ticket 13)
 
-**Status: awaiting director review.** The run changes one threshold at a time over the same
+**Status: approved by the director, 2026-11-22; no threshold changed.** The run changes one threshold at a time over the same
 100 datasets as the ticket 12 eval (1,300 QC runs). Its baseline reproduces the ticket 12
 results exactly (for example, 30 of 790 clean samples flagged, contamination 10% at 7/10),
 so the two runs score the same data in the same way. **Checked.**
