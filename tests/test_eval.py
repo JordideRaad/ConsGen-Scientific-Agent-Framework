@@ -16,6 +16,10 @@ from test_simulate import _small_config
 from sciagent.errors import QcInputError
 from sciagent.evaluate import run_eval
 
+# The eval tests simulate and check several small datasets each (about 10 s).
+pytestmark = pytest.mark.slow
+REVIEW_FIX = pytest.mark.xfail(strict=True, reason="ticket 11 review fixes not implemented yet")
+
 
 def eval_config(tmp_path, qc_config=DEFAULT_CONFIG, cases=None, seeds=(1, 2)):
     """Write a mini eval config (small datasets) and return its path."""
@@ -59,8 +63,7 @@ def test_a_missed_duplicate_is_scored_as_a_miss(tmp_path, plink2):
     result = run_eval(eval_config(tmp_path, qc_config=qc))
 
     (case,) = result.cases
-    assert case.caught == 0
-    assert case.caught + case.other_reason + case.missed == 2
+    assert (case.caught, case.other_reason, case.missed) == (0, 0, 2)
 
 
 def test_false_positives_are_counted_on_clean_datasets(tmp_path, plink2):
@@ -109,3 +112,98 @@ def test_eval_command_smoke(tmp_path, plink2):
 
     assert done.returncode == 0, done.stderr
     assert "summary:" in done.stdout
+
+
+# --- Fixes from the ticket 11 reviews --------------------------------------------------------
+
+
+def _qc_with(tmp_path, old, new, name="qc_changed.toml"):
+    path = tmp_path / name
+    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    return path
+
+
+@REVIEW_FIX
+def test_a_duplicate_flagged_only_by_another_check_is_other_reason(tmp_path, plink2):
+    # Concordance of 1.0 required: the planted pair (independent reads, about 0.98) is not a
+    # duplicate finding, but it is flagged as a duplicate-level pair with low concordance.
+    qc = _qc_with(tmp_path, "min_replicate_concordance = 0.95", "min_replicate_concordance = 1.0")
+
+    result = run_eval(eval_config(tmp_path, qc_config=qc))
+
+    (case,) = result.cases
+    assert (case.caught, case.other_reason, case.missed) == (0, 2, 0)
+
+
+@REVIEW_FIX
+def test_false_positives_are_also_counted_per_sample(tmp_path, plink2):
+    # Mini datasets: 8 individuals per population x 3 + 4 replicates = 28 samples each.
+    result = run_eval(eval_config(tmp_path))
+
+    clean = result.clean
+    assert clean.samples == 2 * 28
+    flagged = {(f["seed"], s) for f in clean.flags for s in f["samples"]}
+    assert clean.flagged_samples == len(flagged)
+
+
+@REVIEW_FIX
+def test_a_case_that_plants_nothing_has_no_catch_rate(tmp_path, plink2):
+    config = eval_config(
+        tmp_path, cases=['[[case]]\nname = "nothing"\nplanted = { undeclared_duplicate = false }\n']
+    )
+
+    result = run_eval(config)
+
+    record = json.loads(result.summary_json.read_text(encoding="utf-8"))  # strict JSON
+    assert record["cases"][0]["catch_rate"] is None
+
+
+@REVIEW_FIX
+def test_the_summary_ends_with_the_directors_approval_and_is_never_overwritten(tmp_path, plink2):
+    first = run_eval(eval_config(tmp_path, seeds=(1,)))
+    second = run_eval(eval_config(tmp_path, seeds=(1,)))
+
+    assert first.summary_md != second.summary_md and first.summary_md.exists()
+    text = second.summary_md.read_text(encoding="utf-8")
+    assert text.rstrip().splitlines()[0].startswith("# Eval summary")
+    assert "## Needs director approval" in text
+
+
+@REVIEW_FIX
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (("seeds = [1, 2]", "seeds = [1, 1]"), "more than once"),
+        (("workers = 1", 'workers = "6"'), "workers"),
+        (("workers = 1", "workers = true"), "workers"),
+    ],
+)
+def test_an_invalid_eval_setting_is_refused(tmp_path, change, message):
+    config = eval_config(tmp_path)
+    config.write_text(config.read_text(encoding="utf-8").replace(*change), encoding="utf-8")
+
+    with pytest.raises(QcInputError, match=message):
+        run_eval(config)
+
+
+@REVIEW_FIX
+def test_repeated_case_names_are_refused(tmp_path):
+    case = '[[case]]\nname = "dup"\nplanted = { undeclared_duplicate = true }\n'
+
+    with pytest.raises(QcInputError, match="more than once"):
+        run_eval(eval_config(tmp_path, cases=[case, case]))
+
+
+@REVIEW_FIX
+def test_a_missing_simulation_config_is_refused_before_any_work(tmp_path):
+    config = eval_config(tmp_path)
+    text = config.read_text(encoding="utf-8")
+    start = text.index("sim_config = '") + len("sim_config = '")
+    end = text.index("'", start)
+    config.write_text(text[:start] + "no_such_sim.toml" + text[end:], encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="no_such_sim.toml"):
+        run_eval(config)
+    assert not (tmp_path / "work").exists()
