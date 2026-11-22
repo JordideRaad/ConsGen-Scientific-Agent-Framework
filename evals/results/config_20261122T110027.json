@@ -105,6 +105,9 @@
     "datasets": 10,
     "findings": 14,
     "needs_review": 20,
+    "samples": 790,
+    "flagged_samples": 30,
+    "explained": [],
     "flags": [
       {
         "seed": 1,
@@ -114,7 +117,7 @@
         "samples": [
           "group2_05_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 1,
@@ -124,7 +127,7 @@
         "samples": [
           "group3_06_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 1,
@@ -134,7 +137,7 @@
         "samples": [
           "group3_11_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 1,
@@ -144,7 +147,7 @@
         "samples": [
           "group3_20_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 2,
@@ -154,7 +157,7 @@
         "samples": [
           "group1_06_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 2,
@@ -164,7 +167,7 @@
         "samples": [
           "group1_22_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 2,
@@ -174,7 +177,7 @@
         "samples": [
           "group1_06_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 2,
@@ -184,7 +187,7 @@
         "samples": [
           "group1_22_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 3,
@@ -194,7 +197,7 @@
         "samples": [
           "group1_03_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 3,
@@ -204,7 +207,7 @@
         "samples": [
           "group1_17_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 3,
@@ -214,7 +217,7 @@
         "samples": [
           "group2_10_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 3,
@@ -224,7 +227,7 @@
         "samples": [
           "group3_11_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 4,
@@ -234,7 +237,7 @@
         "samples": [
           "group1_08_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 5,
@@ -244,7 +247,7 @@
         "samples": [
           "group1_03_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 6,
@@ -254,7 +257,7 @@
         "samples": [
           "group3_20_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 6,
@@ -264,7 +267,7 @@
         "samples": [
           "group3_22_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 6,
@@ -274,7 +277,7 @@
         "samples": [
           "group1_09_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 6,
@@ -284,7 +287,7 @@
         "samples": [
           "group1_10_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 6,
@@ -294,7 +297,7 @@
         "samples": [
           "group1_23_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 6,
@@ -304,7 +307,7 @@
         "samples": [
           "group3_20_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 6,
@@ -314,7 +317,7 @@
         "samples": [
           "group3_22_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 7,
@@ -324,7 +327,7 @@
         "samples": [
           "group1_07_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 7,
@@ -334,7 +337,7 @@
         "samples": [
           "group1_13_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 7,
@@ -344,7 +347,7 @@
         "samples": [
           "group1_22_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 8,
@@ -354,7 +357,7 @@
         "samples": [
           "group3_02_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 9,
@@ -364,7 +367,7 @@
         "samples": [
           "group2_15_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 9,
@@ -374,7 +377,7 @@
         "samples": [
           "group3_12_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 10,
@@ -384,7 +387,7 @@
         "samples": [
           "group2_04_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 10,
@@ -394,7 +397,7 @@
         "samples": [
           "group2_15_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 10,
@@ -404,7 +407,7 @@
         "samples": [
           "group2_18_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 10,
@@ -414,7 +417,7 @@
         "samples": [
           "group2_19_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 10,
@@ -424,7 +427,7 @@
         "samples": [
           "group2_21_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 10,
@@ -434,7 +437,7 @@
         "samples": [
           "group2_22_L1"
         ],
-        "detail": ""
+        "explained": false
       },
       {
         "seed": 10,
@@ -444,7 +447,7 @@
         "samples": [
           "group3_06_L1"
         ],
-        "detail": ""
+        "explained": false
       }
     ]
   },
@@ -463,15 +466,15 @@
     ],
     "configs": {
       "eval": {
-        "path": "C:\\Users\\habit\\PROJECTS\\Scientific-Agent-Framework\\evals\\config.toml",
+        "path": "evals/config.toml",
         "sha256": "7ef9504aca71d19aa0537ad21923168e1c50ffbbce7bee02ec08a6136d41bd75"
       },
       "simulation": {
-        "path": "C:\\Users\\habit\\PROJECTS\\Scientific-Agent-Framework\\config\\sim_default.toml",
+        "path": "config/sim_default.toml",
         "sha256": "6ae13a5259e22cd19e6ab0457c082ba977520eecbd31d151c53fae0f9a080d39"
       },
       "qc": {
-        "path": "C:\\Users\\habit\\PROJECTS\\Scientific-Agent-Framework\\config\\qc_default.toml",
+        "path": "config/qc_default.toml",
         "sha256": "2d5187176d5b84396a9f2416bddb953af10abd79d8dc4396e06d5bbcf5904526"
       }
     },
@@ -486,10 +489,10 @@
       "plink2": "PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)"
     },
     "git": {
-      "commit": "c596533b4b6e8ed05ec2cc5b1a45ee8e5b2078fc",
-      "uncommitted_changes": true
+      "commit": "e5400515e20c57a8dce26cc23b12d3efbc7bb9a9",
+      "uncommitted_changes": false
     },
-    "started": "2026-11-22T10:38:38+00:00",
-    "finished": "2026-11-22T10:41:32+00:00"
+    "started": "2026-11-22T11:00:27+00:00",
+    "finished": "2026-11-22T11:06:41+00:00"
   }
 }
