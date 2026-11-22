@@ -5,12 +5,45 @@
 
 [eval]
 sim_config = "config/sim_default.toml"
-qc_config = "config/qc_default.toml"
-seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # 10 seeds per case (DECISION G-Q15)
+qc_config = "evals/qc_eval.toml"           # default thresholds + expected sampling groups
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]    # 10 seeds per case (DECISION G-Q15)
 work_dir = "data/intermediate/evals"
 results_dir = "evals/results"
-workers = 6                                  # datasets simulated and checked in parallel
+workers = 6                                 # datasets simulated and checked in parallel
 
+# Planted errors (spec: Simulation, DECISION G-Q10); strength levels DECISION G-Q15.
 [[case]]
 name = "undeclared duplicate"
 planted = { undeclared_duplicate = true }
+
+[[case]]
+name = "swap between groups"
+planted = { swap_between_groups = true }
+
+[[case]]
+name = "swap within group"
+planted = { swap_within_group = true }
+
+[[case]]
+name = "contamination 10%"
+planted = { contamination_fraction = 0.1 }
+
+[[case]]
+name = "contamination 30%"
+planted = { contamination_fraction = 0.3 }
+
+[[case]]
+name = "low depth 4"
+planted = { low_depth_mean = 4.0 }
+
+[[case]]
+name = "low depth 8"
+planted = { low_depth_mean = 8.0 }
+
+[[case]]
+name = "sheet errors"
+planted = { sheet_errors = ["vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"] }
+
+[[case]]
+name = "paralog sites"
+planted = { paralog_sites = 200 }        # 200 of 10,000 sites (PARAMETER; DECISION, director, 2026-11-22)

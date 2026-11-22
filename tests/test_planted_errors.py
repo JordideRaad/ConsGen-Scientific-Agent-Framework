@@ -236,3 +236,15 @@ def test_a_low_depth_exactly_20_percent_below_the_mean_is_allowed(tmp_path):
     _, truth, _ = _run(tmp_path, low_depth_mean=12.0)
 
     assert _planted(truth, "low depth")[0]["mean_depth"] == 12.0
+
+
+def test_a_swapped_samples_own_replicate_also_links_it(tmp_path):
+    # Every individual has a replicate. A swapped sample's own replicate (same individual,
+    # its own DNA) will disagree with the swapped column: a replicate discordance. That is a
+    # link too (director, 2026-11-20: "whether the swapped sample has a replicate").
+    _, truth, _ = _run(tmp_path, replicate_pairs=24, swap_within_group="true")
+
+    (error,) = _planted(truth, "swap within group")
+    for sample in error["samples"]:
+        own_replicate = sample[:-1] + ("2" if sample.endswith("1") else "1")
+        assert own_replicate in error["linked_via"][sample]

@@ -1,0 +1,116 @@
+# Eval results
+
+Each run writes two files named after the eval config and the start time: a summary (`.md`) and
+the details with provenance (`.json`: configs with checksums, software versions, git commit).
+
+| Run | What it is |
+|---|---|
+| [`config_20261122T124834`](config_20261122T124834.md) | **Current.** Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Notes below. |
+| [`config_20261122T110027`](config_20261122T110027.md) | Ticket 05 tracer run (undeclared duplicate only). Kept for history. |
+
+Run the eval with `sciagent eval --config evals/config.toml`.
+
+**Status: approved by the director, 2026-11-22.** These are measurements, not decisions.
+
+## Notes on the current run
+
+The ticket requires an explanation for every catch rate of exactly 0 or 1 and for any false
+positives. The data are simulated (3 sampling groups of 25 individuals, 79 samples, 10,000
+SNPs). The rates therefore show how the checks behave on this simulation. They do not show how
+the checks would perform on a real dataset. The explanations below come from the QC reports
+in the eval work folder. Each is labelled **checked** (the reports or truth files show it) or
+**ASSUMPTION** (a likely cause that has not been tested).
+
+### Catch rates of 1.00
+
+- **Undeclared duplicate (10/10).** Two samples of one individual give KING-robust kinship
+  near 0.5 and concordance near 1, well above the duplicate bin (> 0.354) and T10 (0.95). An
+  error this large should always be caught. **Checked.**
+- **Swap between groups, linked (7/7).** Every sample also had an extreme kinship pattern
+  flag. Most were also caught through their link:
+  - 4 by relatives across sampling groups;
+  - 1 by a duplicate finding (a replicate of the swapped DNA in its true group);
+  - 1 by replicate discordance.
+
+  **Checked.**
+- **Swap between groups, unlinked (13/13).** All 13 were caught **only** by the extreme
+  kinship pattern. DNA from another sampling group has negative KING kinship to the group on
+  its label. The 3 simulated groups are clearly separated, so the median kinship falls below
+  T11 (−0.05). This is the director's decision of 2026-11-22 to count the extreme kinship
+  pattern as a swap check. Under the earlier scoring this row was 1/14.
+  - **ASSUMPTION:** with weaker structure between groups (lower F_ST), this rate would drop.
+    The sensitivity analysis on T11 in ticket 13 will show how close the swapped samples sit
+    to the threshold.
+- **Contamination 30% (10/10).** A 30% mixture adds many heterozygous calls. F_HOM falls far
+  below the group range. **Checked.**
+- **Low depth 4 and 8 (10/10 each).** At mean depth 4 or 8, many genotypes fall below T1
+  (DP < 5 counts as missing). Sample missingness rises above T7. **Checked** for both
+  strengths.
+  - The two strengths give the same rate, so this test does not show where detection starts
+    to fail. A run with a depth between 8 and 15 would show that.
+- **Sheet errors (10/10 for each of the 5 types).** These checks are deterministic: a missing,
+  extra, empty, duplicated or unknown ID is always found. A rate of 1.00 is expected. The
+  side findings that come with these errors by design are counted as expected, not as false
+  positives:
+  - an empty ID also gives "in VCF, not in sample sheet";
+  - an unknown group forms a one-sample group.
+
+  **Checked.**
+
+### Catch rates between 0 and 1, and of 0
+
+- **Swap within a group, control, unlinked (0/11).** This is the expected result: within its
+  own group, the swapped DNA looks like any other member. No check can see it without a
+  replicate or close relative. This confirms that the checks do not flag swaps they cannot
+  detect. **Checked.**
+- **Swap within a group, control, linked (4/9).** All 4 caught samples were linked through a
+  **replicate**, and were caught by a duplicate finding or replicate discordance. The 5
+  missed samples were linked only through **relatives** (half-sibs and full-sibs) in the
+  **same** group (for example, seed 3: group2_25_L1 through group2_01, 02 and 04). The
+  relatives across sampling groups flag cannot fire when the swap stays within one group. No
+  current check compares the declared pedigree with genomic kinship. **Checked.**
+  - Slice 2 (the kinship and pedigree consistency checker) is where these swaps would be
+    caught.
+- **Contamination 10% (7/10).** This result was published by the director's decision of
+  2026-11-22. All 3 misses had lower F_HOM than their group median, but stayed inside the
+  outlier range (median ± 3 × scaled MAD):
+
+  | Seed | Sample | F_HOM | Group range | Source |
+  |---|---|---|---|---|
+  | 8 | group3_22_L1 | −0.063 | −0.070 to 0.049 | QC report |
+  | 9 | group1_15_L1 | −0.086 | about −0.126 to 0.114 | recomputed from the report's F_HOM table |
+  | 10 | group3_16_L1 | −0.080 | about −0.159 to 0.125 | recomputed from the report's F_HOM table |
+
+  In seeds 9 and 10, the group's spread of F_HOM is wide, so the range is wide too. A 10%
+  mixture is a weak signal close to the detection limit of a MAD rule, and missing some of
+  them is plausible. T8 and the MAD floor are tested in ticket 13. **Checked** (values);
+  **ASSUMPTION** (why the spread is wide in those groups has not been investigated).
+- **Paralog sites (1,913 of 2,000 = 0.96).** 3 sites were removed by another filter (other
+  reason), and 84 sites were kept. Per dataset, 4 to 13 sites were kept. **ASSUMPTION:** the
+  kept sites have a low ALT frequency in the true copy, so neither heterozygote excess (T5)
+  nor maximum depth (T2) is reached. This has not been checked site by site.
+
+### False positives on clean data: 3.8% of samples (30 of 790)
+
+Over 10 clean datasets there were 34 flags on 30 samples. None of them are explained by the
+truth:
+
+- **20 extreme kinship pattern flags** (needs review).
+  - 16 of them lie between −0.050 and −0.056, just past T11 (−0.05). T11 sits at the edge of
+    the clean distribution in this simulation.
+  - Two are clearly lower (−0.080 and −0.091).
+  - **Checked** (values). The sensitivity analysis on T11 in ticket 13 shows the trade-off:
+    a lower T11 cuts these false positives, but may lose unlinked swaps.
+- **14 heterozygosity findings.** These cluster in groups with a small scaled MAD: 6 come from
+  groups with a scaled MAD of 0.012, and 7 from groups with 0.020 to 0.022.
+  - **Checked** (MAD values).
+  - **ASSUMPTION:** a small MAD makes the range narrow, so normal spread falls outside it. A
+    MAD floor, which the director asked to try, is part of ticket 13.
+- **4 samples have both flags.** **ASSUMPTION:** a sample with more heterozygous calls has
+  more negative KING-robust kinship, so the two checks are partly linked.
+
+### What this run does not show
+
+- Performance on real data, or on populations with weaker structure than the simulation.
+- How sensitive the results are to the thresholds. That is ticket 13.
+- Swaps within a group detected through pedigree relatives. That is Slice 2.
