@@ -4,6 +4,7 @@ Lookup order (DECISION G-Q19): the PLINK2 environment variable, then the project
 tools/plink2 folder, then plink2 on PATH.
 """
 
+import functools
 import os
 import shutil
 import subprocess
@@ -45,10 +46,21 @@ def find_plink2() -> Path:
     )
 
 
-def _start(command: list[str]) -> subprocess.CompletedProcess:
-    """Run a PLINK 2 command; a file that is not a working program gives ToolNotFoundError."""
+def _start(command: list[str], timeout: float | None = None) -> subprocess.CompletedProcess:
+    """Run a PLINK 2 command; a file that is not a working program gives ToolNotFoundError.
+
+    PLINK 2 never reads input, so it gets none (stdin=DEVNULL): a Windows console program
+    that inherits a terminal's input can otherwise block (seen in git hooks under Git Bash).
+    timeout: seconds before a stuck PLINK 2 is stopped (None = no limit).
+    """
     try:
-        return subprocess.run(command, capture_output=True, text=True)
+        return subprocess.run(
+            command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        raise PlinkError(
+            f"PLINK 2 did not finish within {timeout} s: {' '.join(command)}"
+        ) from None
     except OSError as error:
         raise ToolNotFoundError(
             f"PLINK 2 at {command[0]} cannot be run ({error}). Check that it is the Windows "
@@ -56,12 +68,43 @@ def _start(command: list[str]) -> subprocess.CompletedProcess:
         ) from None
 
 
+def _memory_limits() -> list[str]:
+    """PLINK 2 reserves half the machine's RAM by default, even for --version.
+    SCIAGENT_PLINK_MEMORY_MB caps it, for example when many PLINK 2 runs happen at once
+    (parallel tests); unset = PLINK 2's default."""
+    memory = os.environ.get("SCIAGENT_PLINK_MEMORY_MB")
+    return ["--memory", memory, "--threads", "1"] if memory else []
+
+
+VERSION_ATTEMPTS = 3  # tries for `plink2 --version` before giving up
+
+
+@functools.cache
 def plink2_version(binary: Path) -> str:
-    """The build string PLINK 2 reports, for example 'PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)'."""
-    result = _start([str(binary), "--version"])
-    if result.returncode != 0:
-        raise PlinkError(f"PLINK 2 at {binary} did not report a version: {result.stderr.strip()}")
-    return result.stdout.strip()
+    """The build string PLINK 2 reports, for example 'PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)'.
+
+    Asked once per binary and remembered for the rest of the process. The Windows PLINK 2
+    beta build occasionally crashes (exit code 0xC0000005) or hangs when it starts while
+    many other PLINK 2 runs start too (seen in parallel tests), so a failed or stuck
+    attempt is retried; every attempt is checked, and a lasting failure is reported.
+    """
+    problems = []
+    for _ in range(VERSION_ATTEMPTS):
+        try:
+            # --version answers at once; 30 s means something is wrong, not a slow dataset.
+            result = _start([str(binary), "--version", *_memory_limits()], timeout=30)
+        except PlinkError as error:  # it did not finish in time
+            problems.append(str(error))
+            continue
+        if result.returncode == 0:
+            return result.stdout.strip()
+        # PLINK 2 writes its error messages to standard output, not to standard error.
+        message = (result.stdout or result.stderr).strip()
+        problems.append(f"exit code {result.returncode}: {message}")
+    raise PlinkError(
+        f"PLINK 2 at {binary} did not report a version in {VERSION_ATTEMPTS} attempts: "
+        + "; ".join(problems)
+    )
 
 
 def run_plink2(args: list[str], out_prefix: Path) -> Path:
@@ -74,12 +117,7 @@ def run_plink2(args: list[str], out_prefix: Path) -> Path:
     log_path = Path(f"{out_prefix}.log")
     # Remove a log left by an earlier run, so an error never quotes the wrong log.
     log_path.unlink(missing_ok=True)
-    # PLINK 2 reserves half the machine's RAM by default. SCIAGENT_PLINK_MEMORY_MB caps it,
-    # for example when many PLINK 2 runs happen at once (parallel tests); unset = default.
-    limits = []
-    if memory := os.environ.get("SCIAGENT_PLINK_MEMORY_MB"):
-        limits = ["--memory", memory, "--threads", "1"]
-    result = _start([str(binary), *args, *limits, "--out", str(out_prefix)])
+    result = _start([str(binary), *args, *_memory_limits(), "--out", str(out_prefix)])
     if result.returncode != 0:
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
         tail = "\n".join(
