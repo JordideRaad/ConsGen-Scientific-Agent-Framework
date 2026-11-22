@@ -135,7 +135,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
                 sample_checks.rows,
                 sample_checks.flags,
                 out_dir / f"{stem}_depth.png",
-                not_run=too_few_sites(len(variant_qc.retained_genotypes), thresholds),
+                not_run=too_few_sites(variant_qc.n_retained, thresholds),
             ),
         ]
         # Pair checks on the retained sites, and their figure.
