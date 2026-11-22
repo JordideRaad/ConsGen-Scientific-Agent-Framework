@@ -18,7 +18,6 @@ from sciagent.evaluate import run_eval
 
 # The eval tests simulate and check several small datasets each (about 10 s).
 pytestmark = pytest.mark.slow
-REVIEW_FIX = pytest.mark.xfail(strict=True, reason="ticket 11 review fixes not implemented yet")
 
 
 def eval_config(tmp_path, qc_config=DEFAULT_CONFIG, cases=None, seeds=(1, 2)):
@@ -125,7 +124,6 @@ def _qc_with(tmp_path, old, new, name="qc_changed.toml"):
     return path
 
 
-@REVIEW_FIX
 def test_a_duplicate_flagged_only_by_another_check_is_other_reason(tmp_path, plink2):
     # Concordance of 1.0 required: the planted pair (independent reads, about 0.98) is not a
     # duplicate finding, but it is flagged as a duplicate-level pair with low concordance.
@@ -137,7 +135,6 @@ def test_a_duplicate_flagged_only_by_another_check_is_other_reason(tmp_path, pli
     assert (case.caught, case.other_reason, case.missed) == (0, 2, 0)
 
 
-@REVIEW_FIX
 def test_false_positives_are_also_counted_per_sample(tmp_path, plink2):
     # Mini datasets: 8 individuals per population x 3 + 4 replicates = 28 samples each.
     result = run_eval(eval_config(tmp_path))
@@ -148,7 +145,6 @@ def test_false_positives_are_also_counted_per_sample(tmp_path, plink2):
     assert clean.flagged_samples == len(flagged)
 
 
-@REVIEW_FIX
 def test_a_case_that_plants_nothing_has_no_catch_rate(tmp_path, plink2):
     config = eval_config(
         tmp_path, cases=['[[case]]\nname = "nothing"\nplanted = { undeclared_duplicate = false }\n']
@@ -160,7 +156,6 @@ def test_a_case_that_plants_nothing_has_no_catch_rate(tmp_path, plink2):
     assert record["cases"][0]["catch_rate"] is None
 
 
-@REVIEW_FIX
 def test_the_summary_ends_with_the_directors_approval_and_is_never_overwritten(tmp_path, plink2):
     first = run_eval(eval_config(tmp_path, seeds=(1,)))
     second = run_eval(eval_config(tmp_path, seeds=(1,)))
@@ -171,7 +166,6 @@ def test_the_summary_ends_with_the_directors_approval_and_is_never_overwritten(t
     assert "## Needs director approval" in text
 
 
-@REVIEW_FIX
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -188,7 +182,6 @@ def test_an_invalid_eval_setting_is_refused(tmp_path, change, message):
         run_eval(config)
 
 
-@REVIEW_FIX
 def test_repeated_case_names_are_refused(tmp_path):
     case = '[[case]]\nname = "dup"\nplanted = { undeclared_duplicate = true }\n'
 
@@ -196,7 +189,6 @@ def test_repeated_case_names_are_refused(tmp_path):
         run_eval(eval_config(tmp_path, cases=[case, case]))
 
 
-@REVIEW_FIX
 def test_a_missing_simulation_config_is_refused_before_any_work(tmp_path):
     config = eval_config(tmp_path)
     text = config.read_text(encoding="utf-8")

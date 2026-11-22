@@ -210,9 +210,6 @@ def test_without_an_expected_list_the_report_says_the_check_did_not_run(tiny_inp
     assert "expected sampling groups: not checked" in _section_3(result).lower()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="ticket 11 review fix: structured samples not implemented yet"
-)
 def test_a_sheet_finding_names_its_samples_as_data(tiny_inputs, plink2):
     # The eval scores findings by sample: the sample is a field, not only part of the text.
     result = _run(tiny_inputs, HEADER + "S1,I1,north,F,plate1\nS2,I2,north,M,plate1\n")
