@@ -14,14 +14,7 @@ from conftest import DEFAULT_CONFIG
 from test_simulate import _small_config
 
 from sciagent.errors import QcInputError
-
-NOT_YET = pytest.mark.xfail(strict=True, reason="ticket 11 not implemented yet")
-
-
-def run_eval(config):
-    from sciagent.evaluate import run_eval as run  # the module arrives with ticket 11
-
-    return run(config)
+from sciagent.evaluate import run_eval
 
 
 def eval_config(tmp_path, qc_config=DEFAULT_CONFIG, cases=None, seeds=(1, 2)):
@@ -44,7 +37,6 @@ def eval_config(tmp_path, qc_config=DEFAULT_CONFIG, cases=None, seeds=(1, 2)):
     return path
 
 
-@NOT_YET
 def test_an_undeclared_duplicate_is_caught_in_every_dataset(tmp_path, plink2):
     result = run_eval(eval_config(tmp_path))
 
@@ -55,7 +47,6 @@ def test_an_undeclared_duplicate_is_caught_in_every_dataset(tmp_path, plink2):
     assert result.clean.datasets == 2
 
 
-@NOT_YET
 def test_a_missed_duplicate_is_scored_as_a_miss(tmp_path, plink2):
     # Planted error for the scorer: raise the duplicate bound above every duplicate's
     # kinship (about 0.48), so QC cannot report the duplicate. The eval must say "missed".
@@ -72,7 +63,6 @@ def test_a_missed_duplicate_is_scored_as_a_miss(tmp_path, plink2):
     assert case.caught + case.other_reason + case.missed == 2
 
 
-@NOT_YET
 def test_false_positives_are_counted_on_clean_datasets(tmp_path, plink2):
     result = run_eval(eval_config(tmp_path))
 
@@ -82,7 +72,6 @@ def test_false_positives_are_counted_on_clean_datasets(tmp_path, plink2):
     assert len(clean.flags) == clean.findings + clean.needs_review
 
 
-@NOT_YET
 def test_the_summary_is_written_with_provenance(tmp_path, plink2):
     result = run_eval(eval_config(tmp_path))
 
@@ -95,7 +84,6 @@ def test_the_summary_is_written_with_provenance(tmp_path, plink2):
     assert "| undeclared duplicate |" in text
 
 
-@NOT_YET
 def test_an_unknown_planted_error_in_a_case_is_refused(tmp_path):
     config = eval_config(
         tmp_path, cases=['[[case]]\nname = "typo"\nplanted = { duplicat = true }\n']
@@ -105,7 +93,6 @@ def test_an_unknown_planted_error_in_a_case_is_refused(tmp_path):
         run_eval(config)
 
 
-@NOT_YET
 def test_eval_command_smoke(tmp_path, plink2):
     done = subprocess.run(
         [

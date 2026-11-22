@@ -1,0 +1,495 @@
+{
+  "cases": [
+    {
+      "name": "undeclared duplicate",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group1_20_L1",
+            "group1_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 2,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_21_L1",
+            "group3_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 3,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group2_03_L1",
+            "group2_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 4,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group1_01_L1",
+            "group1_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 5,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_19_L1",
+            "group3_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 6,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_04_L1",
+            "group3_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 7,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_16_L1",
+            "group3_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 8,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_22_L1",
+            "group3_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 9,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group1_15_L1",
+            "group1_26_L1"
+          ],
+          "verdict": "caught"
+        },
+        {
+          "seed": 10,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_16_L1",
+            "group3_26_L1"
+          ],
+          "verdict": "caught"
+        }
+      ],
+      "catch_rate": 1.0
+    }
+  ],
+  "clean": {
+    "datasets": 10,
+    "findings": 14,
+    "needs_review": 20,
+    "flags": [
+      {
+        "seed": 1,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group2_05_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 1,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_06_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 1,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_11_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 1,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_20_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 2,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_06_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 2,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_22_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 2,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_06_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 2,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_22_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 3,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_03_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 3,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_17_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 3,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group2_10_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 3,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_11_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 4,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_08_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 5,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_03_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 6,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group3_20_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 6,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group3_22_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_09_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_10_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_23_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_20_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_22_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 7,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_07_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 7,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_13_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 7,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_22_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 8,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group3_02_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 9,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group2_15_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 9,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_12_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_04_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_15_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_18_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_19_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_21_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_22_L1"
+        ],
+        "detail": ""
+      },
+      {
+        "seed": 10,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_06_L1"
+        ],
+        "detail": ""
+      }
+    ]
+  },
+  "provenance": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "configs": {
+      "eval": {
+        "path": "C:\\Users\\habit\\PROJECTS\\Scientific-Agent-Framework\\evals\\config.toml",
+        "sha256": "7ef9504aca71d19aa0537ad21923168e1c50ffbbce7bee02ec08a6136d41bd75"
+      },
+      "simulation": {
+        "path": "C:\\Users\\habit\\PROJECTS\\Scientific-Agent-Framework\\config\\sim_default.toml",
+        "sha256": "6ae13a5259e22cd19e6ab0457c082ba977520eecbd31d151c53fae0f9a080d39"
+      },
+      "qc": {
+        "path": "C:\\Users\\habit\\PROJECTS\\Scientific-Agent-Framework\\config\\qc_default.toml",
+        "sha256": "2d5187176d5b84396a9f2416bddb953af10abd79d8dc4396e06d5bbcf5904526"
+      }
+    },
+    "software": {
+      "python": "3.13.14",
+      "packages": {
+        "sciagent": "0.1.0",
+        "numpy": "2.5.5",
+        "msprime": "1.4.5",
+        "tskit": "1.0.4"
+      },
+      "plink2": "PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)"
+    },
+    "git": {
+      "commit": "c596533b4b6e8ed05ec2cc5b1a45ee8e5b2078fc",
+      "uncommitted_changes": true
+    },
+    "started": "2026-11-22T10:38:38+00:00",
+    "finished": "2026-11-22T10:41:32+00:00"
+  }
+}
