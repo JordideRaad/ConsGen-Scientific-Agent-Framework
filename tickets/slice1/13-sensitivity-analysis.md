@@ -9,6 +9,7 @@ G-Q13, G-Q17).
 **Status:** ready-for-agent
 
 - [ ] Each of T1, T4, T5, T8 and T11 is run at half and double its starting value, one at a time, with all others at their starting values
+- [ ] Also try a floor on the MAD for the heterozygosity outlier rule (T8): the tracer eval showed about 1.8% of clean samples flagged, clustered in groups where the MAD came out small (DECISION, director, 2026-11-22)
 - [ ] The table shows the change against the baseline for catch rates per error type, false-positive rate and number of flagged samples
 - [ ] Results with provenance are committed next to the main eval results
 - [ ] The summary names which thresholds the results are most sensitive to, as input for the director's decision
