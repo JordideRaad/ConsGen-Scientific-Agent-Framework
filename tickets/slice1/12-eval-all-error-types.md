@@ -12,5 +12,7 @@ seeds each, and the summary tables are committed and linked from the README.
 - [ ] The within-group swap control is reported (expected catch rate about 0)
 - [ ] The paralog batch is reported as the share of planted sites removed by T2 or T5
 - [ ] Two strength levels for contamination (10%, 30%) and low depth (4, 8)
+- [ ] Paralog batch: 200 planted paralog sites per dataset (2% of 10,000; PARAMETER, DECISION, director, 2026-11-22)
+- [ ] Side findings that a planted error causes by design count as expected, not as noise (an empty ID also gives "in VCF only"; an unknown group forms a one-sample group)
 - [ ] Results with provenance are committed to the eval results folder; the README links to them
 - [ ] Plausibility check of the results themselves: any catch rate of exactly 0 or 1, or a false-positive rate above 0, is explained in the results notes
