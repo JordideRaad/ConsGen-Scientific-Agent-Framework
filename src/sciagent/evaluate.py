@@ -425,7 +425,11 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
                 _needs_sample_or_pair_checks(error["type"])
             )
             for item in _scorer_for(error["type"])(error, outcome["flags"]):
-                suffix, verdict = item[0], "not assessed" if unassessable else item[1]
+                # Only a miss becomes "not assessed": an "other reason" from a check that
+                # did run (a sample-sheet finding) is kept.
+                suffix, verdict = item[0], item[1]
+                if unassessable and verdict == "missed":
+                    verdict = "not assessed"
                 counts = per_row.setdefault(
                     suffix, {"caught": 0, "other reason": 0, "missed": 0, "not assessed": 0}
                 )

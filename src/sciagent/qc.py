@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sciagent.config import load_config, load_expected_groups
 from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure
+from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
@@ -130,7 +131,12 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
                 out_dir / f"{stem}_heterozygosity.png",
                 thresholds["max_sample_missingness"],
             ),
-            depth_figure(sample_checks.rows, sample_checks.flags, out_dir / f"{stem}_depth.png"),
+            depth_figure(
+                sample_checks.rows,
+                sample_checks.flags,
+                out_dir / f"{stem}_depth.png",
+                not_run=too_few_sites(len(variant_qc.retained_genotypes), thresholds),
+            ),
         ]
         # Pair checks on the retained sites, and their figure.
         pair_checks = run_pair_checks(
@@ -147,6 +153,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             pair_checks.flags,
             out_dir / f"{stem}_kinship.png",
             bin_edges(thresholds),
+            status=pair_checks.status,
         )
     finally:
         # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs

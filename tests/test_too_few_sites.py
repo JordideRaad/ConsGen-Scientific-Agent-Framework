@@ -162,10 +162,7 @@ def test_the_sensitivity_summary_shows_clean_samples_not_assessed(tmp_path, plin
 
 # --- Bug-review fixes (ticket 14) -----------------------------------------------------------
 
-REVIEW_PENDING = pytest.mark.xfail(strict=True, reason="ticket 14 bug-review fixes not built yet")
 
-
-@REVIEW_PENDING
 def test_the_report_does_not_say_all_checks_ran_when_too_few_sites(tmp_path, plink2):
     vcf, sheet = clean_dataset(tmp_path, 30)
 
