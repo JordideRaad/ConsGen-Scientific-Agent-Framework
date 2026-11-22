@@ -305,7 +305,19 @@ def test_a_contaminated_sample_is_still_flagged_with_the_largest_floor_tried(tmp
     assert [f.check for f in flags_of(result, "g1")] == ["heterozygosity"]
 
 
-@pytest.mark.parametrize("floor", ["-0.01", "nan", "true"])
+@pytest.mark.parametrize(
+    "floor",
+    [
+        "-0.01",
+        "nan",
+        "true",
+        # A typo such as 15 for 0.015 would switch the check off (DECISION, director,
+        # 2026-11-22: a floor above 1 is refused).
+        pytest.param(
+            "15", marks=pytest.mark.xfail(strict=True, reason="ticket 13: floor upper limit")
+        ),
+    ],
+)
 def test_an_impossible_floor_is_refused(tmp_path, floor):
     from sciagent.config import load_config
     from sciagent.errors import QcInputError
