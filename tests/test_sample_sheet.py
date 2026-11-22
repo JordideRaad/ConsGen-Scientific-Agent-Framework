@@ -185,3 +185,26 @@ def test_other_sex_spellings_are_still_invalid(tiny_inputs, plink2):
     assert ("invalid sex", "S2: 'male'") in [
         (f.problem, f.detail) for f in result.sample_sheet.findings
     ]
+
+
+# --- Unknown sampling group (director decision 2026-11-21, used by ticket 09) --------------
+
+
+def test_a_group_not_in_the_expected_list_is_a_finding(tiny_inputs, plink2, tmp_path):
+    config = tmp_path / "expected_groups.toml"
+    text = tiny_inputs["config"].read_text(encoding="utf-8")
+    config.write_text(
+        text + '\n[sample_sheet]\nexpected_sampling_groups = ["north"]\n', encoding="utf-8"
+    )
+    tiny_inputs["sheet"].write_text(TINY_SHEET, encoding="utf-8")
+
+    result = run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], config, tiny_inputs["out"])
+
+    found = [(f.problem, f.detail) for f in result.sample_sheet.findings]
+    assert ("unknown sampling group", "S3: 'south'") in found
+
+
+def test_without_an_expected_list_the_report_says_the_check_did_not_run(tiny_inputs, plink2):
+    result = _run(tiny_inputs, TINY_SHEET)
+
+    assert "expected sampling groups: not checked" in _section_3(result).lower()

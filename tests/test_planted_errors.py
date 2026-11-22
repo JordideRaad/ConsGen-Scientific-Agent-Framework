@@ -1,0 +1,152 @@
+"""Ticket 09: sample-level planted errors in the simulator (seam 2: simulate).
+
+Every test checks that the truth file's account of a planted error holds in the written
+data. Small datasets (8 individuals per population, 2 x 300 SNPs) keep the tests fast.
+"""
+
+import csv
+import json
+
+import numpy as np
+import pytest
+from test_simulate import _small_config
+
+from sciagent.errors import SimConfigError
+from sciagent.simulate import simulate
+from sciagent.vcf import read_vcf
+
+
+def _run(tmp_path, name="sim", seed=1, **changes):
+    result = simulate(_small_config(tmp_path, **changes), seed=seed, out_dir=tmp_path / name)
+    truth = json.loads(result.truth.read_text(encoding="utf-8"))
+    with open(result.sample_sheet, encoding="utf-8", newline="") as handle:
+        sheet = list(csv.DictReader(handle))
+    return result, truth, sheet
+
+
+def _planted(truth, kind):
+    return [e for e in truth["planted_errors"] if e["type"] == kind]
+
+
+def _vcf_columns(result):
+    """sample -> its VCF column text (GT:DP:AD for every site), to compare columns exactly."""
+    lines = [ln.split("\t") for ln in result.vcf.read_text(encoding="utf-8").splitlines()]
+    header = next(ln for ln in lines if ln[0] == "#CHROM")
+    rows = [ln for ln in lines if not ln[0].startswith("#")]
+    return {name: [row[9 + i] for row in rows] for i, name in enumerate(header[9:])}
+
+
+def test_the_default_config_plants_nothing(tmp_path):
+    _, truth, _ = _run(tmp_path)
+
+    assert truth["planted_errors"] == []
+
+
+def test_undeclared_duplicate_is_the_same_individual_under_another_id(tmp_path):
+    result, truth, sheet = _run(tmp_path, undeclared_duplicate="true")
+
+    (error,) = _planted(truth, "undeclared duplicate")
+    source, copy = error["samples"]
+    genotypes = np.load(result.true_genotypes)["alt_counts"]
+    samples = read_vcf(result.vcf).samples
+    assert np.array_equal(genotypes[:, samples.index(source)], genotypes[:, samples.index(copy)])
+    individual = {row["sample_id"]: row["individual_id"] for row in sheet}
+    assert individual[source] != individual[copy]  # undeclared: different individual IDs
+    assert len(samples) == 3 * 8 + 4 + 1
+
+
+def test_swap_between_groups_exchanges_dna_between_two_labelled_samples(tmp_path):
+    # Same seed with and without the swap: the reads are drawn before the swap, so the
+    # swapped VCF column of A must equal the unswapped column of B, and the other way round.
+    clean, _, _ = _run(tmp_path, "clean")
+    swapped, truth, sheet = _run(tmp_path, "swapped", swap_between_groups="true")
+
+    (error,) = _planted(truth, "swap between groups")
+    a, b = error["samples"]
+    before, after = _vcf_columns(clean), _vcf_columns(swapped)
+    assert after[a] == before[b] and after[b] == before[a]
+    group = {row["sample_id"]: row["sampling_group"] for row in sheet}
+    assert group[a] != group[b]
+    # Whether each swapped sample's DNA can be linked back to its true group (a replicate
+    # or a first- or second-degree relative there) is recorded for the eval scoring.
+    assert set(error["linked_to_true_group"]) == {a, b}
+    assert all(isinstance(v, bool) for v in error["linked_to_true_group"].values())
+
+
+def test_swap_within_a_group_stays_in_one_group(tmp_path):
+    _, truth, sheet = _run(tmp_path, swap_within_group="true")
+
+    (error,) = _planted(truth, "swap within group")
+    a, b = error["samples"]
+    group = {row["sample_id"]: row["sampling_group"] for row in sheet}
+    assert group[a] == group[b]
+
+
+@pytest.mark.parametrize("mean", [4.0, 8.0])
+def test_low_depth_sample_has_the_planted_mean_depth(tmp_path, mean):
+    result, truth, _ = _run(tmp_path, low_depth_mean=mean)
+
+    (error,) = _planted(truth, "low depth")
+    data = read_vcf(result.vcf)
+    column = data.samples.index(error["samples"][0])
+    # 600 sites: the sample mean is within 15% of the planted mean.
+    assert data.depths[:, column].mean() == pytest.approx(mean, rel=0.15)
+    assert error["mean_depth"] == mean
+
+
+def _sheet_error_holds(kind, error, sheet, vcf_samples):
+    """Does the written sample sheet show the planted sheet error?"""
+    sample = error["samples"][0]
+    sheet_ids = [row["sample_id"] for row in sheet]
+    if kind == "vcf_only":  # the sample's row was removed
+        return sample in vcf_samples and sample not in sheet_ids
+    if kind == "sheet_only":  # an extra row for a sample that has no VCF column
+        return sample not in vcf_samples and sample in sheet_ids
+    if kind == "empty_id":  # the sample's row has an empty sample_id
+        return "" in sheet_ids and sample not in sheet_ids
+    if kind == "duplicated_id":  # the sample's row appears twice
+        return sheet_ids.count(sample) == 2
+    if kind == "unknown_group":  # the sample's row names a group that does not exist
+        groups = {row["sample_id"]: row["sampling_group"] for row in sheet}
+        return groups[sample] == error["group"] and error["group"] not in (
+            "group1",
+            "group2",
+            "group3",
+        )
+    raise ValueError(kind)
+
+
+@pytest.mark.parametrize(
+    "kind", ["vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"]
+)
+def test_each_sample_sheet_error_is_planted_as_recorded(tmp_path, kind):
+    result, truth, sheet = _run(tmp_path, sheet_errors=f'["{kind}"]')
+
+    (error,) = _planted(truth, f"sheet error: {kind}")
+    assert _sheet_error_holds(kind, error, sheet, read_vcf(result.vcf).samples)
+
+
+def test_planted_errors_can_be_combined(tmp_path):
+    _, truth, _ = _run(
+        tmp_path, undeclared_duplicate="true", low_depth_mean=4.0, sheet_errors='["vcf_only"]'
+    )
+
+    kinds = {e["type"] for e in truth["planted_errors"]}
+    assert kinds == {"undeclared duplicate", "low depth", "sheet error: vcf_only"}
+
+
+def test_an_unknown_planted_error_is_refused(tmp_path):
+    with pytest.raises(SimConfigError, match="sheet_errors"):
+        _run(tmp_path, sheet_errors='["typo"]')
+
+
+def test_a_clean_dataset_is_unchanged_by_the_planted_errors_feature(tmp_path):
+    # Choosing which samples get errors uses its own random stream, so a clean dataset is
+    # bit-for-bit the same as before ticket 09 for every seed: here, against a dataset with
+    # errors switched on, every sample that no error touches has an identical VCF column.
+    clean, _, _ = _run(tmp_path, "clean")
+    planted, truth, _ = _run(tmp_path, "planted", swap_within_group="true")
+
+    touched = {s for e in truth["planted_errors"] for s in e["samples"]}
+    before, after = _vcf_columns(clean), _vcf_columns(planted)
+    assert all(before[s] == after[s] for s in before if s not in touched)
