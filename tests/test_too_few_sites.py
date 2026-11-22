@@ -158,3 +158,23 @@ def test_the_sensitivity_summary_shows_clean_samples_not_assessed(tmp_path, plin
     text = result.summary_md.read_text(encoding="utf-8")
     assert "| Clean samples not assessed | 0 |" in text
     assert "not assessed |" in text.split("| undeclared duplicate |")[1].splitlines()[0]
+
+
+# --- Bug-review fixes (ticket 14) -----------------------------------------------------------
+
+REVIEW_PENDING = pytest.mark.xfail(strict=True, reason="ticket 14 bug-review fixes not built yet")
+
+
+@REVIEW_PENDING
+def test_the_report_does_not_say_all_checks_ran_when_too_few_sites(tmp_path, plink2):
+    vcf, sheet = clean_dataset(tmp_path, 30)
+
+    result = run_qc(vcf, sheet, config_with_minimum(tmp_path, 31), tmp_path / "out")
+
+    text = result.report_path.read_text(encoding="utf-8")
+    summary = text.split("## 2.")[0]
+    assert "All checks in the spec ran." not in summary
+    section_5 = text.split("## 5.")[1].split("## 6.")[0]
+    assert "No sample was flagged" not in section_5
+    assert "Not assessed: too few sites to assess (30 retained, minimum 31)." in section_5
+    assert "T1 to T13" in text
