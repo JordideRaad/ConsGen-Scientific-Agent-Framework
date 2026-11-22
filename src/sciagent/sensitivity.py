@@ -15,9 +15,10 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from sciagent.config import THRESHOLD_TYPES, load_config
+from sciagent.config import THRESHOLD_LABELS, THRESHOLD_TYPES, load_config
 from sciagent.errors import QcInputError
 from sciagent.evaluate import (
+    CONTROL_SUFFIX,
     CaseResult,
     CleanResult,
     check_dataset,
@@ -37,6 +38,7 @@ from sciagent.provenance import git_state, now
 SENSITIVITY_KEYS = {"eval_config", "work_dir", "results_dir"}
 VARIANT_KEYS = {"threshold", "value", "note"}
 FALSE_POSITIVE_ROW = "False-positive share"
+TOP_ROWS = 3  # rows listed per threshold in the ranking (DECISION, director, 2026-11-22)
 
 
 @dataclass
@@ -64,14 +66,25 @@ class VariantResult(Scores):
 
 
 @dataclass
+class RowChange:
+    """A row's largest change against the baseline, at the variant value where it happened."""
+
+    row: str
+    value: float | int
+    change: float
+
+
+@dataclass
 class RankEntry:
-    """A threshold's largest change against the baseline, in any catch rate or in the
-    false-positive share, at the variant value where it happened."""
+    """A threshold's largest change against the baseline (row, value, change) and the rows
+    that changed most (top_rows, largest first, at most TOP_ROWS)."""
 
     threshold: str
+    label: str  # the T-number, for example "T8" or "T8 floor"
     value: float | int
     row: str
     change: float
+    top_rows: list[RowChange]
 
 
 @dataclass
@@ -184,22 +197,35 @@ def _rates(scores: Scores) -> dict[str, float]:
     return rates
 
 
-def _ranking(baseline: Scores, variants: list[VariantResult]) -> list[RankEntry]:
-    """Per threshold, the largest absolute change against the baseline over its variants
-    and over all rows (DECISION, director, 2026-11-22); largest first. A row without a
-    baseline catch rate (nothing scored) cannot change and is left out. Ties keep the
-    config order (a display choice, not an analytical one)."""
-    base = _rates(baseline)
-    best: dict[str, RankEntry] = {}
+def rank_thresholds(baseline: Scores, variants: list[VariantResult]) -> list[RankEntry]:
+    """Per threshold, the largest absolute change against the baseline over its variants and
+    over all rows (DECISION, director, 2026-11-22); largest first, with the TOP_ROWS rows
+    that changed most.
+
+    Left out of the ranking (they stay in the tables): the within-group swap control rows,
+    whose change says nothing about a threshold's cost (DECISION, director, 2026-11-22), and
+    rows without a baseline catch rate (nothing scored). Ties keep the config order (a
+    display choice, not an analytical one).
+    """
+    base = {row: r for row, r in _rates(baseline).items() if CONTROL_SUFFIX not in row}
+    per_threshold: dict[str, dict[str, RowChange]] = {}
     for variant in variants:
+        rows = per_threshold.setdefault(variant.threshold, {})
         for row, rate in _rates(variant).items():
             if row not in base:
                 continue
             change = rate - base[row]
-            current = best.get(variant.threshold)
-            if current is None or abs(change) > abs(current.change):
-                best[variant.threshold] = RankEntry(variant.threshold, variant.value, row, change)
-    return sorted(best.values(), key=lambda e: -abs(e.change))
+            if row not in rows or abs(change) > abs(rows[row].change):
+                rows[row] = RowChange(row, variant.value, change)
+    ranking = []
+    for threshold, rows in per_threshold.items():
+        top = sorted(rows.values(), key=lambda r: -abs(r.change))[:TOP_ROWS]
+        if top:
+            label = THRESHOLD_LABELS[threshold]
+            ranking.append(
+                RankEntry(threshold, label, top[0].value, top[0].row, top[0].change, top)
+            )
+    return sorted(ranking, key=lambda entry: -abs(entry.change))
 
 
 def _cell(value: float | None, base: float | None = None) -> str:
@@ -227,15 +253,18 @@ def _summary_md(
         "## Most sensitive thresholds",
         "",
         "Per threshold, the largest absolute change against the baseline in any catch rate or in "
-        "the false-positive share (DECISION, director, 2026-11-22). These are measurements: "
-        "choosing a threshold is the director's decision.",
+        f"the false-positive share, with the {TOP_ROWS} rows that changed most (DECISION, "
+        "director, 2026-11-22). The within-group swap control is left out of the ranking (it "
+        "stays in the tables). These are measurements: choosing a threshold is the director's "
+        "decision.",
         "",
-        "| Rank | Threshold | At value | Largest change | In row |",
-        "|---|---|---|---|---|",
+        "| Rank | Threshold | Largest change | Rows that changed most (change, at value) |",
+        "|---|---|---|---|",
     ]
     for k, entry in enumerate(ranking, start=1):
+        rows = "; ".join(f"{r.row} ({r.change:+.2f}, at {r.value})" for r in entry.top_rows)
         lines.append(
-            f"| {k} | `{entry.threshold}` | {entry.value} | {entry.change:+.2f} | {entry.row} |"
+            f"| {k} | {entry.label} (`{entry.threshold}`) | {entry.change:+.2f} | {rows} |"
         )
     base_rows = {c.name: c.catch_rate for c in baseline.cases}
     by_threshold: dict[str, list[VariantResult]] = {}
@@ -244,7 +273,8 @@ def _summary_md(
     for threshold, group in by_threshold.items():
         lines += [
             "",
-            f"## `{threshold}` (baseline {provenance['baseline']['thresholds'][threshold]})",
+            f"## {THRESHOLD_LABELS[threshold]} (`{threshold}`): baseline "
+            f"{provenance['baseline']['thresholds'][threshold]}",
             "",
             "| Row | Baseline | " + " | ".join(str(v.value) for v in group) + " |",
             "|---|---|" + "---|" * len(group),
@@ -337,7 +367,7 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
         )
         for (label, _), v in zip(qc_configs[1:], config["variants"], strict=True)
     ]
-    ranking = _ranking(baseline, variants)
+    ranking = rank_thresholds(baseline, variants)
 
     provenance = {
         "seeds": evaluation["seeds"],

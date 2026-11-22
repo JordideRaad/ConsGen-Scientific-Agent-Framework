@@ -132,8 +132,6 @@ def test_the_command_line_reports_a_bad_config_as_an_input_error(tmp_path, capsy
 
 # --- Director decisions 2026-11-22 (review of ticket 13): ranking and labels --------------
 
-RANKING_PENDING = pytest.mark.xfail(strict=True, reason="ticket 13 review decisions not built yet")
-
 
 def _scores(rates, flagged=0, samples=100):
     """Scores with the given catch rates (name -> (caught, scored)) and clean flags."""
@@ -143,7 +141,6 @@ def _scores(rates, flagged=0, samples=100):
     return cases, CleanResult(datasets=1, samples=samples, flagged_samples=flagged)
 
 
-@RANKING_PENDING
 def test_the_ranking_leaves_out_the_control_and_lists_the_three_largest_rows():
     # Known answer. Baseline: duplicate 10/10, contamination 7/10, low depth 10/10,
     # control 0/10, 5 of 100 clean samples flagged. The variant changes the control the
@@ -179,7 +176,6 @@ def test_the_ranking_leaves_out_the_control_and_lists_the_three_largest_rows():
     assert entry.label == "T8"
 
 
-@RANKING_PENDING
 def test_every_threshold_has_a_t_number_label_and_the_floor_is_the_t8_floor():
     from sciagent.config import THRESHOLD_LABELS, THRESHOLD_TYPES
 
@@ -189,7 +185,6 @@ def test_every_threshold_has_a_t_number_label_and_the_floor_is_the_t8_floor():
     assert THRESHOLD_LABELS["het_outlier_min_scaled_mad"] == "T8 floor"
 
 
-@RANKING_PENDING
 @pytest.mark.slow
 def test_the_summary_names_the_floor_as_the_t8_floor(tmp_path, plink2):
     from sciagent.sensitivity import run_sensitivity

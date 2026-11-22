@@ -28,6 +28,26 @@ THRESHOLD_TYPES = {
     "min_group_size": int,  # T12
 }
 
+# The T-number of each threshold in the spec's threshold table, used in reports.
+THRESHOLD_LABELS = {
+    "min_genotype_depth": "T1",
+    "max_site_depth_multiplier": "T2",
+    "min_site_call_rate": "T3",
+    "min_maf": "T4",
+    "het_excess_p": "T5",
+    "lax_sample_missingness": "T6",
+    "max_sample_missingness": "T7",
+    "het_outlier_mads": "T8",
+    "het_outlier_min_scaled_mad": "T8 floor",
+    "king_duplicate_min": "T9",
+    "king_first_degree_min": "T9",
+    "king_second_degree_min": "T9",
+    "king_third_degree_min": "T9",
+    "min_replicate_concordance": "T10",
+    "extreme_kinship_median": "T11",
+    "min_group_size": "T12",
+}
+
 # The range of values each threshold can possibly take (not a recommended range): a value
 # outside it is a typo or a mistake, for example 90 instead of 0.90. None = no upper limit.
 THRESHOLD_RANGES = {

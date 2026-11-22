@@ -290,12 +290,16 @@ def _score_swap_between(error: dict, flags: list[dict]) -> list[tuple[str, str]]
     ]
 
 
+# The sub-row of the within-group swap, the control (expected catch rate about 0).
+CONTROL_SUFFIX = " (control, "
+
+
 def _score_swap_within(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
     """Swap within a group: the control. Scored with the same swap checks and split by link
     (DECISION, director, 2026-11-22): without a replicate or relative it should not be
     detectable (expected about 0); through a replicate it can be."""
     return [
-        (f" (control, {_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS), [s])
+        (f"{CONTROL_SUFFIX}{_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS), [s])
         for s in error["samples"]
     ]
 
