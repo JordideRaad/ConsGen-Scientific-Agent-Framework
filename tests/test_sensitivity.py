@@ -128,3 +128,74 @@ def test_the_command_line_reports_a_bad_config_as_an_input_error(tmp_path, capsy
 
     assert code == 2
     assert "min_mfa" in capsys.readouterr().err
+
+
+# --- Director decisions 2026-11-22 (review of ticket 13): ranking and labels --------------
+
+RANKING_PENDING = pytest.mark.xfail(strict=True, reason="ticket 13 review decisions not built yet")
+
+
+def _scores(rates, flagged=0, samples=100):
+    """Scores with the given catch rates (name -> (caught, scored)) and clean flags."""
+    from sciagent.evaluate import CaseResult, CleanResult
+
+    cases = [CaseResult(name, 1, caught, 0, n - caught) for name, (caught, n) in rates.items()]
+    return cases, CleanResult(datasets=1, samples=samples, flagged_samples=flagged)
+
+
+@RANKING_PENDING
+def test_the_ranking_leaves_out_the_control_and_lists_the_three_largest_rows():
+    # Known answer. Baseline: duplicate 10/10, contamination 7/10, low depth 10/10,
+    # control 0/10, 5 of 100 clean samples flagged. The variant changes the control the
+    # most (+1.0), but the control is left out (DECISION, director, 2026-11-22). Remaining
+    # changes: contamination +0.3, false-positive share +0.2, duplicate -0.1, low depth 0.
+    from sciagent.sensitivity import Scores, VariantResult, rank_thresholds
+
+    rates = {
+        "undeclared duplicate": (10, 10),
+        "contamination 10%": (7, 10),
+        "low depth 4": (10, 10),
+        "swap within group (control, unlinked)": (0, 10),
+    }
+    baseline = Scores(*_scores(rates, flagged=5))
+    changed = dict(rates)
+    changed |= {
+        "undeclared duplicate": (9, 10),
+        "contamination 10%": (10, 10),
+        "swap within group (control, unlinked)": (10, 10),
+    }
+    variant = VariantResult(
+        *_scores(changed, flagged=25), threshold="het_outlier_mads", value=1.5, note=""
+    )
+
+    (entry,) = rank_thresholds(baseline, [variant])
+
+    assert (entry.row, entry.change) == ("contamination 10%", pytest.approx(0.3))
+    assert [(r.row, round(r.change, 6)) for r in entry.top_rows] == [
+        ("contamination 10%", 0.3),
+        ("False-positive share", 0.2),
+        ("undeclared duplicate", -0.1),
+    ]
+    assert entry.label == "T8"
+
+
+@RANKING_PENDING
+def test_every_threshold_has_a_t_number_label_and_the_floor_is_the_t8_floor():
+    from sciagent.config import THRESHOLD_LABELS, THRESHOLD_TYPES
+
+    assert set(THRESHOLD_LABELS) == set(THRESHOLD_TYPES)
+    assert THRESHOLD_LABELS["min_genotype_depth"] == "T1"
+    assert THRESHOLD_LABELS["extreme_kinship_median"] == "T11"
+    assert THRESHOLD_LABELS["het_outlier_min_scaled_mad"] == "T8 floor"
+
+
+@RANKING_PENDING
+@pytest.mark.slow
+def test_the_summary_names_the_floor_as_the_t8_floor(tmp_path, plink2):
+    from sciagent.sensitivity import run_sensitivity
+
+    config = sensitivity_config(tmp_path, [("het_outlier_min_scaled_mad", 0.02)])
+
+    text = run_sensitivity(config).summary_md.read_text(encoding="utf-8")
+
+    assert "T8 floor (`het_outlier_min_scaled_mad`)" in text
