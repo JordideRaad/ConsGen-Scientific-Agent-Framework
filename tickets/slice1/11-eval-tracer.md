@@ -7,7 +7,7 @@ seam 3).
 
 **Blocked by:** 06, 09
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-22)
 
 - [ ] A catch is counted only when the duplicate finding names the planted pair; a flag from another check on those samples counts as "caught for another reason"
 - [ ] False positives are measured on clean datasets with the same seeds; flags the truth explains are not false positives
