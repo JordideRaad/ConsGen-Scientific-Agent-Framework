@@ -270,7 +270,7 @@ def test_a_floor_gives_a_group_without_spread_a_range_known_answer(tmp_path, pli
     assert result.sample_checks.groups_no_spread == []
     flag = next(f for f in flags_of(result, "g7") if f.check == "heterozygosity")
     assert flag.threshold == f"outside {median - 0.15:.3f} to {median + 0.15:.3f}"
-    assert "scaled MAD 0.000 (floor 0.050 used)" in flag.evidence
+    assert "scaled MAD 0.000 (floor 0.05 used)" in flag.evidence
     assert {f.sample for f in result.sample_checks.flags if f.check == "heterozygosity"} == {"g7"}
 
 
@@ -328,10 +328,6 @@ def test_without_a_floor_in_the_config_the_floor_is_zero(tmp_path):
     assert load_config(config)["het_outlier_min_scaled_mad"] == 0.0
 
 
-BUG_REVIEW = pytest.mark.xfail(strict=True, reason="ticket 13 bug-review fixes not built yet")
-
-
-@BUG_REVIEW
 def test_the_report_states_the_floor_in_its_analytical_choices(tmp_path, plink2):
     rng = np.random.default_rng(2)
     vcf, sheet = write_dataset(tmp_path, [("g", 20)], hwe_genotypes(rng, 20, 300))
@@ -342,7 +338,6 @@ def test_the_report_states_the_floor_in_its_analytical_choices(tmp_path, plink2)
     assert "floor on the scaled MAD: het_outlier_min_scaled_mad = 0.02" in text
 
 
-@BUG_REVIEW
 def test_a_small_floor_is_shown_with_its_value(tmp_path, plink2):
     # A floor below 0.0005 must not print as "floor 0.000".
     rng = np.random.default_rng(9)

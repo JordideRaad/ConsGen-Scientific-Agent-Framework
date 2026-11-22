@@ -133,9 +133,14 @@ def load_sensitivity_config(path: Path) -> dict:
         raise QcInputError(
             f"sensitivity config {path}: missing {missing or 'none'}, unknown {unknown or 'none'}"
         )
+    for key in SENSITIVITY_KEYS:
+        if not isinstance(settings[key], str) or not settings[key]:
+            raise QcInputError(f"sensitivity config {path}: {key} must be a path (text)")
     variants = raw.get("variant", [])
     if not variants:
         raise QcInputError(f"sensitivity config {path} has no [[variant]]: nothing to vary")
+    if not isinstance(variants, list) or not all(isinstance(v, dict) for v in variants):
+        raise QcInputError(f"sensitivity config {path}: each variant must be a [[variant]] table")
 
     eval_config = load_eval_config(Path(settings["eval_config"]))
     base = _read_toml(Path(eval_config["qc_config"]), "QC config")
@@ -149,11 +154,17 @@ def load_sensitivity_config(path: Path) -> dict:
                     f"{sorted(VARIANT_KEYS)}"
                 )
             name, value = variant["threshold"], variant["value"]
-            if name not in THRESHOLD_TYPES:
+            if not isinstance(name, str) or name not in THRESHOLD_TYPES:
                 raise QcInputError(
                     f"sensitivity config {path}: unknown threshold '{name}' (check the "
                     "spelling; see config/qc_default.toml)"
                 )
+            if isinstance(value, bool) or not isinstance(value, int | float):
+                raise QcInputError(
+                    f"sensitivity config {path}: {name}: value must be one number, got {value!r}"
+                )
+            if not isinstance(variant["note"], str):
+                raise QcInputError(f"sensitivity config {path}: {name}: note must be text")
             if (name, value) in seen:
                 raise QcInputError(
                     f"sensitivity config {path}: {name} = {value} is listed more than once"
@@ -339,11 +350,13 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
     configs_dir = work / "qc_configs"
     configs_dir.mkdir(parents=True, exist_ok=True)
     qc_configs = [("baseline", str(evaluation["qc_config"]))]
-    for k, variant in enumerate(config["variants"], start=1):
-        path = configs_dir / f"variant{k}_{variant['threshold']}.toml"
+    for variant in config["variants"]:
+        # Named by threshold and value, not by position: a reordered config cannot mix runs.
+        label = f"{variant['threshold']}_{variant['value']}"
+        path = configs_dir / f"{label}.toml"
         text = _qc_config_text(config["base_qc"], variant["threshold"], variant["value"])
         path.write_text(text, encoding="utf-8")
-        qc_configs.append((f"variant{k}", str(path)))
+        qc_configs.append((label, str(path)))
 
     tasks = dataset_tasks(evaluation, work)
     for task in tasks:
@@ -393,6 +406,11 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
         ],
         "datasets_simulated": len(tasks),
         "qc_runs": len(tasks) * len(qc_configs),
+        "removed_after_each_run": (
+            "the filtered VCF of every QC run (not scored; about 3 MB per run, DECISION, "
+            "director, 2026-11-22). Each run's report and provenance stay in its qc_<variant> "
+            "folder and still name that filtered VCF."
+        ),
         "software": software_versions(plink2),
         "git": git_state(),
         "started": started,

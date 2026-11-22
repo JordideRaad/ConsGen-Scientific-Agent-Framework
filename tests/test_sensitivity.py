@@ -196,22 +196,16 @@ def test_the_summary_names_the_floor_as_the_t8_floor(tmp_path, plink2):
     assert "T8 floor (`het_outlier_min_scaled_mad`)" in text
 
 
-BUG_REVIEW = pytest.mark.xfail(strict=True, reason="ticket 13 bug-review fixes not built yet")
-
-
 @pytest.mark.parametrize(
     ("variant_text", "message"),
     [
         pytest.param(
             'threshold = "min_maf"\nvalue = [0.01, 0.04]\nnote = "x"',
             "one number",
-            marks=BUG_REVIEW,
         ),
-        pytest.param(
-            'threshold = "min_maf"\nvalue = true\nnote = "x"', "one number", marks=BUG_REVIEW
-        ),
+        pytest.param('threshold = "min_maf"\nvalue = true\nnote = "x"', "one number"),
         ('threshold = 4\nvalue = 0.04\nnote = "x"', "unknown threshold"),
-        pytest.param('threshold = "min_maf"\nvalue = 0.04\nnote = 1', "note", marks=BUG_REVIEW),
+        pytest.param('threshold = "min_maf"\nvalue = 0.04\nnote = 1', "note"),
     ],
 )
 def test_a_badly_typed_variant_is_an_input_error_not_a_crash(tmp_path, variant_text, message):
@@ -225,7 +219,6 @@ def test_a_badly_typed_variant_is_an_input_error_not_a_crash(tmp_path, variant_t
         run_sensitivity(config)
 
 
-@BUG_REVIEW
 def test_a_path_setting_that_is_not_text_is_an_input_error(tmp_path):
     from sciagent.sensitivity import run_sensitivity
 
@@ -237,7 +230,6 @@ def test_a_path_setting_that_is_not_text_is_an_input_error(tmp_path):
         run_sensitivity(config)
 
 
-@BUG_REVIEW
 @pytest.mark.slow
 def test_variant_folders_are_named_by_threshold_and_value(tmp_path, plink2):
     # Folders named by position would mix runs when the config is reordered.

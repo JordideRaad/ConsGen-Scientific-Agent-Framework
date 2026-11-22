@@ -145,7 +145,7 @@ def _outlier_flags(
     if spread == 0:
         return None
     low, high = median - mads * spread, median + mads * spread
-    floor_note = f" (floor {floor:.3f} used)" if spread > scaled_mad else ""
+    floor_note = f" (floor {floor:g} used)" if spread > scaled_mad else ""
     flags = []
     for sample, f in f_values.items():
         if not np.isfinite(f) or low <= f <= high:

@@ -377,6 +377,9 @@ def _choices(r: ReportInputs) -> list[str]:
         "- STANDARD (Leys et al. 2013; DECISION, director, 2026-11-21): a heterozygosity "
         "outlier lies outside median +/- T8 x scaled MAD (MAD x 1.4826) of its group; the median "
         "and MAD come from one sample per individual (DECISION, director, 2026-11-21).",
+        f"- PARAMETER (DECISION, director, 2026-11-22): floor on the scaled MAD: "
+        f"het_outlier_min_scaled_mad = {r.thresholds['het_outlier_min_scaled_mad']}; where a "
+        "group's scaled MAD is smaller, the floor sets the range (0 = no floor).",
         "- STANDARD (Manichaikul et al. 2010): KING-robust kinship degree bins (T9).",
         "- DECISION (spec review, 2026-11-20): a duplicate needs KING at duplicate level and "
         "concordance >= T10; declared replicates below either are a replicate discordance.",
