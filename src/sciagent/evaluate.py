@@ -28,7 +28,7 @@ from sciagent.plantederrors import PLANTED_TYPES
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import git_state, now, sha256
 from sciagent.qc import run_qc
-from sciagent.simulate import simulate
+from sciagent.simulate import SimResult, simulate
 
 EVAL_KEYS = {"sim_config", "qc_config", "seeds", "work_dir", "results_dir", "workers"}
 PATH_KEYS = ("sim_config", "qc_config", "work_dir", "results_dir")
@@ -151,7 +151,7 @@ def load_eval_config(path: Path) -> dict:
     return {**settings, "cases": cases, "path": Path(path)}
 
 
-def toml_value(value) -> str:
+def toml_value(value: bool | int | float | str | list) -> str:
     """A Python value as TOML text (booleans, numbers, strings and lists of those)."""
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -189,14 +189,14 @@ def _explained_by_truth(flag: dict, truth: dict) -> bool:
     return False
 
 
-def simulate_dataset(task: dict):
+def simulate_dataset(task: dict) -> SimResult:
     """Simulate one dataset with the task's planted errors into the task's folder."""
     folder = Path(task["folder"])
     sim_config = _write_sim_config(Path(task["sim_config"]), task["planted"], folder / "sim.toml")
     return simulate(sim_config, task["seed"], folder / "data")
 
 
-def check_dataset(sim, qc_config: Path, out_dir: Path) -> dict:
+def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path) -> dict:
     """Run the QC on a simulated dataset. Returns the planted errors (read fresh from the
     truth file), the number of samples and every flag the QC raised, in a compact form."""
     qc = run_qc(sim.vcf, sim.sample_sheet, qc_config, out_dir)
@@ -510,6 +510,11 @@ def repo_relative(path: Path) -> str:
         return resolved.as_posix()
 
 
+def file_record(path: Path) -> dict:
+    """A file's path (relative to the repository when possible) and SHA-256, for provenance."""
+    return {"path": repo_relative(path), "sha256": sha256(path)}
+
+
 def new_summary_stem(results_dir: Path, config_name: str, started: str) -> str:
     """<config>_<date>T<time>, with _2, _3, ... if that name exists: never overwrite."""
     base = f"{config_name}_{started[:19].replace(':', '').replace('-', '')}"
@@ -572,7 +577,7 @@ def run_eval(eval_config: Path) -> EvalResult:
     provenance = {
         "seeds": config["seeds"],
         "configs": {
-            role: {"path": repo_relative(Path(p)), "sha256": sha256(Path(p))}
+            role: file_record(Path(p))
             for role, p in (
                 ("eval", config["path"]),
                 ("simulation", config["sim_config"]),

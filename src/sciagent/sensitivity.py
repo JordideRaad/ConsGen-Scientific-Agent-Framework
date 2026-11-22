@@ -22,9 +22,9 @@ from sciagent.evaluate import (
     CleanResult,
     check_dataset,
     dataset_tasks,
+    file_record,
     load_eval_config,
     new_summary_stem,
-    repo_relative,
     score_outcomes,
     simulate_dataset,
     software_versions,
@@ -32,7 +32,7 @@ from sciagent.evaluate import (
     toml_value,
 )
 from sciagent.plink import find_plink2
-from sciagent.provenance import git_state, now, sha256
+from sciagent.provenance import git_state, now
 
 SENSITIVITY_KEYS = {"eval_config", "work_dir", "results_dir"}
 VARIANT_KEYS = {"threshold", "value", "note"}
@@ -48,17 +48,19 @@ class Scores:
 
     @property
     def false_positive_share(self) -> float:
-        """Share of clean samples with at least one false-positive flag."""
+        """Share of clean samples with at least one false-positive flag (the eval's headline,
+        DECISION, director, 2026-11-22). Every seed has a clean dataset, so samples > 0 in a
+        real run; 0.0 only guards the division."""
         return self.clean.flagged_samples / self.clean.samples if self.clean.samples else 0.0
 
 
-@dataclass
+@dataclass(kw_only=True)
 class VariantResult(Scores):
-    """The scores with one threshold changed to `value`."""
+    """The scores with one threshold changed to `value`; note says what the value means."""
 
-    threshold: str = ""
-    value: float | int = 0
-    note: str = ""
+    threshold: str
+    value: float | int
+    note: str
 
 
 @dataclass
@@ -74,6 +76,8 @@ class RankEntry:
 
 @dataclass
 class SensitivityResult:
+    """The baseline scores, the scores per variant, the ranking and the summary files."""
+
     baseline: Scores
     variants: list[VariantResult]
     ranking: list[RankEntry]  # largest absolute change first (DECISION, director, 2026-11-22)
@@ -146,9 +150,9 @@ def load_sensitivity_config(path: Path) -> dict:
                 raise QcInputError(
                     f"sensitivity config {path}: {name} = {value} is the same as the baseline"
                 )
-            check = Path(scratch) / f"variant{k}.toml"
-            check.write_text(_qc_config_text(base, name, value), encoding="utf-8")
-            load_config(check)  # an impossible value is refused here, with the QC's message
+            variant_path = Path(scratch) / f"variant{k}.toml"
+            variant_path.write_text(_qc_config_text(base, name, value), encoding="utf-8")
+            load_config(variant_path)  # an impossible value is refused here, with the QC's message
     return {
         **settings,
         "path": Path(path),
@@ -182,8 +186,9 @@ def _rates(scores: Scores) -> dict[str, float]:
 
 def _ranking(baseline: Scores, variants: list[VariantResult]) -> list[RankEntry]:
     """Per threshold, the largest absolute change against the baseline over its variants
-    and over all rows (DECISION, director, 2026-11-22); largest first. Ties keep the
-    config order."""
+    and over all rows (DECISION, director, 2026-11-22); largest first. A row without a
+    baseline catch rate (nothing scored) cannot change and is left out. Ties keep the
+    config order (a display choice, not an analytical one)."""
     base = _rates(baseline)
     best: dict[str, RankEntry] = {}
     for variant in variants:
@@ -337,7 +342,7 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
     provenance = {
         "seeds": evaluation["seeds"],
         "configs": {
-            role: {"path": repo_relative(Path(p)), "sha256": sha256(Path(p))}
+            role: file_record(Path(p))
             for role, p in (
                 ("sensitivity", config["path"]),
                 ("eval", evaluation["path"]),
@@ -351,7 +356,7 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
                 "threshold": v["threshold"],
                 "value": v["value"],
                 "note": v["note"],
-                "qc_config": {"path": repo_relative(Path(p)), "sha256": sha256(Path(p))},
+                "qc_config": file_record(Path(p)),
                 "thresholds": load_config(Path(p)),
             }
             for (_, p), v in zip(qc_configs[1:], config["variants"], strict=True)

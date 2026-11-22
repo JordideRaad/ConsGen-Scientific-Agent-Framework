@@ -145,7 +145,7 @@ def _outlier_flags(
     if spread == 0:
         return None
     low, high = median - mads * spread, median + mads * spread
-    used = f" (floor {floor:.3f} used)" if spread > scaled_mad else ""
+    floor_note = f" (floor {floor:.3f} used)" if spread > scaled_mad else ""
     flags = []
     for sample, f in f_values.items():
         if not np.isfinite(f) or low <= f <= high:
@@ -162,7 +162,7 @@ def _outlier_flags(
                 f,
                 f"outside {low:.3f} to {high:.3f}",
                 f"{direction}; group {group}: median F_HOM {median:.3f}, "
-                f"scaled MAD {scaled_mad:.3f}{used}",
+                f"scaled MAD {scaled_mad:.3f}{floor_note}",
             )
         )
     return flags
@@ -224,7 +224,7 @@ def run_sample_checks(
             reference[group],
             thresholds["het_outlier_mads"],
             group,
-            thresholds["het_outlier_min_scaled_mad"],
+            floor=thresholds["het_outlier_min_scaled_mad"],
         )
         if group_flags is None:
             no_spread.append(group)
