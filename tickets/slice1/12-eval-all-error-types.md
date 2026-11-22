@@ -5,7 +5,7 @@ seeds each, and the summary tables are committed and linked from the README.
 
 **Blocked by:** 05, 10, 11
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-22)
 
 - [x] Scoring per error type uses the expected checks in the spec's scoring table
 - [x] Swaps between groups are scored separately for swapped samples with and without a replicate or close relative in their true group

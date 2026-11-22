@@ -10,8 +10,7 @@ the details with provenance (`.json`: configs with checksums, software versions,
 
 Run the eval with `sciagent eval --config evals/config.toml`.
 
-**Status: awaiting director review.** These are measurements, not decisions. The summary file
-ends with the approval section.
+**Status: approved by the director, 2026-11-22.** These are measurements, not decisions.
 
 ## Notes on the current run
 
