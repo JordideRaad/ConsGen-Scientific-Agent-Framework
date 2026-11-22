@@ -118,7 +118,21 @@ The workflow uses selected skills from [mattpocock/skills](https://github.com/ma
 
 ## Getting started
 
-Setup instructions follow when Slice 1 has its first runnable tool (Python environment, R dependencies, data download).
+Full setup instructions follow when Slice 1 is complete (Python environment, R dependencies, data download).
+
+### Development set-up
+
+```bash
+py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist ruff
+git config core.hooksPath .githooks   # once per clone: activates the git hooks below
+```
+
+PLINK 2 goes in `tools/plink2/` (see [`tools/README.md`](tools/README.md)).
+
+- **pre-commit hook:** ruff (lint and format check) and the fast tests, about 30 s.
+- **pre-push hook:** the full test suite, including the slow full-size simulation tests.
+- While working: `.venv/Scripts/python -m pytest -n auto -m "not slow"` (fast) or without
+  `-m "not slow"` (everything). `-n auto` runs tests in parallel.
 
 ## Licence
 

@@ -1,3 +1,6 @@
-# Store text files with LF line endings in git, whatever the OS
+# Text files use LF line endings, also in the working copy on Windows, so that scripts,
+# hooks and text tools see the same file content as the repository.
 * text=auto eol=lf
 *.png binary
+*.npz binary
+*.exe binary

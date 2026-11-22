@@ -1,0 +1,5 @@
+#!/bin/sh
+# Before every push: the full test suite, including the slow simulation tests.
+. .githooks/_common.sh
+set -e
+"$PY" -m pytest -q -n auto
