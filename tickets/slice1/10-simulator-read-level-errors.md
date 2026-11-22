@@ -5,7 +5,7 @@ and the truth file records the affected samples or sites and the strength.
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-22)
 
 - [ ] Contamination: reads of one sample mixed with reads of another at 10% and 30%
 - [ ] Paralog batch: a set of sites where two loci are collapsed into one, giving excess heterozygotes and raised depth
