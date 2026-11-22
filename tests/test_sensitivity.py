@@ -244,3 +244,20 @@ def test_variant_folders_are_named_by_threshold_and_value(tmp_path, plink2):
     assert (seed_folder / "qc_min_maf_0.04").is_dir()
     record = json.loads(result.summary_json.read_text(encoding="utf-8"))
     assert "filtered VCF" in record["provenance"]["removed_after_each_run"]
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 14 decision Q1 not built yet")
+def test_a_false_positive_drop_from_unassessed_samples_is_not_ranked():
+    # Known answer (DECISION, director, 2026-11-22): the variant leaves every clean sample
+    # unassessed, so its false-positive share falls from 0.30 to 0.00. That drop is an
+    # artefact and is left out; the catch-rate drop (10/10 to 0/10, -1.0) stays.
+    from sciagent.sensitivity import Scores, VariantResult, rank_thresholds
+
+    baseline = Scores(*_scores({"undeclared duplicate": (10, 10)}, flagged=30))
+    cases, clean = _scores({"undeclared duplicate": (0, 10)}, flagged=0)
+    clean.not_assessed_samples = clean.samples
+    variant = VariantResult(cases, clean, threshold="min_genotype_depth", value=10, note="")
+
+    (entry,) = rank_thresholds(baseline, [variant])
+
+    assert [(r.row, r.change) for r in entry.top_rows] == [("undeclared duplicate", -1.0)]
