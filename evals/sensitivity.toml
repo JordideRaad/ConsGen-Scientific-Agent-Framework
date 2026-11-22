@@ -1,0 +1,75 @@
+# One-at-a-time sensitivity analysis (spec: Sensitivity analysis; ticket 13).
+# Each [[variant]] changes one threshold of the eval's QC config (evals/qc_eval.toml);
+# everything else stays at the baseline. The eval's datasets are simulated once and reused.
+# Values: DECISION G-Q13, G-Q17 (halved and doubled), confirmed by the director 2026-11-22.
+
+[sensitivity]
+eval_config = "evals/config.toml"
+work_dir = "data/intermediate/sensitivity"
+results_dir = "evals/results"
+
+# T1, baseline 5
+[[variant]]
+threshold = "min_genotype_depth"
+value = 3
+note = "T1 halved: 2.5; for whole read depths 'DP below 2.5' is 'DP below 3' (DECISION, director, 2026-11-22)"
+
+[[variant]]
+threshold = "min_genotype_depth"
+value = 10
+note = "T1 doubled"
+
+# T4, baseline 0.02
+[[variant]]
+threshold = "min_maf"
+value = 0.01
+note = "T4 halved"
+
+[[variant]]
+threshold = "min_maf"
+value = 0.04
+note = "T4 doubled"
+
+# T5, baseline 0.001
+[[variant]]
+threshold = "het_excess_p"
+value = 0.0005
+note = "T5 halved (a stricter p: fewer sites removed)"
+
+[[variant]]
+threshold = "het_excess_p"
+value = 0.002
+note = "T5 doubled (more sites removed)"
+
+# T8, baseline 3
+[[variant]]
+threshold = "het_outlier_mads"
+value = 1.5
+note = "T8 halved (narrower range: more samples flagged)"
+
+[[variant]]
+threshold = "het_outlier_mads"
+value = 6.0
+note = "T8 doubled"
+
+# T11, baseline -0.05
+[[variant]]
+threshold = "extreme_kinship_median"
+value = -0.025
+note = "T11 halved (closer to 0: more samples flagged)"
+
+[[variant]]
+threshold = "extreme_kinship_median"
+value = -0.10
+note = "T11 doubled (fewer samples flagged)"
+
+# T8 floor on the scaled MAD, baseline 0 = no floor (DECISION, director, 2026-11-22)
+[[variant]]
+threshold = "het_outlier_min_scaled_mad"
+value = 0.015
+note = "T8 floor 0.015 (clean groups had scaled MAD 0.012 to 0.029 in the ticket 12 eval)"
+
+[[variant]]
+threshold = "het_outlier_min_scaled_mad"
+value = 0.020
+note = "T8 floor 0.020"

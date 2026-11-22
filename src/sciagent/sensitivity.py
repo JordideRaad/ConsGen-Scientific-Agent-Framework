@@ -1,0 +1,387 @@
+"""One-at-a-time sensitivity analysis of the QC thresholds (spec: Sensitivity analysis;
+ticket 13; DECISION G-Q13, G-Q17).
+
+The eval's datasets are simulated once. The QC then runs on every dataset at the baseline
+thresholds (the eval's QC config) and once per variant, where a variant changes exactly one
+threshold. Every run is scored as in the eval, so a change in a catch rate or in the
+false-positive share comes from that one threshold alone. Writes a summary (Markdown and
+JSON) with provenance. It measures; choosing a threshold stays with the director.
+"""
+
+import json
+import tempfile
+import tomllib
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from sciagent.config import THRESHOLD_TYPES, load_config
+from sciagent.errors import QcInputError
+from sciagent.evaluate import (
+    CaseResult,
+    CleanResult,
+    check_dataset,
+    dataset_tasks,
+    load_eval_config,
+    new_summary_stem,
+    repo_relative,
+    score_outcomes,
+    simulate_dataset,
+    software_versions,
+    start_worker,
+    toml_value,
+)
+from sciagent.plink import find_plink2
+from sciagent.provenance import git_state, now, sha256
+
+SENSITIVITY_KEYS = {"eval_config", "work_dir", "results_dir"}
+VARIANT_KEYS = {"threshold", "value", "note"}
+FALSE_POSITIVE_ROW = "False-positive share"
+
+
+@dataclass
+class Scores:
+    """The eval scores of one QC run over all datasets: catch rates and false positives."""
+
+    cases: list[CaseResult]
+    clean: CleanResult
+
+    @property
+    def false_positive_share(self) -> float:
+        """Share of clean samples with at least one false-positive flag."""
+        return self.clean.flagged_samples / self.clean.samples if self.clean.samples else 0.0
+
+
+@dataclass
+class VariantResult(Scores):
+    """The scores with one threshold changed to `value`."""
+
+    threshold: str = ""
+    value: float | int = 0
+    note: str = ""
+
+
+@dataclass
+class RankEntry:
+    """A threshold's largest change against the baseline, in any catch rate or in the
+    false-positive share, at the variant value where it happened."""
+
+    threshold: str
+    value: float | int
+    row: str
+    change: float
+
+
+@dataclass
+class SensitivityResult:
+    baseline: Scores
+    variants: list[VariantResult]
+    ranking: list[RankEntry]  # largest absolute change first (DECISION, director, 2026-11-22)
+    summary_md: Path
+    summary_json: Path
+
+
+def _read_toml(path: Path, what: str) -> dict:
+    try:
+        with Path(path).open("rb") as handle:
+            return tomllib.load(handle)
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise QcInputError(f"{what} {path} cannot be read: {error}") from None
+
+
+def _qc_config_text(base: dict, threshold: str, value) -> str:
+    """The baseline QC config (as read from TOML) with one threshold set to `value`."""
+    lines = []
+    for section, settings in base.items():
+        lines.append(f"[{section}]")
+        for key, current in settings.items():
+            lines.append(f"{key} = {toml_value(value if key == threshold else current)}")
+        if section == "thresholds" and threshold not in settings:  # an optional one left out
+            lines.append(f"{threshold} = {toml_value(value)}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def load_sensitivity_config(path: Path) -> dict:
+    """Read and check the sensitivity config before any work starts: the eval config and
+    one [[variant]] per threshold value, each a possible value that differs from the
+    baseline. Every variant's QC config is checked as the QC would check it."""
+    raw = _read_toml(path, "sensitivity config")
+    settings = raw.get("sensitivity", {})
+    missing, unknown = (
+        sorted(SENSITIVITY_KEYS - set(settings)),
+        sorted(set(settings) - SENSITIVITY_KEYS),
+    )
+    if missing or unknown:
+        raise QcInputError(
+            f"sensitivity config {path}: missing {missing or 'none'}, unknown {unknown or 'none'}"
+        )
+    variants = raw.get("variant", [])
+    if not variants:
+        raise QcInputError(f"sensitivity config {path} has no [[variant]]: nothing to vary")
+
+    eval_config = load_eval_config(Path(settings["eval_config"]))
+    base = _read_toml(Path(eval_config["qc_config"]), "QC config")
+    baseline = load_config(Path(eval_config["qc_config"]))
+    seen = set()
+    with tempfile.TemporaryDirectory() as scratch:
+        for k, variant in enumerate(variants, start=1):
+            if set(variant) != VARIANT_KEYS:
+                raise QcInputError(
+                    f"sensitivity config {path}: each [[variant]] needs exactly "
+                    f"{sorted(VARIANT_KEYS)}"
+                )
+            name, value = variant["threshold"], variant["value"]
+            if name not in THRESHOLD_TYPES:
+                raise QcInputError(
+                    f"sensitivity config {path}: unknown threshold '{name}' (check the "
+                    "spelling; see config/qc_default.toml)"
+                )
+            if (name, value) in seen:
+                raise QcInputError(
+                    f"sensitivity config {path}: {name} = {value} is listed more than once"
+                )
+            seen.add((name, value))
+            if baseline[name] == value:
+                raise QcInputError(
+                    f"sensitivity config {path}: {name} = {value} is the same as the baseline"
+                )
+            check = Path(scratch) / f"variant{k}.toml"
+            check.write_text(_qc_config_text(base, name, value), encoding="utf-8")
+            load_config(check)  # an impossible value is refused here, with the QC's message
+    return {
+        **settings,
+        "path": Path(path),
+        "eval": eval_config,
+        "base_qc": base,
+        "baseline": baseline,
+        "variants": variants,
+    }
+
+
+def _run_dataset_all_variants(task: dict) -> dict:
+    """Simulate one dataset once, then run the QC on it at every QC config of the task.
+    The filtered VCF of each run is removed afterwards (it is not scored; about 3 MB per
+    run); the report and provenance of each run stay in the work folder."""
+    sim = simulate_dataset(task)
+    outcomes = {}
+    for label, qc_config in task["qc_configs"]:
+        out_dir = Path(task["folder"]) / f"qc_{label}"
+        outcomes[label] = check_dataset(sim, Path(qc_config), out_dir)
+        for filtered in out_dir.glob("*.filtered.vcf"):
+            filtered.unlink()
+    return {"case": task["case"], "seed": task["seed"], "outcomes": outcomes}
+
+
+def _rates(scores: Scores) -> dict[str, float]:
+    """Every catch rate by row name, plus the false-positive share."""
+    rates = {c.name: c.catch_rate for c in scores.cases if c.catch_rate is not None}
+    rates[FALSE_POSITIVE_ROW] = scores.false_positive_share
+    return rates
+
+
+def _ranking(baseline: Scores, variants: list[VariantResult]) -> list[RankEntry]:
+    """Per threshold, the largest absolute change against the baseline over its variants
+    and over all rows (DECISION, director, 2026-11-22); largest first. Ties keep the
+    config order."""
+    base = _rates(baseline)
+    best: dict[str, RankEntry] = {}
+    for variant in variants:
+        for row, rate in _rates(variant).items():
+            if row not in base:
+                continue
+            change = rate - base[row]
+            current = best.get(variant.threshold)
+            if current is None or abs(change) > abs(current.change):
+                best[variant.threshold] = RankEntry(variant.threshold, variant.value, row, change)
+    return sorted(best.values(), key=lambda e: -abs(e.change))
+
+
+def _cell(value: float | None, base: float | None = None) -> str:
+    if value is None:
+        return "-"
+    if base is None:
+        return f"{value:.2f}"
+    return f"{value:.2f} ({value - base:+.2f})"
+
+
+def _summary_md(
+    baseline: Scores, variants: list[VariantResult], ranking: list[RankEntry], provenance: dict
+) -> str:
+    lines = [
+        "# Sensitivity analysis",
+        "",
+        f"Seeds: {provenance['seeds']}. One threshold at a time (DECISION G-Q13, G-Q17): each "
+        "variant changes exactly one threshold of the baseline QC config "
+        f"(`{provenance['configs']['qc']['path']}`); all others keep their baseline values. "
+        f"All {provenance['qc_runs']} QC runs use the same {provenance['datasets_simulated']} "
+        "simulated datasets, so every change comes from the threshold alone. Rows and scoring "
+        "are those of the eval summary; a cell shows the value and, in brackets, its change "
+        "against the baseline.",
+        "",
+        "## Most sensitive thresholds",
+        "",
+        "Per threshold, the largest absolute change against the baseline in any catch rate or in "
+        "the false-positive share (DECISION, director, 2026-11-22). These are measurements: "
+        "choosing a threshold is the director's decision.",
+        "",
+        "| Rank | Threshold | At value | Largest change | In row |",
+        "|---|---|---|---|---|",
+    ]
+    for k, entry in enumerate(ranking, start=1):
+        lines.append(
+            f"| {k} | `{entry.threshold}` | {entry.value} | {entry.change:+.2f} | {entry.row} |"
+        )
+    base_rows = {c.name: c.catch_rate for c in baseline.cases}
+    by_threshold: dict[str, list[VariantResult]] = {}
+    for variant in variants:
+        by_threshold.setdefault(variant.threshold, []).append(variant)
+    for threshold, group in by_threshold.items():
+        lines += [
+            "",
+            f"## `{threshold}` (baseline {provenance['baseline']['thresholds'][threshold]})",
+            "",
+            "| Row | Baseline | " + " | ".join(str(v.value) for v in group) + " |",
+            "|---|---|" + "---|" * len(group),
+        ]
+        for name, base_rate in base_rows.items():
+            cells = []
+            for v in group:
+                rate = next((c.catch_rate for c in v.cases if c.name == name), None)
+                cells.append(_cell(rate, base_rate) if base_rate is not None else _cell(rate))
+            lines.append(f"| {name} | {_cell(base_rate)} | " + " | ".join(cells) + " |")
+        fp = baseline.false_positive_share
+        lines.append(
+            f"| {FALSE_POSITIVE_ROW} | {_cell(fp)} | "
+            + " | ".join(_cell(v.false_positive_share, fp) for v in group)
+            + " |"
+        )
+        flagged = baseline.clean.flagged_samples
+        lines.append(
+            f"| Clean samples flagged | {flagged} of {baseline.clean.samples} | "
+            + " | ".join(
+                f"{v.clean.flagged_samples} ({v.clean.flagged_samples - flagged:+d})" for v in group
+            )
+            + " |"
+        )
+        lines.append(
+            f"| Clean findings / needs review | {baseline.clean.findings} / "
+            f"{baseline.clean.needs_review} | "
+            + " | ".join(f"{v.clean.findings} / {v.clean.needs_review}" for v in group)
+            + " |"
+        )
+        lines.append("")
+        lines += [f"- {v.value}: {v.note}" for v in group]
+    lines += [
+        "",
+        "Provenance (configs with checksums, every variant's QC config and thresholds, software "
+        "versions, git commit) is in the JSON file with the same name.",
+        "",
+        "## Needs director approval",
+        "",
+        "These results are measurements, not decisions. Before they are used to change a "
+        "threshold, the director reviews them.",
+        "",
+        "- [ ] Sensitivity results reviewed",
+        "- [ ] Threshold changes (if any) decided and recorded",
+        "",
+        "Approved by: ____________________",
+        "",
+        "Date: ____________________",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
+    """Run the eval's datasets at the baseline and at every variant, and write the summary."""
+    started = now()
+    config = load_sensitivity_config(Path(sensitivity_config))
+    evaluation = config["eval"]
+    plink2 = find_plink2()  # fail early if PLINK 2 is missing
+    work, results_dir = Path(config["work_dir"]), Path(config["results_dir"])
+
+    # The variant QC configs, written once to the work folder and checksummed.
+    configs_dir = work / "qc_configs"
+    configs_dir.mkdir(parents=True, exist_ok=True)
+    qc_configs = [("baseline", str(evaluation["qc_config"]))]
+    for k, variant in enumerate(config["variants"], start=1):
+        path = configs_dir / f"variant{k}_{variant['threshold']}.toml"
+        text = _qc_config_text(config["base_qc"], variant["threshold"], variant["value"])
+        path.write_text(text, encoding="utf-8")
+        qc_configs.append((f"variant{k}", str(path)))
+
+    tasks = dataset_tasks(evaluation, work)
+    for task in tasks:
+        task["qc_configs"] = qc_configs
+    if evaluation["workers"] > 1:
+        with ProcessPoolExecutor(
+            max_workers=evaluation["workers"], initializer=start_worker
+        ) as pool:
+            results = list(pool.map(_run_dataset_all_variants, tasks))
+    else:
+        results = [_run_dataset_all_variants(task) for task in tasks]
+
+    def scores_for(label: str) -> tuple[list[CaseResult], CleanResult]:
+        outcomes = [{"case": r["case"], "seed": r["seed"], **r["outcomes"][label]} for r in results]
+        return score_outcomes(outcomes, evaluation["cases"])
+
+    baseline = Scores(*scores_for("baseline"))
+    variants = [
+        VariantResult(
+            *scores_for(label), threshold=v["threshold"], value=v["value"], note=v["note"]
+        )
+        for (label, _), v in zip(qc_configs[1:], config["variants"], strict=True)
+    ]
+    ranking = _ranking(baseline, variants)
+
+    provenance = {
+        "seeds": evaluation["seeds"],
+        "configs": {
+            role: {"path": repo_relative(Path(p)), "sha256": sha256(Path(p))}
+            for role, p in (
+                ("sensitivity", config["path"]),
+                ("eval", evaluation["path"]),
+                ("simulation", evaluation["sim_config"]),
+                ("qc", evaluation["qc_config"]),
+            )
+        },
+        "baseline": {"thresholds": config["baseline"]},
+        "variants": [
+            {
+                "threshold": v["threshold"],
+                "value": v["value"],
+                "note": v["note"],
+                "qc_config": {"path": repo_relative(Path(p)), "sha256": sha256(Path(p))},
+                "thresholds": load_config(Path(p)),
+            }
+            for (_, p), v in zip(qc_configs[1:], config["variants"], strict=True)
+        ],
+        "datasets_simulated": len(tasks),
+        "qc_runs": len(tasks) * len(qc_configs),
+        "software": software_versions(plink2),
+        "git": git_state(),
+        "started": started,
+        "finished": now(),
+    }
+    results_dir.mkdir(parents=True, exist_ok=True)
+    stem = new_summary_stem(results_dir, config["path"].stem, started)
+    summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
+    summary_md.write_text(_summary_md(baseline, variants, ranking, provenance), encoding="utf-8")
+
+    def scores_record(s: Scores) -> dict:
+        return {
+            "cases": [{**asdict(c), "catch_rate": c.catch_rate} for c in s.cases],
+            "clean": asdict(s.clean),
+            "false_positive_share": s.false_positive_share,
+        }
+
+    record = {
+        "ranking": [asdict(e) for e in ranking],
+        "baseline": scores_record(baseline),
+        "variants": [
+            {"threshold": v.threshold, "value": v.value, **scores_record(v)} for v in variants
+        ],
+        "provenance": provenance,
+    }
+    summary_json.write_text(json.dumps(record, indent=2, allow_nan=False), encoding="utf-8")
+    return SensitivityResult(baseline, variants, ranking, summary_md, summary_json)

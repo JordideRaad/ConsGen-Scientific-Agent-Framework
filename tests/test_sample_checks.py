@@ -238,21 +238,21 @@ def test_replicates_do_not_shift_the_range_that_defines_an_outlier(tmp_path, pli
 
 # --- Ticket 13: a floor on the scaled MAD (DECISION, director, 2026-11-22; PARAMETER) -----
 
-FLOOR_PENDING = pytest.mark.xfail(strict=True, reason="ticket 13: MAD floor not implemented yet")
-
 
 def run_with_floor(folder, vcf, sheet, floor):
     """Run QC with the default thresholds plus a floor on the scaled MAD (T8)."""
     config = folder / "floor.toml"
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
-    config.write_text(
-        text.replace("[thresholds]\n", f"[thresholds]\nhet_outlier_min_scaled_mad = {floor}\n", 1),
-        encoding="utf-8",
-    )
+    config.write_text(_with_floor(floor), encoding="utf-8")
     return run_qc(vcf, sheet, config, folder / "out")
 
 
-@FLOOR_PENDING
+def _with_floor(floor):
+    """The default config text with the floor line set to `floor`."""
+    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    assert "het_outlier_min_scaled_mad = 0.0" in text
+    return text.replace("het_outlier_min_scaled_mad = 0.0", f"het_outlier_min_scaled_mad = {floor}")
+
+
 def test_a_floor_gives_a_group_without_spread_a_range_known_answer(tmp_path, plink2):
     # As in the no-spread test: 6 of 10 individuals have identical genotypes, so the
     # median F is their F and the scaled MAD is 0. A fifth random individual (g7) is made
@@ -274,7 +274,6 @@ def test_a_floor_gives_a_group_without_spread_a_range_known_answer(tmp_path, pli
     assert {f.sample for f in result.sample_checks.flags if f.check == "heterozygosity"} == {"g7"}
 
 
-@FLOOR_PENDING
 def test_a_floor_below_the_mad_changes_nothing(tmp_path, plink2):
     # The floor applies only where the group's scaled MAD is smaller than it.
     rng = np.random.default_rng(2)
@@ -294,7 +293,6 @@ def test_a_floor_below_the_mad_changes_nothing(tmp_path, plink2):
     assert "floor" not in " ".join(f.evidence for f in floored.sample_checks.flags)
 
 
-@FLOOR_PENDING
 def test_a_contaminated_sample_is_still_flagged_with_the_largest_floor_tried(tmp_path, plink2):
     # Planted error: a sample heterozygous everywhere must not be hidden by a floor of 0.02.
     rng = np.random.default_rng(2)
@@ -313,16 +311,11 @@ def test_an_impossible_floor_is_refused(tmp_path, floor):
     from sciagent.errors import QcInputError
 
     config = tmp_path / "bad_floor.toml"
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
-    config.write_text(
-        text.replace("[thresholds]\n", f"[thresholds]\nhet_outlier_min_scaled_mad = {floor}\n", 1),
-        encoding="utf-8",
-    )
+    config.write_text(_with_floor(floor), encoding="utf-8")
     with pytest.raises(QcInputError, match="het_outlier_min_scaled_mad"):
         load_config(config)
 
 
-@FLOOR_PENDING
 def test_without_a_floor_in_the_config_the_floor_is_zero(tmp_path):
     from sciagent.config import load_config
 

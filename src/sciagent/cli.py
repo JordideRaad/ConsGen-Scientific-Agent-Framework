@@ -1,5 +1,5 @@
 """Command line (DECISION G-Q22): `sciagent qc --vcf ... --samples ... --config ... --out ...`
-and `sciagent eval --config ...`."""
+`sciagent eval --config ...` and `sciagent sensitivity --config ...`."""
 
 import argparse
 import sys
@@ -8,6 +8,7 @@ from pathlib import Path
 from sciagent.errors import QcInputError, SimConfigError, ToolNotFoundError, ToolRunError
 from sciagent.evaluate import run_eval
 from sciagent.qc import run_qc
+from sciagent.sensitivity import run_sensitivity
 
 EXIT_INPUT_ERROR = 2
 EXIT_TOOL_ERROR = 3
@@ -26,6 +27,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     evaluation = commands.add_parser("eval", help="run the eval suite (simulated planted errors)")
     evaluation.add_argument("--config", type=Path, required=True, help="eval config (TOML)")
+
+    sensitivity = commands.add_parser(
+        "sensitivity", help="re-run the eval with one threshold changed at a time"
+    )
+    sensitivity.add_argument("--config", type=Path, required=True, help="sensitivity config (TOML)")
     return parser
 
 
@@ -42,6 +48,10 @@ def main(argv: list[str] | None = None) -> int:
             evaluation = run_eval(args.config)
             print(f"summary: {evaluation.summary_md}")
             print(f"details: {evaluation.summary_json}")
+        elif args.command == "sensitivity":
+            analysis = run_sensitivity(args.config)
+            print(f"summary: {analysis.summary_md}")
+            print(f"details: {analysis.summary_json}")
     except (QcInputError, SimConfigError) as error:
         # Input problems are expected: show the message, not a Python traceback.
         print(f"error: {error}", file=sys.stderr)

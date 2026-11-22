@@ -15,8 +15,6 @@ from test_eval import eval_config
 from sciagent.cli import main
 from sciagent.errors import QcInputError
 
-PENDING = pytest.mark.xfail(strict=True, reason="ticket 13: sensitivity runner not built yet")
-
 
 def sensitivity_config(tmp_path, variants, eval_path=None):
     """Write a sensitivity config over the mini eval; variants: [(threshold, value)]."""
@@ -38,7 +36,6 @@ def _rate(scores, name):
     return next(c for c in scores.cases if c.name == name).catch_rate
 
 
-@PENDING
 @pytest.mark.slow
 def test_a_threshold_that_blinds_a_check_is_named_most_sensitive(tmp_path, plink2):
     # Known answer: at king_duplicate_min = 0.499 no duplicate (KING about 0.48) reaches the
@@ -64,7 +61,6 @@ def test_a_threshold_that_blinds_a_check_is_named_most_sensitive(tmp_path, plink
     assert top.change == pytest.approx(-1.0)
 
 
-@PENDING
 @pytest.mark.slow
 def test_datasets_are_simulated_once_and_each_variant_changes_one_threshold(tmp_path, plink2):
     from sciagent.sensitivity import run_sensitivity
@@ -85,7 +81,6 @@ def test_datasets_are_simulated_once_and_each_variant_changes_one_threshold(tmp_
         assert len(variant["qc_config"]["sha256"]) == 64
 
 
-@PENDING
 @pytest.mark.slow
 def test_the_summary_ranks_thresholds_and_ends_with_the_approval(tmp_path, plink2):
     from sciagent.sensitivity import run_sensitivity
@@ -106,7 +101,6 @@ def test_the_summary_ranks_thresholds_and_ends_with_the_approval(tmp_path, plink
 # --- Refused before any work (fast: no simulation, no PLINK 2) ------------------------------
 
 
-@PENDING
 @pytest.mark.parametrize(
     ("variants", "message"),
     [
@@ -114,7 +108,7 @@ def test_the_summary_ranks_thresholds_and_ends_with_the_approval(tmp_path, plink
         ([("min_maf", 0.7)], "min_maf"),  # a MAF above 0.5 is impossible
         ([("min_maf", 0.04), ("min_maf", 0.04)], "more than once"),
         ([("min_maf", 0.02)], "same as the baseline"),  # changes nothing
-        ([], "no [[variant]]"),
+        ([], r"no \[\[variant\]\]"),
     ],
 )
 def test_a_bad_variant_is_refused_before_any_work(tmp_path, variants, message):
@@ -127,7 +121,6 @@ def test_a_bad_variant_is_refused_before_any_work(tmp_path, variants, message):
     assert not (tmp_path / "sens_work").exists()
 
 
-@PENDING
 def test_the_command_line_reports_a_bad_config_as_an_input_error(tmp_path, capsys):
     config = sensitivity_config(tmp_path, [("min_mfa", 0.04)])
 

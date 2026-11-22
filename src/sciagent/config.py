@@ -1,4 +1,5 @@
-"""Load and check the QC config file (TOML) that holds the thresholds T1 to T12."""
+"""Load and check the QC config file (TOML) that holds the thresholds T1 to T12 (and the
+optional floor on the scaled MAD for T8)."""
 
 import math
 import tomllib
@@ -17,6 +18,7 @@ THRESHOLD_TYPES = {
     "lax_sample_missingness": float,  # T6
     "max_sample_missingness": float,  # T7
     "het_outlier_mads": float,  # T8
+    "het_outlier_min_scaled_mad": float,  # T8 floor (optional)
     "king_duplicate_min": float,  # T9
     "king_first_degree_min": float,  # T9
     "king_second_degree_min": float,  # T9
@@ -37,6 +39,7 @@ THRESHOLD_RANGES = {
     "lax_sample_missingness": (0, 1),  # a share of sites
     "max_sample_missingness": (0, 1),
     "het_outlier_mads": (0, None),
+    "het_outlier_min_scaled_mad": (0, None),  # an F_HOM spread
     "king_duplicate_min": (0, 0.5),  # KING kinship is at most 0.5
     "king_first_degree_min": (0, 0.5),
     "king_second_degree_min": (0, 0.5),
@@ -45,6 +48,12 @@ THRESHOLD_RANGES = {
     "extreme_kinship_median": (-1, 0.5),  # KING-robust kinship can be negative
     "min_group_size": (1, None),  # a number of individuals (replicates count once)
 }
+
+
+# Optional thresholds and the value used when a config leaves them out.
+# PARAMETER (DECISION, director, 2026-11-22): a floor on the scaled MAD of the heterozygosity
+# outlier rule (T8); 0 = no floor, so a config without it behaves as before ticket 13.
+OPTIONAL_THRESHOLDS = {"het_outlier_min_scaled_mad": 0.0}
 
 
 def load_config(path: Path) -> dict[str, float | int]:
@@ -77,7 +86,7 @@ def load_config(path: Path) -> dict[str, float | int]:
         raise QcInputError(f"config file {path} needs a [thresholds] section")
 
     # Report missing and unknown names together: a typo usually causes both at once.
-    missing = sorted(set(THRESHOLD_TYPES) - set(thresholds))
+    missing = sorted(set(THRESHOLD_TYPES) - set(thresholds) - set(OPTIONAL_THRESHOLDS))
     unknown = sorted(set(thresholds) - set(THRESHOLD_TYPES))
     problems = []
     if missing:
@@ -90,6 +99,7 @@ def load_config(path: Path) -> dict[str, float | int]:
             "See config/qc_default.toml for the full list."
         )
 
+    thresholds = {**OPTIONAL_THRESHOLDS, **thresholds}
     for name, expected_type in THRESHOLD_TYPES.items():
         value = thresholds[name]
         # An int is fine where a float is expected (for example 2 instead of 2.0), but a

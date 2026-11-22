@@ -126,22 +126,26 @@ def _group_f(
 
 
 def _outlier_flags(
-    f_values: dict[str, float], pool: list[str], mads: float, group: str
+    f_values: dict[str, float], pool: list[str], mads: float, group: str, floor: float = 0.0
 ) -> list[SampleFlag] | None:
     """Flag F values outside median +/- mads x scaled MAD of the pool (T8).
 
     pool: the samples whose F values define the group's median and spread.
-    Returns None when the pool's F has no spread (scaled MAD 0, or no finite values), so
-    that no outlier can be defined.
+    floor: the smallest scaled MAD used (PARAMETER, DECISION, director, 2026-11-22): where
+        the group's scaled MAD is below it, the floor sets the range instead; 0 = no floor.
+    Returns None when the pool's F has no spread (scaled MAD 0, or no finite values) and
+    there is no floor, so that no outlier can be defined.
     """
     values = np.array([f_values[s] for s in pool if np.isfinite(f_values.get(s, math.nan))])
     if len(values) == 0:
         return None
     median = float(np.median(values))
     scaled_mad = MAD_SCALE * float(np.median(np.abs(values - median)))
-    if scaled_mad == 0:
+    spread = max(scaled_mad, floor)
+    if spread == 0:
         return None
-    low, high = median - mads * scaled_mad, median + mads * scaled_mad
+    low, high = median - mads * spread, median + mads * spread
+    used = f" (floor {floor:.3f} used)" if spread > scaled_mad else ""
     flags = []
     for sample, f in f_values.items():
         if not np.isfinite(f) or low <= f <= high:
@@ -158,7 +162,7 @@ def _outlier_flags(
                 f,
                 f"outside {low:.3f} to {high:.3f}",
                 f"{direction}; group {group}: median F_HOM {median:.3f}, "
-                f"scaled MAD {scaled_mad:.3f}",
+                f"scaled MAD {scaled_mad:.3f}{used}",
             )
         )
     return flags
@@ -180,7 +184,8 @@ def run_sample_checks(
     rows: sample_id -> its first sample-sheet row.
     site_stat_samples: the samples used for site statistics (one per individual); their
         group's allele frequencies are the reference for F.
-    thresholds: uses T7 (max_sample_missingness), T8 (het_outlier_mads) and T12
+    thresholds: uses T7 (max_sample_missingness), T8 (het_outlier_mads and its floor
+        het_outlier_min_scaled_mad) and T12
         (min_group_size, counted in site-statistic individuals, as for heterozygote excess).
     """
     group_of = {s: (rows[s].sampling_group if s in rows else "") for s in samples}
@@ -215,7 +220,11 @@ def run_sample_checks(
         # DECISION (director, 2026-11-21): the group's median and spread come from its
         # site-statistic samples (one per individual); every sample is tested against them.
         group_flags = _outlier_flags(
-            group_f, reference[group], thresholds["het_outlier_mads"], group
+            group_f,
+            reference[group],
+            thresholds["het_outlier_mads"],
+            group,
+            thresholds["het_outlier_min_scaled_mad"],
         )
         if group_flags is None:
             no_spread.append(group)
