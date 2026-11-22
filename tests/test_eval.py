@@ -282,3 +282,20 @@ def test_paralog_details_are_one_entry_per_dataset(tmp_path, plink2):
     (detail,) = row.details
     assert detail["sites"] == 20
     assert detail["caught"] + detail["other_reason"] + detail["missed"] == 20
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 12 review fix: row order and per-sample details")
+def test_rows_follow_the_config_order_and_swap_details_name_one_sample(tmp_path, plink2):
+    cases = [
+        '[[case]]\nname = "swap"\nplanted = { swap_between_groups = true }\n',
+        '[[case]]\nname = "dup"\nplanted = { undeclared_duplicate = true }\n',
+    ]
+
+    result = run_eval(eval_config(tmp_path, cases=cases, seeds=(1, 2)))
+
+    names = [c.name for c in result.cases]
+    assert names[-1] == "dup" and all(n.startswith("swap (") for n in names[:-1])
+    if len(names) == 3:
+        assert names[:2] == ["swap (linked)", "swap (unlinked)"]
+    for row in result.cases[:-1]:
+        assert all(len(d["samples"]) == 1 for d in row.details)

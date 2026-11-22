@@ -14,3 +14,13 @@ def test_the_eval_qc_config_has_the_default_thresholds():
 
     assert evaluation["thresholds"] == default["thresholds"]
     assert set(evaluation) - set(default) == {"sample_sheet"}
+
+
+def test_the_eval_expects_exactly_the_simulated_groups():
+    with (REPO_ROOT / "config" / "sim_default.toml").open("rb") as handle:
+        simulation = tomllib.load(handle)["simulation"]
+    with (REPO_ROOT / "evals" / "qc_eval.toml").open("rb") as handle:
+        evaluation = tomllib.load(handle)
+
+    expected = evaluation["sample_sheet"]["expected_sampling_groups"]
+    assert expected == simulation["population_names"]
