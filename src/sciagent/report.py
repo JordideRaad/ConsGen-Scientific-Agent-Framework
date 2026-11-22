@@ -50,6 +50,20 @@ def _summary(r: ReportInputs) -> list[str]:
             if r.checks_not_run
             else "All checks in the spec ran."
         ),
+    ] + _too_few_sites_line(r)
+
+
+def _too_few_sites_line(r: ReportInputs) -> list[str]:
+    """A summary line when variant QC left fewer sites than T13 (ticket 14)."""
+    n, minimum = r.variant_qc.n_retained, r.thresholds["min_retained_sites"]
+    if n >= minimum:
+        return []
+    sites = "site" if n == 1 else "sites"
+    return [
+        "",
+        f"**Sample checks and pair checks not assessed: {n} {sites} retained, fewer than T13 "
+        f"min_retained_sites = {minimum}** (PARAMETER, DECISION, director, 2026-11-22). No "
+        "sample or pair flags are raised from so few sites.",
     ]
 
 

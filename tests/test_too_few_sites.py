@@ -14,8 +14,6 @@ from sciagent.config import load_config
 from sciagent.errors import QcInputError
 from sciagent.qc import run_qc
 
-PENDING = pytest.mark.xfail(strict=True, reason="ticket 14: guard not built yet")
-
 
 def config_with_minimum(tmp_path, minimum):
     """The test config with T13 set to `minimum`."""
@@ -34,7 +32,6 @@ def clean_dataset(tmp_path, n_sites):
     return write_dataset(tmp_path, [("g", 20)], hwe_genotypes(rng, 20, n_sites, 0.3, 0.7))
 
 
-@PENDING
 def test_the_test_config_differs_from_the_default_only_in_t13():
     with DEFAULT_QC_CONFIG.open("rb") as handle:
         default = tomllib.load(handle)
@@ -48,7 +45,13 @@ def test_the_test_config_differs_from_the_default_only_in_t13():
     assert differing == {"min_retained_sites"}
 
 
-@PENDING
+def _rotate_missing(genotypes, sites):
+    """Make 6 of the 20 samples missing at each of these sites, a different 6 each time."""
+    for site in sites:
+        for k in range(6):
+            genotypes[site, (site + k) % 20] = -1
+
+
 @pytest.mark.parametrize("value", ["0", "1.5", "true"])
 def test_an_impossible_minimum_is_refused(tmp_path, value):
     text = QC_TEST_CONFIG.read_text(encoding="utf-8")
@@ -59,7 +62,6 @@ def test_an_impossible_minimum_is_refused(tmp_path, value):
         load_config(path)
 
 
-@PENDING
 def test_exactly_the_minimum_is_assessed_and_one_fewer_is_not(tmp_path, plink2):
     # Known answer: 30 sites, all retained. T13 = 30 -> assessed; T13 = 31 -> not.
     vcf, sheet = clean_dataset(tmp_path, 30)
@@ -76,17 +78,17 @@ def test_exactly_the_minimum_is_assessed_and_one_fewer_is_not(tmp_path, plink2):
     assert above.sample_checks.flags == [] and above.pair_checks.flags == []
 
 
-@PENDING
 def test_one_retained_site_raises_no_sample_or_pair_flags(tmp_path, plink2):
     # Planted error: 40 sites, 39 of them called in only 14 of 20 samples (call rate 0.70
-    # < T3), so 1 site is retained. g2 is an undeclared duplicate of g1 and g3 is
+    # < T3), so 1 site is retained. The missing calls rotate over the samples, so no sample
+    # passes T6 (0.50) and leaves the site statistics. g2 is an undeclared duplicate of g1 and g3 is
     # heterozygous everywhere. With the default T13 (1,000), nothing may be flagged from
     # one site, and the report must say why.
     rng = np.random.default_rng(15)
     genotypes = hwe_genotypes(rng, 20, 40, 0.3, 0.7)
     genotypes[:, 1] = genotypes[:, 0]
     genotypes[:, 2] = 1
-    genotypes[1:, 14:] = -1
+    _rotate_missing(genotypes, range(1, 40))
     vcf, sheet = write_dataset(tmp_path, [("g", 20)], genotypes)
 
     result = run_qc(vcf, sheet, DEFAULT_QC_CONFIG, tmp_path / "out")
@@ -101,12 +103,11 @@ def test_one_retained_site_raises_no_sample_or_pair_flags(tmp_path, plink2):
     assert "too few sites to assess (1 retained, minimum 1000)" in text
 
 
-@PENDING
 def test_no_retained_sites_is_still_reported_as_no_retained_sites(tmp_path, plink2):
     # 0 sites keeps its own, more specific wording.
     rng = np.random.default_rng(16)
-    genotypes = hwe_genotypes(rng, 20, 10, 0.3, 0.7)
-    genotypes[:, 14:] = -1  # every site called in 14 of 20 samples
+    genotypes = hwe_genotypes(rng, 20, 20, 0.3, 0.7)
+    _rotate_missing(genotypes, range(20))  # every site called in 14 of 20 samples
     vcf, sheet = write_dataset(tmp_path, [("g", 20)], genotypes)
 
     result = run_qc(vcf, sheet, DEFAULT_QC_CONFIG, tmp_path / "out")
@@ -118,7 +119,6 @@ def test_no_retained_sites_is_still_reported_as_no_retained_sites(tmp_path, plin
 # --- The eval and the sensitivity analysis (Q5, director, 2026-11-22) ---------------------
 
 
-@PENDING
 @pytest.mark.slow
 def test_the_eval_scores_an_unassessable_check_as_not_assessed(tmp_path, plink2):
     # With T13 far above the mini datasets' 600 sites, no duplicate can be checked: each is
@@ -141,7 +141,6 @@ def test_the_eval_scores_an_unassessable_check_as_not_assessed(tmp_path, plink2)
     )
 
 
-@PENDING
 @pytest.mark.slow
 def test_the_sensitivity_summary_shows_clean_samples_not_assessed(tmp_path, plink2):
     from test_sensitivity import sensitivity_config

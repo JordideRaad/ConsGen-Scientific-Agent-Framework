@@ -16,8 +16,9 @@ import numpy as np
 matplotlib.use("Agg")  # draw to files only, no window
 import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the backend)
 
+from sciagent.guards import NO_SITES  # noqa: E402
 from sciagent.pairchecks import PairFlag, PairRow  # noqa: E402
-from sciagent.samplechecks import NO_SITES, SampleFlag, SampleRow  # noqa: E402
+from sciagent.samplechecks import SampleFlag, SampleRow  # noqa: E402
 
 SURFACE = "#fcfcfb"
 SERIES = "#2a78d6"
@@ -90,9 +91,12 @@ def heterozygosity_figure(
         len(groups), "Excess homozygosity (F_HOM) against missingness, per sampling group"
     )
     if not groups:
-        no_sites = any(r.het_status == NO_SITES for r in rows)
+        site_status = next(
+            (r.het_status for r in rows if r.het_status.startswith(("too few", NO_SITES))), None
+        )
         _message(
-            axes[0], "No retained sites" if no_sites else "No sampling group could be assessed"
+            axes[0],
+            site_status.capitalize() if site_status else "No sampling group could be assessed",
         )
     for ax, group in zip(axes, groups, strict=False):
         mine = [r for r in rows if r.group == group and r.het_f is not None]

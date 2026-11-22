@@ -25,6 +25,7 @@ king_third_degree_min = 0.0442    # T9
 min_replicate_concordance = 0.95  # T10: share of identical non-missing genotypes for "same individual"
 extreme_kinship_median = -0.05    # T11: flag samples whose median kinship to all others is below this
 min_group_size = 5                # T12: sampling groups with fewer individuals are "too small to assess"
+min_retained_sites = 1000        # T13: fewer retained sites -> sample and pair checks "too few sites to assess" (PARAMETER, director, 2026-11-22)
 
 [sample_sheet]
 expected_sampling_groups = ["group1", "group2", "group3"]

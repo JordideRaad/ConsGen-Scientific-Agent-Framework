@@ -311,6 +311,11 @@ def _summary_md(
             + " |"
         )
         lines.append(
+            f"| Clean samples not assessed | {baseline.clean.not_assessed_samples} | "
+            + " | ".join(str(v.clean.not_assessed_samples) for v in group)
+            + " |"
+        )
+        lines.append(
             f"| Clean findings / needs review | {baseline.clean.findings} / "
             f"{baseline.clean.needs_review} | "
             + " | ".join(f"{v.clean.findings} / {v.clean.needs_review}" for v in group)

@@ -24,6 +24,7 @@ from pathlib import Path
 
 from sciagent.config import load_config
 from sciagent.errors import QcInputError
+from sciagent.guards import too_few_sites
 from sciagent.plantederrors import PLANTED_TYPES
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import git_state, now, sha256
@@ -46,12 +47,15 @@ class CaseResult:
     caught: int = 0
     other_reason: int = 0
     missed: int = 0
+    # The checks could not run (too few retained sites, T13): counted in the denominator,
+    # so a run that could assess nothing cannot look perfect (DECISION, director, 2026-11-22).
+    not_assessed: int = 0
     details: list[dict] = field(default_factory=list)  # one entry per planted error
 
     @property
     def catch_rate(self) -> float | None:
         """Share of planted errors caught by the expected check; None if none was scored."""
-        scored = self.caught + self.other_reason + self.missed
+        scored = self.caught + self.other_reason + self.missed + self.not_assessed
         return self.caught / scored if scored else None
 
 
@@ -63,6 +67,8 @@ class CleanResult:
         flags and pair findings / pair flags of kind "needs review").
     samples / flagged_samples: samples in all clean datasets, and how many of them have at
         least one false-positive flag (a sample with two flags counts once).
+    not_assessed_samples: samples in clean datasets where the sample and pair checks could
+        not run (too few retained sites, T13), so a share of 0 cannot hide them.
     explained: flags the truth explains (not false positives), listed for inspection.
     flags: every false-positive flag with its seed.
     """
@@ -72,6 +78,7 @@ class CleanResult:
     needs_review: int = 0
     samples: int = 0
     flagged_samples: int = 0
+    not_assessed_samples: int = 0  # in datasets where the checks could not run (T13)
     explained: list[dict] = field(default_factory=list)
     flags: list[dict] = field(default_factory=list)
 
@@ -200,6 +207,7 @@ def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path) -> dict:
     """Run the QC on a simulated dataset. Returns the planted errors (read fresh from the
     truth file), the number of samples and every flag the QC raised, in a compact form."""
     qc = run_qc(sim.vcf, sim.sample_sheet, qc_config, out_dir)
+    checks_assessed = too_few_sites(qc.variant_qc.n_retained, load_config(qc_config)) is None
     truth = json.loads(sim.truth.read_text(encoding="utf-8"))
     flags = [
         {"source": "sample sheet", "kind": "finding", "check": f.problem, "samples": f.samples}
@@ -224,7 +232,12 @@ def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path) -> dict:
     for error in planted:  # paralog sites: which filter removed each planted site
         if "site_rows" in error:
             error["removed_by"] = [qc.variant_qc.removed_by[row] for row in error["site_rows"]]
-    return {"planted": planted, "samples": len(qc.sample_missingness), "flags": flags}
+    return {
+        "planted": planted,
+        "samples": len(qc.sample_missingness),
+        "flags": flags,
+        "checks_assessed": checks_assessed,
+    }
 
 
 def _run_dataset(task: dict) -> dict:
@@ -359,6 +372,12 @@ SCORERS = {
 }
 
 
+# Planted errors scored from the sample-sheet or variant QC, which run however few sites
+# remain; every other type needs the sample or pair checks (ticket 14).
+def _needs_sample_or_pair_checks(error_type: str) -> bool:
+    return not error_type.startswith("sheet error: ") and error_type != "paralog sites"
+
+
 def _scorer_for(error_type: str):
     if error_type.startswith("sheet error: "):
         return _score_sheet_error
@@ -379,6 +398,8 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
         if outcome["case"] is None:  # a clean dataset: no planted errors
             clean.datasets += 1
             clean.samples += outcome["samples"]
+            if not outcome.get("checks_assessed", True):
+                clean.not_assessed_samples += outcome["samples"]
             flagged = set()
             for flag in outcome["flags"]:
                 entry = {"seed": outcome["seed"], **flag}
@@ -398,9 +419,14 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
             # Count the verdicts per row (the case, or case and sub-row such as "(linked)").
             per_row: dict[str, dict[str, int]] = {}
             scored_samples: dict[str, list[str]] = {}
+            unassessable = not outcome.get("checks_assessed", True) and (
+                _needs_sample_or_pair_checks(error["type"])
+            )
             for item in _scorer_for(error["type"])(error, outcome["flags"]):
-                suffix, verdict = item[0], item[1]
-                counts = per_row.setdefault(suffix, {"caught": 0, "other reason": 0, "missed": 0})
+                suffix, verdict = item[0], "not assessed" if unassessable else item[1]
+                counts = per_row.setdefault(
+                    suffix, {"caught": 0, "other reason": 0, "missed": 0, "not assessed": 0}
+                )
                 counts[verdict] += 1
                 # A per-sample scorer names the sample it scored; others score all of them.
                 scored_samples.setdefault(suffix, []).extend(item[2] if len(item) > 2 else [])
@@ -411,6 +437,7 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
                 row.caught += counts["caught"]
                 row.other_reason += counts["other reason"]
                 row.missed += counts["missed"]
+                row.not_assessed += counts["not assessed"]
                 detail = {
                     "seed": outcome["seed"],
                     "type": error["type"],
@@ -421,6 +448,7 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
                 detail["caught"] = counts["caught"]
                 detail["other_reason"] = counts["other reason"]
                 detail["missed"] = counts["missed"]
+                detail["not_assessed"] = counts["not assessed"]
                 row.details.append(detail)
         for key in rows_in_dataset or {(outcome["case"], "")}:
             results[key].datasets += 1
@@ -431,7 +459,9 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
     shown = {
         key: row
         for key, row in results.items()
-        if key[1] or key[0] not in split_cases or row.caught + row.other_reason + row.missed
+        if key[1]
+        or key[0] not in split_cases
+        or row.caught + row.other_reason + row.missed + row.not_assessed
     }
     # Rows in config order; within a case, sub-rows in alphabetical order (a fixed order).
     case_order = {c["name"]: i for i, c in enumerate(cases)}
@@ -446,7 +476,9 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
         "",
         f"Seeds: {provenance['seeds']}. Each case: one simulated dataset per seed with the planted "
         "error(s), then the QC run. Scoring (DECISION G-Q15): caught = the expected check flags "
-        "the planted sample(s); other reason = only other checks flag them; missed = neither.",
+        "the planted sample(s); other reason = only other checks flag them; missed = neither; "
+        "not assessed = the sample and pair checks could not run (too few retained sites, T13), "
+        "counted as not caught (DECISION, director, 2026-11-22).",
         "",
         "How to read the rows: a swap between groups is scored per swapped sample, split by "
         "whether its DNA can be linked back to its true group (a replicate or a first- or "
@@ -458,13 +490,14 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
         "datasets that contributed to a row, so the sub-rows of one case can add up to more "
         "than the number of seeds.",
         "",
-        "| Case | Datasets | Caught | Other reason | Missed | Catch rate |",
-        "|---|---|---|---|---|---|",
+        "| Case | Datasets | Caught | Other reason | Missed | Not assessed | Catch rate |",
+        "|---|---|---|---|---|---|---|",
     ]
     for c in cases:
         rate = "-" if c.catch_rate is None else f"{c.catch_rate:.2f}"
         lines.append(
-            f"| {c.name} | {c.datasets} | {c.caught} | {c.other_reason} | {c.missed} | {rate} |"
+            f"| {c.name} | {c.datasets} | {c.caught} | {c.other_reason} | {c.missed} | "
+            f"{c.not_assessed} | {rate} |"
         )
     per_dataset = clean.datasets or 1
     share = clean.flagged_samples / clean.samples if clean.samples else 0.0
@@ -486,6 +519,9 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
         f"{clean.flagged_samples} of {clean.samples} ({share:.1%}) |",
         "",
         f"Flags explained by the truth (not counted): {len(clean.explained)}.",
+        "",
+        f"{clean.not_assessed_samples} of {clean.samples} clean samples could not be assessed "
+        "(too few retained sites, T13); they cannot have a flag, so they lower the share.",
         "",
         "Provenance (configs with checksums, software versions, git commit) is in the JSON file "
         "with the same name.",

@@ -1,4 +1,4 @@
-"""Load and check the QC config file (TOML) that holds the thresholds T1 to T12 (and the
+"""Load and check the QC config file (TOML) that holds the thresholds T1 to T13 (and the
 optional floor on the scaled MAD for T8)."""
 
 import math
@@ -26,6 +26,7 @@ THRESHOLD_TYPES = {
     "min_replicate_concordance": float,  # T10
     "extreme_kinship_median": float,  # T11
     "min_group_size": int,  # T12
+    "min_retained_sites": int,  # T13
 }
 
 # The T-number of each threshold in the spec's threshold table, used in reports.
@@ -46,6 +47,7 @@ THRESHOLD_LABELS = {
     "min_replicate_concordance": "T10",
     "extreme_kinship_median": "T11",
     "min_group_size": "T12",
+    "min_retained_sites": "T13",
 }
 
 # The range of values each threshold can possibly take (not a recommended range): a value
@@ -68,6 +70,7 @@ THRESHOLD_RANGES = {
     "min_replicate_concordance": (0, 1),  # a share of genotypes
     "extreme_kinship_median": (-1, 0.5),  # KING-robust kinship can be negative
     "min_group_size": (1, None),  # a number of individuals (replicates count once)
+    "min_retained_sites": (1, None),  # a number of sites
 }
 
 
