@@ -250,10 +250,8 @@ def test_every_planted_error_type_is_scored(tmp_path, plink2):
 
 
 # --- Director decisions 2026-11-22 and ticket 12 review fixes --------------------------------
-DECIDED = pytest.mark.xfail(strict=True, reason="ticket 12 decisions not implemented yet")
 
 
-@DECIDED
 def test_the_control_is_split_by_link_and_scored_with_the_swap_checks(tmp_path, plink2):
     case = '[[case]]\nname = "within"\nplanted = { swap_within_group = true }\n'
 
@@ -264,7 +262,6 @@ def test_the_control_is_split_by_link_and_scored_with_the_swap_checks(tmp_path, 
     assert sum(c.caught + c.other_reason + c.missed for c in result.cases) == 4
 
 
-@DECIDED
 def test_a_case_name_that_starts_another_keeps_its_own_row(tmp_path, plink2):
     cases = [
         '[[case]]\nname = "dup"\nplanted = { undeclared_duplicate = true }\n',
@@ -276,7 +273,6 @@ def test_a_case_name_that_starts_another_keeps_its_own_row(tmp_path, plink2):
     assert {c.name for c in result.cases} == {"dup", "dup again"}
 
 
-@DECIDED
 def test_paralog_details_are_one_entry_per_dataset(tmp_path, plink2):
     case = '[[case]]\nname = "paralogs"\nplanted = { paralog_sites = 20 }\n'
 

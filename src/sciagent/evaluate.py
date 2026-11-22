@@ -258,25 +258,40 @@ def _score_duplicate(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
     return [("", "other reason" if _flags_on(flags, pair) else "missed")]
 
 
+# The checks that signal a sample swap (DECISION, director, 2026-11-22, extending the spec's
+# scoring table): a replicate discordance or a duplicate finding (through a replicate of the
+# swapped DNA), relatives across sampling groups, and the extreme kinship pattern (DNA from
+# another population has negative kinship to its labelled group).
+SWAP_CHECKS = {
+    "replicate discordance",
+    "duplicate",
+    "relatives across sampling groups",
+    "extreme kinship pattern",
+}
+
+
+def _link(error: dict, sample: str) -> str:
+    """'linked' if the DNA now in this sample's column can be linked to its true group."""
+    return "linked" if error["linked_to_true_group"][sample] else "unlinked"
+
+
 def _score_swap_between(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
-    """Swap between groups, per swapped sample: a replicate discordance or a cross-group
-    relatives flag on that sample. Split by whether its DNA can be linked back to its true
-    group (DECISION, director, 2026-11-20)."""
-    expected = {"replicate discordance", "relatives across sampling groups"}
+    """Swap between groups, per swapped sample: a swap check (SWAP_CHECKS) on that sample.
+    Split by whether its DNA can be linked back to its true group (DECISION, director,
+    2026-11-20)."""
     return [
-        (
-            " (linked)" if error["linked_to_true_group"][s] else " (unlinked)",
-            _verdict(_flags_on(flags, {s}), expected),
-        )
+        (f" ({_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS))
         for s in error["samples"]
     ]
 
 
 def _score_swap_within(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
-    """Swap within a group: the known-undetectable control. Any flag on a swapped sample
-    counts as 'caught'; the expected catch rate is about 0 (DECISION G-Q10)."""
+    """Swap within a group: the control. Scored with the same swap checks and split by link
+    (DECISION, director, 2026-11-22): without a replicate or relative it should not be
+    detectable (expected about 0); through a replicate it can be."""
     return [
-        (" (control)", "caught" if _flags_on(flags, {s}) else "missed") for s in error["samples"]
+        (f" (control, {_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS))
+        for s in error["samples"]
     ]
 
 
@@ -301,8 +316,9 @@ SHEET_FINDING_FOR = {
 
 
 def _score_sheet_error(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
-    """Sample-sheet error: its matching sheet finding. An empty sample_id names no sample,
-    so for that error any 'empty sample_id' finding counts (only one is planted)."""
+    """Sample-sheet error: its matching sheet finding. ASSUMPTION: an empty sample_id names
+    no sample, so for that error any 'empty sample_id' finding counts (only one is planted
+    per dataset, and clean datasets never show one)."""
     kind = error["type"].split(": ", 1)[1]
     problem, sample = SHEET_FINDING_FOR[kind], error["samples"][0]
     for f in flags:
@@ -313,8 +329,9 @@ def _score_sheet_error(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
 
 def _score_paralogs(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
     """Paralog sites, per planted site: caught if removed by heterozygote excess (T5) or
-    maximum mean depth (T2), other reason if removed by another filter, missed if kept
-    (spec: the share of planted paralog sites removed by T2 or T5)."""
+    maximum mean depth (T2) (spec: the share of planted paralog sites removed by T2 or T5).
+    ASSUMPTION: a site removed by another filter (call rate, MAF) counts as 'other reason',
+    and a kept site as 'missed'."""
     expected = {"heterozygote excess", "maximum mean depth"}
     return [
         ("", "caught" if reason in expected else ("other reason" if reason else "missed"))
@@ -344,8 +361,10 @@ def _scorer_for(error_type: str):
 
 def _score(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], CleanResult]:
     """Score every planted error of every case, and count the clean-data false positives."""
-    # One row per case, or per case and sub-row (for example "swap between groups (linked)").
-    results: dict[str, CaseResult] = {c["name"]: CaseResult(c["name"]) for c in cases}
+    # One row per (case, sub-row suffix); suffix "" is the case's own row.
+    results: dict[tuple[str, str], CaseResult] = {
+        (c["name"], ""): CaseResult(c["name"]) for c in cases
+    }
     clean = CleanResult()
     for outcome in sorted(outcomes, key=lambda o: (o["case"] or "", o["seed"])):
         if outcome["case"] is None:  # a clean dataset: no planted errors
@@ -367,34 +386,39 @@ def _score(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], C
             continue
         rows_in_dataset = set()
         for error in outcome["planted"]:
+            # Count the verdicts per row (the case, or case and sub-row such as "(linked)").
+            per_row: dict[str, dict[str, int]] = {}
             for suffix, verdict in _scorer_for(error["type"])(error, outcome["flags"]):
-                row_name = outcome["case"] + suffix
-                row = results.setdefault(row_name, CaseResult(row_name))
-                rows_in_dataset.add(row_name)
-                if verdict == "caught":
-                    row.caught += 1
-                elif verdict == "other reason":
-                    row.other_reason += 1
-                else:
-                    row.missed += 1
-                row.details.append(
-                    {
-                        "seed": outcome["seed"],
-                        "type": error["type"],
-                        "samples": error["samples"],
-                        "verdict": verdict,
-                    }
-                )
-        for row_name in rows_in_dataset or {outcome["case"]}:
-            results[row_name].datasets += 1
-    # A case that is split into sub-rows is shown by its sub-rows only.
-    split = {
-        name for name in results for c in cases if name != c["name"] and name.startswith(c["name"])
-    }
+                counts = per_row.setdefault(suffix, {"caught": 0, "other reason": 0, "missed": 0})
+                counts[verdict] += 1
+            for suffix, counts in per_row.items():
+                key = (outcome["case"], suffix)
+                row = results.setdefault(key, CaseResult(outcome["case"] + suffix))
+                rows_in_dataset.add(key)
+                row.caught += counts["caught"]
+                row.other_reason += counts["other reason"]
+                row.missed += counts["missed"]
+                detail = {
+                    "seed": outcome["seed"],
+                    "type": error["type"],
+                    "samples": error["samples"],
+                }
+                if "site_rows" in error:  # paralog sites: one entry with counts, not per site
+                    detail["sites"] = len(error["site_rows"])
+                detail["caught"] = counts["caught"]
+                detail["other_reason"] = counts["other reason"]
+                detail["missed"] = counts["missed"]
+                row.details.append(detail)
+        for key in rows_in_dataset or {(outcome["case"], "")}:
+            results[key].datasets += 1
+    # A case split into sub-rows is shown by its sub-rows only; its own row stays when it has
+    # scored items or when the case has no sub-rows. Rows are keyed by (case, sub-row), so a
+    # case name that starts another case's name cannot be mistaken for it.
+    split_cases = {case for case, suffix in results if suffix}
     rows = [
         row
-        for name, row in results.items()
-        if name in split or not any(other.startswith(name) and other != name for other in split)
+        for (case, suffix), row in results.items()
+        if suffix or case not in split_cases or row.caught + row.other_reason + row.missed
     ]
     return rows, clean
 
@@ -413,7 +437,9 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
         "whether its DNA can be linked back to its true group (a replicate or a first- or "
         "second-degree relative there). The swap within a group is the control: it should not "
         "be detectable, so its catch rate should be about 0. Paralog sites are scored per "
-        "planted site: caught = removed by heterozygote excess (T5) or maximum depth (T2).",
+        "planted site: caught = removed by heterozygote excess (T5) or maximum depth (T2). "
+        "Swap checks (DECISION, director, 2026-11-22): replicate discordance, duplicate, "
+        "relatives across sampling groups, extreme kinship pattern.",
         "",
         "| Case | Datasets | Caught | Other reason | Missed | Catch rate |",
         "|---|---|---|---|---|---|",
