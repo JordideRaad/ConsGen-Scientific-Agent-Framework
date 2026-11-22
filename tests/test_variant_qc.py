@@ -328,3 +328,14 @@ def test_work_folder_keeps_plink_logs_but_not_the_vcf_copy(tmp_path, plink2):
     work = result.variant_qc.filtered_vcf.parent / (result.report_path.stem + "_work")
     assert any(work.glob("*.log"))
     assert not any(work.glob("*.vcf"))
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 12: per-site filter not recorded yet")
+def test_each_site_records_the_filter_that_removed_it(tmp_path, plink2):
+    # Ticket 12 scores planted paralog sites by the filter that removed them.
+    sites = [("A", "G", mixed(10)), ("A", "G,T", mixed(10)), ("A", "G", [HET] + [HOM_REF] * 9)]
+    vcf, sheet, _ = make_dataset(tmp_path, sites, [("g", 10)])
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.variant_qc.removed_by == ["", "not a biallelic SNP", "minor allele frequency"]
