@@ -238,7 +238,6 @@ def test_a_low_depth_exactly_20_percent_below_the_mean_is_allowed(tmp_path):
     assert _planted(truth, "low depth")[0]["mean_depth"] == 12.0
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 12 review fix: label route not counted yet")
 def test_a_swapped_samples_own_replicate_also_links_it(tmp_path):
     # Every individual has a replicate. A swapped sample's own replicate (same individual,
     # its own DNA) will disagree with the swapped column: a replicate discordance. That is a

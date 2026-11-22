@@ -284,7 +284,6 @@ def test_paralog_details_are_one_entry_per_dataset(tmp_path, plink2):
     assert detail["caught"] + detail["other_reason"] + detail["missed"] == 20
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 12 review fix: row order and per-sample details")
 def test_rows_follow_the_config_order_and_swap_details_name_one_sample(tmp_path, plink2):
     cases = [
         '[[case]]\nname = "swap"\nplanted = { swap_between_groups = true }\n',

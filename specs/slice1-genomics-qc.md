@@ -353,7 +353,7 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
   |---|---|
   | Undeclared duplicate | Duplicate finding |
   | Swap between groups | A swap check on a swapped sample: replicate discordance, duplicate, relatives across sampling groups or extreme kinship pattern (DECISION, director, 2026-11-22) |
-  | Swap within a group | Control: the same swap checks, split by link; about 0 expected without a replicate or relative (DECISION, director, 2026-11-22) |
+  | Swap within a group | Control: the same swap checks, split by link; about 0 expected when neither the label's individual nor the swapped DNA has an untouched replicate or close relative (DECISION, director, 2026-11-22) |
   | Contamination | Heterozygosity outlier |
   | Low-depth sample | Sample missingness flag |
   | Sample-sheet errors | The matching sample-sheet finding |

@@ -227,15 +227,19 @@ def finalise_links(planted: list[dict], samples: list[dict], relationships: list
     """For each swapped sample, record which samples can link the DNA now in its column to
     that DNA's true group (linked_via) and whether there is any (linked_to_true_group).
 
-    DECISION (spec, Eval scoring; director, 2026-11-20): a link is another sample of the
-    same individual (a replicate) or a sample of a first- or second-degree relative. A link
-    counts only through a sample that no planted error touched: a swapped, removed or
-    relabelled sample cannot vouch for anything. Run after all errors are planted.
+    DECISION (spec, Eval scoring; director, 2026-11-20): a link is a replicate or a
+    first- or second-degree relative. Two routes count: another sample of the individual
+    whose DNA is now in the column, or of that DNA's close relatives (they match the column);
+    and another sample of the individual the column is labelled as (its replicate disagrees
+    with the column). A link counts only through a sample that no planted error touched: a
+    swapped, removed or relabelled sample cannot vouch for anything. Run after all errors.
     """
     touched = {s for error in planted for s in error["samples"]}
     samples_of: dict[str, list[str]] = {}
+    label_of: dict[str, str] = {}
     for s in samples:
         samples_of.setdefault(s["individual_id"], []).append(s["sample_id"])
+        label_of[s["sample_id"]] = s["individual_id"]
     for error in planted:
         if "dna_of" not in error:
             continue
@@ -246,10 +250,11 @@ def finalise_links(planted: list[dict], samples: list[dict], relationships: list
                 for r in relationships
                 if r["relation"] in CLOSE_RELATIONS and individual in (r["a"], r["b"])
             ]
-            candidates = list(samples_of.get(individual, []))
+            candidates = list(samples_of.get(individual, []))  # the DNA's replicates
             for relative in relatives:
-                candidates += samples_of.get(relative, [])
-            via = sorted(s for s in candidates if s not in touched)
+                candidates += samples_of.get(relative, [])  # the DNA's close relatives
+            candidates += samples_of.get(label_of.get(sample, ""), [])  # the label's replicates
+            via = sorted({s for s in candidates if s not in touched and s != sample})
             error["linked_via"][sample] = via
             error["linked_to_true_group"][sample] = bool(via)
 

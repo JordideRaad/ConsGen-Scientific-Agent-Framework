@@ -280,7 +280,7 @@ def _score_swap_between(error: dict, flags: list[dict]) -> list[tuple[str, str]]
     Split by whether its DNA can be linked back to its true group (DECISION, director,
     2026-11-20)."""
     return [
-        (f" ({_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS))
+        (f" ({_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS), [s])
         for s in error["samples"]
     ]
 
@@ -290,7 +290,7 @@ def _score_swap_within(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
     (DECISION, director, 2026-11-22): without a replicate or relative it should not be
     detectable (expected about 0); through a replicate it can be."""
     return [
-        (f" (control, {_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS))
+        (f" (control, {_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS), [s])
         for s in error["samples"]
     ]
 
@@ -388,9 +388,13 @@ def _score(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], C
         for error in outcome["planted"]:
             # Count the verdicts per row (the case, or case and sub-row such as "(linked)").
             per_row: dict[str, dict[str, int]] = {}
-            for suffix, verdict in _scorer_for(error["type"])(error, outcome["flags"]):
+            scored_samples: dict[str, list[str]] = {}
+            for item in _scorer_for(error["type"])(error, outcome["flags"]):
+                suffix, verdict = item[0], item[1]
                 counts = per_row.setdefault(suffix, {"caught": 0, "other reason": 0, "missed": 0})
                 counts[verdict] += 1
+                # A per-sample scorer names the sample it scored; others score all of them.
+                scored_samples.setdefault(suffix, []).extend(item[2] if len(item) > 2 else [])
             for suffix, counts in per_row.items():
                 key = (outcome["case"], suffix)
                 row = results.setdefault(key, CaseResult(outcome["case"] + suffix))
@@ -401,7 +405,7 @@ def _score(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], C
                 detail = {
                     "seed": outcome["seed"],
                     "type": error["type"],
-                    "samples": error["samples"],
+                    "samples": scored_samples[suffix] or error["samples"],
                 }
                 if "site_rows" in error:  # paralog sites: one entry with counts, not per site
                     detail["sites"] = len(error["site_rows"])
@@ -415,11 +419,14 @@ def _score(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], C
     # scored items or when the case has no sub-rows. Rows are keyed by (case, sub-row), so a
     # case name that starts another case's name cannot be mistaken for it.
     split_cases = {case for case, suffix in results if suffix}
-    rows = [
-        row
-        for (case, suffix), row in results.items()
-        if suffix or case not in split_cases or row.caught + row.other_reason + row.missed
-    ]
+    shown = {
+        key: row
+        for key, row in results.items()
+        if key[1] or key[0] not in split_cases or row.caught + row.other_reason + row.missed
+    }
+    # Rows in config order; within a case, sub-rows in alphabetical order (a fixed order).
+    case_order = {c["name"]: i for i, c in enumerate(cases)}
+    rows = [shown[key] for key in sorted(shown, key=lambda k: (case_order[k[0]], k[1]))]
     return rows, clean
 
 
@@ -432,14 +439,15 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
         "error(s), then the QC run. Scoring (DECISION G-Q15): caught = the expected check flags "
         "the planted sample(s); other reason = only other checks flag them; missed = neither.",
         "",
-        "",
         "How to read the rows: a swap between groups is scored per swapped sample, split by "
         "whether its DNA can be linked back to its true group (a replicate or a first- or "
         "second-degree relative there). The swap within a group is the control: it should not "
         "be detectable, so its catch rate should be about 0. Paralog sites are scored per "
         "planted site: caught = removed by heterozygote excess (T5) or maximum depth (T2). "
         "Swap checks (DECISION, director, 2026-11-22): replicate discordance, duplicate, "
-        "relatives across sampling groups, extreme kinship pattern.",
+        "relatives across sampling groups, extreme kinship pattern. 'Datasets' counts the "
+        "datasets that contributed to a row, so the sub-rows of one case can add up to more "
+        "than the number of seeds.",
         "",
         "| Case | Datasets | Caught | Other reason | Missed | Catch rate |",
         "|---|---|---|---|---|---|",
