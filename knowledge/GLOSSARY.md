@@ -85,9 +85,9 @@ Entry format:
 **Source:** PLINK 2 `--het` (method-of-moments F; Purcell et al. 2007, Am J Hum Genet 81:559). Name as in Keller, Visscher & Goddard 2011 (Genetics 189:237), cited from memory and still to be verified. Name and definition: DECISION (director, 2026-11-21).
 
 ### Heterozygosity outlier
-**Definition:** A sample whose F_HOM lies outside median ± T8 × scaled MAD (MAD × 1.4826) of its sampling group, where the median and MAD come from one sample per individual. Flagged in both directions: below the range (more heterozygous, for example a contaminated library) or above it (less heterozygous, for example an inbred individual or one from another population). A flag, not a conclusion.
+**Definition:** A sample whose F_HOM lies outside median ± T8 × scaled MAD (MAD × 1.4826) of its sampling group, where the median and MAD come from one sample per individual. If a floor is set, the scaled MAD used is at least that floor (PARAMETER, director, 2026-11-22). Flagged in both directions: below the range (more heterozygous, for example a contaminated library) or above it (less heterozygous, for example an inbred individual or one from another population). A flag, not a conclusion.
 **Not to be confused with:** Heterozygote excess, which is a property of a site, not of a sample.
-**Source:** Leys et al. 2013 for the scaled MAD. DECISION (director, 2026-11-21).
+**Source:** Leys et al. 2013 for the scaled MAD. DECISION (director, 2026-11-21); floor approved by the director, 2026-11-22.
 
 ### Sample missingness
 **Definition:** For one sample, the share of sites where its genotype is missing after the depth mask (genotypes with DP below T1, or without DP, count as missing). Computed on all biallelic SNPs for leaving samples out of site statistics (T6), and on the retained sites for the missingness flag (T7).
@@ -118,3 +118,18 @@ Entry format:
 **Definition:** Two samples whose DNA was exchanged (for example two tubes swapped in the lab): the VCF column labelled with one sample holds the other's genotypes, while the sample sheet still describes the labels. A swap is detectable only through a link to the DNA's true individual: a replicate of that individual, or a first- or second-degree relative in its true sampling group. A swap within a sampling group without such links is not detectable without a pedigree (Slice 2).
 **Not to be confused with:** Duplicate (one individual under two IDs); a sample-sheet error (the sheet itself is wrong, the DNA is not exchanged).
 **Source:** DECISION G-Q10 (planted errors) and director, 2026-11-20 (scoring by link). Approved by the director, 2026-11-22.
+
+### Catch rate
+**Definition:** In the eval, the share of planted errors of one type that the check expected for that type flags. Errors flagged only by other checks ("other reason") and errors not flagged at all ("missed") do not count as caught.
+**Not to be confused with:** False-positive share (flags on clean data); a sensitivity in the diagnostic-test sense, which assumes a real-world prevalence the simulation does not have.
+**Source:** DECISION G-Q15. Approved by the director, 2026-11-22.
+
+### False-positive share
+**Definition:** In the eval, the share of samples in the clean datasets (no planted errors) that have at least one flag the truth does not explain. A sample with more than one flag counts once.
+**Not to be confused with:** The number of false-positive flags (one sample can have several); a false-positive rate per test.
+**Source:** DECISION (director, 2026-11-22). Approved by the director, 2026-11-22.
+
+### Variant (sensitivity analysis)
+**Definition:** A run of the sensitivity analysis with exactly one threshold changed from its baseline value; all other thresholds and the datasets stay the same.
+**Not to be confused with:** A genetic variant (a site in the VCF).
+**Source:** DECISION G-Q13, G-Q17. Approved by the director, 2026-11-22.

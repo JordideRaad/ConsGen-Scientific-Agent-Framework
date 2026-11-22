@@ -7,8 +7,10 @@ the details with provenance (`.json`: configs with checksums, software versions,
 |---|---|
 | [`config_20261122T124834`](config_20261122T124834.md) | **Current.** Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Notes below. |
 | [`config_20261122T110027`](config_20261122T110027.md) | Ticket 05 tracer run (undeclared duplicate only). Kept for history. |
+| [`sensitivity_20261122T151308`](sensitivity_20261122T151308.md) | Ticket 13: sensitivity analysis (T1, T4, T5, T8, T11 halved and doubled; T8 floor), git commit `fec7f71`, clean tree. Approved by the director, 2026-11-22. Notes at the end of this file. |
 
-Run the eval with `sciagent eval --config evals/config.toml`.
+Run the eval with `sciagent eval --config evals/config.toml` and the sensitivity analysis with
+`sciagent sensitivity --config evals/sensitivity.toml`.
 
 **Status: approved by the director, 2026-11-22.** These are measurements, not decisions.
 
@@ -114,3 +116,55 @@ truth:
 - Performance on real data, or on populations with weaker structure than the simulation.
 - How sensitive the results are to the thresholds. That is ticket 13.
 - Swaps within a group detected through pedigree relatives. That is Slice 2.
+
+## Notes on the sensitivity analysis (ticket 13)
+
+**Status: approved by the director, 2026-11-22; no threshold changed.** The run changes one threshold at a time over the same
+100 datasets as the ticket 12 eval (1,300 QC runs). Its baseline reproduces the ticket 12
+results exactly (for example, 30 of 790 clean samples flagged, contamination 10% at 7/10),
+so the two runs score the same data in the same way. **Checked.**
+
+### What the results show
+
+- **T1 doubled (10) breaks the QC, it does not tune it.** With mean depth 15 (negative
+  binomial, size 5), DP < 10 is common, so most genotypes become missing. The site call rate
+  filter (T3, 0.90) then removes 9,996 or more of the 10,000 sites, leaving 0 to 2 sites per
+  dataset (baseline: about 6,200). On so few sites, nearly every pair looks like a duplicate
+  (967 duplicate findings on clean data) and 75% of clean samples are flagged. The catch
+  rates in that column are artefacts, including the control's rise to 0.64. **Checked**
+  (retained sites in every clean dataset).
+  - This is also an interaction: T1 doubled is really T1 together with T3. A one-at-a-time
+    analysis cannot separate them.
+  - The QC report gave the number of retained sites, but it did not warn that 0 to 2 sites
+    are too few to check anything. See "Needs your decision" in the status report.
+- **T1 halved (3):** low depth 8 drops from 10/10 to 0/10. Low depth is only detected
+  through T1: genotypes with DP below T1 become missing, which raises sample missingness
+  above T7. At depth 8, DP < 3 is rare. So the low-depth catch rate is a property of T1, not
+  a separate check. **Checked** (2 of the misses were flagged for another reason, 8 not at
+  all).
+- **T8 is a clear trade-off for contamination 10%:**
+  - At 1.5, contamination 10% is caught 9/10, but 16% of clean samples are flagged (116
+    heterozygosity findings).
+  - At 6, contamination 10% is caught 0/10, and there are no heterozygosity findings on clean
+    data. 2.5% of clean samples are flagged, all of them by the extreme kinship pattern.
+  - Contamination 30% stays at 10/10 at both values.
+- **T11 is a clear trade-off for swaps between groups:**
+  - At −0.025, 33% of clean samples are flagged (251 needs-review flags).
+  - At −0.10, the false-positive share falls to 1.8%, but unlinked swaps drop from 13/13 to
+    6/13 and linked swaps to 6/7.
+  - The control rows also move at −0.025 (linked 0.44 to 0.89, unlinked 0 to 0.27). This is
+    an artefact of a looser threshold: more samples get flagged, not real detection. It is
+    why the control is left out of the ranking.
+- **T4, T5 and the T8 floor have hardly any effect** (all changes 0.01 or less):
+  - The floor of 0.020 lowers the heterozygosity findings on clean data from 14 to 9 and
+    costs no catch.
+  - T5 doubled removes 1% more paralog sites.
+
+### Limitations
+
+- These results come from one simulation design (clear structure between groups, mean depth 15).
+  The ranking is likely to change with other depth or structure.
+- One at a time: interactions (T1 with T3, T8 with its floor) are not tested.
+- The ranking orders thresholds by their single largest change, so a collapse (T1 = 10)
+  ranks first even though it is an artefact. Read the per-threshold tables, not only the
+  ranking.

@@ -13,6 +13,7 @@ het_excess_p = 0.001              # T5: drop sites with heterozygote excess (mid
 lax_sample_missingness = 0.50     # T6: samples above this are left out of site statistics (still checked)
 max_sample_missingness = 0.20     # T7: flag samples with missingness above this
 het_outlier_mads = 3.0            # T8: flag heterozygosity outside median +/- this many MADs within the sampling group
+het_outlier_min_scaled_mad = 0.0  # T8 floor: smallest scaled MAD used for the range; 0 = no floor (PARAMETER, director, 2026-11-22)
 king_duplicate_min = 0.354        # T9: KING degree bins (Manichaikul et al. 2010, STANDARD)
 king_first_degree_min = 0.177     # T9
 king_second_degree_min = 0.0884   # T9

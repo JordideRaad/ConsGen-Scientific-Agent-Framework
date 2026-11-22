@@ -265,7 +265,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T5 | Heterozygote excess per sampling group (exact test, mid-p) | p < 0.001 in any group | ASSUMPTION. Paralog filtering via heterozygote excess: O'Leary et al. 2018; McKinney et al. 2017 (Mol Ecol Resour 17:656) |
 | T6 | Lax sample missingness: excluded from site statistics only | > 0.50 | ASSUMPTION |
 | T7 | Sample missingness flag | > 0.20 | Anderson et al. 2010 (Nat Protoc 5:1564); Marees et al. 2018 (Int J Methods Psychiatr Res 27:e1608) |
-| T8 | Heterozygosity outlier, within the sampling group | outside median ± 3 scaled MAD (MAD × 1.4826) | Robust version of the ± 3 SD rule in Anderson et al. 2010 and Marees et al. 2018; scaled MAD: Leys et al. 2013 (DECISION, director, 2026-11-21). ASSUMPTION for the value 3 |
+| T8 | Heterozygosity outlier, within the sampling group | outside median ± 3 scaled MAD (MAD × 1.4826) | Robust version of the ± 3 SD rule in Anderson et al. 2010 and Marees et al. 2018; scaled MAD: Leys et al. 2013 (DECISION, director, 2026-11-21). ASSUMPTION for the value 3. Optional floor on the scaled MAD (`het_outlier_min_scaled_mad`, default 0 = no floor): PARAMETER (DECISION, director, 2026-11-22) |
 | T9 | KING degree bins | 0.354 / 0.177 / 0.0884 / 0.0442 | Manichaikul et al. 2010 (Bioinformatics 26:2867). STANDARD |
 | T10 | Replicate concordance: share of identical non-missing genotypes | ≥ 0.95 counts as the same individual | ASSUMPTION; used together with KING |
 | T11 | Extreme kinship pattern: median kinship to the site-statistic samples of the same sampling group (declared replicates left out; DECISION, director, 2026-11-21) | < −0.05 | ASSUMPTION; weakest value, no published basis |
@@ -277,7 +277,11 @@ recommends before any results are published.
 
 **Sensitivity analysis** (DECISION, G-Q13, G-Q17): T1, T4, T5, T8 and T11, one at a time,
 each halved and doubled; report the change in catch rates, false-positive rates and the
-number of flagged samples.
+number of flagged samples. Also a floor on the scaled MAD of T8 at 0.015 and 0.020
+(DECISION, director, 2026-11-22). T1 halved is 3 (for whole read depths "below 2.5" is
+"below 3"). The eval's datasets are simulated once and every variant runs on the same ones.
+The summary ranks the thresholds by their largest absolute change against the baseline in
+any catch rate or in the false-positive share (DECISION, director, 2026-11-22).
 
 ### Flags
 

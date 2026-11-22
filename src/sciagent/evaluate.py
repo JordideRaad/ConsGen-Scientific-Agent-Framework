@@ -28,7 +28,7 @@ from sciagent.plantederrors import PLANTED_TYPES
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import git_state, now, sha256
 from sciagent.qc import run_qc
-from sciagent.simulate import simulate
+from sciagent.simulate import SimResult, simulate
 
 EVAL_KEYS = {"sim_config", "qc_config", "seeds", "work_dir", "results_dir", "workers"}
 PATH_KEYS = ("sim_config", "qc_config", "work_dir", "results_dir")
@@ -151,14 +151,14 @@ def load_eval_config(path: Path) -> dict:
     return {**settings, "cases": cases, "path": Path(path)}
 
 
-def _toml_value(value) -> str:
+def toml_value(value: bool | int | float | str | list) -> str:
     """A Python value as TOML text (booleans, numbers, strings and lists of those)."""
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, str):
         return json.dumps(value)  # a JSON string is also a valid TOML string
     if isinstance(value, list):
-        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
+        return "[" + ", ".join(toml_value(v) for v in value) + "]"
     if isinstance(value, int | float):
         return repr(value)
     raise QcInputError(f"cannot write {value!r} to a simulation config")
@@ -168,8 +168,8 @@ def _write_sim_config(base: Path, planted: dict, path: Path) -> Path:
     """The base simulation config with its [planted_errors] replaced by `planted`."""
     with base.open("rb") as handle:
         simulation = tomllib.load(handle)["simulation"]
-    lines = ["[simulation]"] + [f"{k} = {_toml_value(v)}" for k, v in simulation.items()]
-    lines += ["", "[planted_errors]"] + [f"{k} = {_toml_value(v)}" for k, v in planted.items()]
+    lines = ["[simulation]"] + [f"{k} = {toml_value(v)}" for k, v in simulation.items()]
+    lines += ["", "[planted_errors]"] + [f"{k} = {toml_value(v)}" for k, v in planted.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
@@ -189,13 +189,17 @@ def _explained_by_truth(flag: dict, truth: dict) -> bool:
     return False
 
 
-def _run_dataset(task: dict) -> dict:
-    """Simulate one dataset and run the QC on it. Returns the planted errors (from the truth
-    file), the number of samples and every flag the QC raised, in a compact form."""
+def simulate_dataset(task: dict) -> SimResult:
+    """Simulate one dataset with the task's planted errors into the task's folder."""
     folder = Path(task["folder"])
     sim_config = _write_sim_config(Path(task["sim_config"]), task["planted"], folder / "sim.toml")
-    sim = simulate(sim_config, task["seed"], folder / "data")
-    qc = run_qc(sim.vcf, sim.sample_sheet, Path(task["qc_config"]), folder / "qc")
+    return simulate(sim_config, task["seed"], folder / "data")
+
+
+def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path) -> dict:
+    """Run the QC on a simulated dataset. Returns the planted errors (read fresh from the
+    truth file), the number of samples and every flag the QC raised, in a compact form."""
+    qc = run_qc(sim.vcf, sim.sample_sheet, qc_config, out_dir)
     truth = json.loads(sim.truth.read_text(encoding="utf-8"))
     flags = [
         {"source": "sample sheet", "kind": "finding", "check": f.problem, "samples": f.samples}
@@ -220,13 +224,14 @@ def _run_dataset(task: dict) -> dict:
     for error in planted:  # paralog sites: which filter removed each planted site
         if "site_rows" in error:
             error["removed_by"] = [qc.variant_qc.removed_by[row] for row in error["site_rows"]]
-    return {
-        "case": task["case"],
-        "seed": task["seed"],
-        "planted": planted,
-        "samples": len(qc.sample_missingness),
-        "flags": flags,
-    }
+    return {"planted": planted, "samples": len(qc.sample_missingness), "flags": flags}
+
+
+def _run_dataset(task: dict) -> dict:
+    """Simulate one dataset and run the QC on it (one eval task)."""
+    sim = simulate_dataset(task)
+    outcome = check_dataset(sim, Path(task["qc_config"]), Path(task["folder"]) / "qc")
+    return {"case": task["case"], "seed": task["seed"], **outcome}
 
 
 def _involves(flag: dict, samples: set[str]) -> bool:
@@ -285,12 +290,16 @@ def _score_swap_between(error: dict, flags: list[dict]) -> list[tuple[str, str]]
     ]
 
 
+# The sub-row of the within-group swap, the control (expected catch rate about 0).
+CONTROL_SUFFIX = " (control, "
+
+
 def _score_swap_within(error: dict, flags: list[dict]) -> list[tuple[str, str]]:
     """Swap within a group: the control. Scored with the same swap checks and split by link
     (DECISION, director, 2026-11-22): without a replicate or relative it should not be
     detectable (expected about 0); through a replicate it can be."""
     return [
-        (f" (control, {_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS), [s])
+        (f"{CONTROL_SUFFIX}{_link(error, s)})", _verdict(_flags_on(flags, {s}), SWAP_CHECKS), [s])
         for s in error["samples"]
     ]
 
@@ -359,7 +368,7 @@ def _scorer_for(error_type: str):
     return scorer
 
 
-def _score(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], CleanResult]:
+def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], CleanResult]:
     """Score every planted error of every case, and count the clean-data false positives."""
     # One row per (case, sub-row suffix); suffix "" is the case's own row.
     results: dict[tuple[str, str], CaseResult] = {
@@ -496,7 +505,7 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
     return "\n".join(lines) + "\n"
 
 
-def _repo_relative(path: Path) -> str:
+def repo_relative(path: Path) -> str:
     """A path relative to the current folder (the repository) when possible, else absolute."""
     resolved = Path(path).resolve()
     try:
@@ -505,7 +514,12 @@ def _repo_relative(path: Path) -> str:
         return resolved.as_posix()
 
 
-def _new_summary_stem(results_dir: Path, config_name: str, started: str) -> str:
+def file_record(path: Path) -> dict:
+    """A file's path (relative to the repository when possible) and SHA-256, for provenance."""
+    return {"path": repo_relative(path), "sha256": sha256(path)}
+
+
+def new_summary_stem(results_dir: Path, config_name: str, started: str) -> str:
     """<config>_<date>T<time>, with _2, _3, ... if that name exists: never overwrite."""
     base = f"{config_name}_{started[:19].replace(':', '').replace('-', '')}"
     stem, run = base, 2
@@ -514,17 +528,13 @@ def _new_summary_stem(results_dir: Path, config_name: str, started: str) -> str:
     return stem
 
 
-def _start_worker() -> None:
+def start_worker() -> None:
     """Runs once in each worker process: cap PLINK 2's memory there (not in the caller)."""
     os.environ.setdefault("SCIAGENT_PLINK_MEMORY_MB", WORKER_PLINK_MEMORY_MB)
 
 
-def run_eval(eval_config: Path) -> EvalResult:
-    """Run every case over every seed, plus clean datasets, and write the summary."""
-    started = now()
-    config = load_eval_config(Path(eval_config))
-    work, results_dir = Path(config["work_dir"]), Path(config["results_dir"])
-    plink2 = find_plink2()  # fail early if PLINK 2 is missing
+def dataset_tasks(config: dict, work: Path) -> list[dict]:
+    """One task per dataset: a clean dataset and one per case, for every seed."""
     tasks = []
     for seed in config["seeds"]:
         clean_folder = work / "clean" / f"seed{seed}"
@@ -541,35 +551,50 @@ def run_eval(eval_config: Path) -> EvalResult:
             )
     for task in tasks:
         task |= {"sim_config": str(config["sim_config"]), "qc_config": str(config["qc_config"])}
+    return tasks
+
+
+def software_versions(plink2: Path) -> dict:
+    """Python, package and PLINK 2 versions, for provenance."""
+    return {
+        "python": platform.python_version(),
+        "packages": {n: metadata.version(n) for n in ("sciagent", "numpy", "msprime", "tskit")},
+        "plink2": plink2_version(plink2),
+    }
+
+
+def run_eval(eval_config: Path) -> EvalResult:
+    """Run every case over every seed, plus clean datasets, and write the summary."""
+    started = now()
+    config = load_eval_config(Path(eval_config))
+    work, results_dir = Path(config["work_dir"]), Path(config["results_dir"])
+    plink2 = find_plink2()  # fail early if PLINK 2 is missing
+    tasks = dataset_tasks(config, work)
 
     if config["workers"] > 1:
-        with ProcessPoolExecutor(max_workers=config["workers"], initializer=_start_worker) as pool:
+        with ProcessPoolExecutor(max_workers=config["workers"], initializer=start_worker) as pool:
             outcomes = list(pool.map(_run_dataset, tasks))
     else:
         outcomes = [_run_dataset(task) for task in tasks]
 
-    cases, clean = _score(outcomes, config["cases"])
+    cases, clean = score_outcomes(outcomes, config["cases"])
     provenance = {
         "seeds": config["seeds"],
         "configs": {
-            role: {"path": _repo_relative(Path(p)), "sha256": sha256(Path(p))}
+            role: file_record(Path(p))
             for role, p in (
                 ("eval", config["path"]),
                 ("simulation", config["sim_config"]),
                 ("qc", config["qc_config"]),
             )
         },
-        "software": {
-            "python": platform.python_version(),
-            "packages": {n: metadata.version(n) for n in ("sciagent", "numpy", "msprime", "tskit")},
-            "plink2": plink2_version(plink2),
-        },
+        "software": software_versions(plink2),
         "git": git_state(),
         "started": started,
         "finished": now(),
     }
     results_dir.mkdir(parents=True, exist_ok=True)
-    stem = _new_summary_stem(results_dir, config["path"].stem, started)
+    stem = new_summary_stem(results_dir, config["path"].stem, started)
     summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
     summary_md.write_text(_summary_md(cases, clean, provenance), encoding="utf-8")
     record = {
