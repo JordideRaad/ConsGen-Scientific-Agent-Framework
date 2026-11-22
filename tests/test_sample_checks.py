@@ -234,3 +234,102 @@ def test_replicates_do_not_shift_the_range_that_defines_an_outlier(tmp_path, pli
 
     flagged = {f.sample for f in result.sample_checks.flags if f.check == "heterozygosity"}
     assert flagged == {"g1"} | {f"g{k}" for k in range(13, 27)}
+
+
+# --- Ticket 13: a floor on the scaled MAD (DECISION, director, 2026-11-22; PARAMETER) -----
+
+FLOOR_PENDING = pytest.mark.xfail(strict=True, reason="ticket 13: MAD floor not implemented yet")
+
+
+def run_with_floor(folder, vcf, sheet, floor):
+    """Run QC with the default thresholds plus a floor on the scaled MAD (T8)."""
+    config = folder / "floor.toml"
+    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    config.write_text(
+        text.replace("[thresholds]\n", f"[thresholds]\nhet_outlier_min_scaled_mad = {floor}\n", 1),
+        encoding="utf-8",
+    )
+    return run_qc(vcf, sheet, config, folder / "out")
+
+
+@FLOOR_PENDING
+def test_a_floor_gives_a_group_without_spread_a_range_known_answer(tmp_path, plink2):
+    # As in the no-spread test: 6 of 10 individuals have identical genotypes, so the
+    # median F is their F and the scaled MAD is 0. A fifth random individual (g7) is made
+    # homozygous everywhere. With a floor of 0.05 the range is median +/- 3 x 0.05.
+    rng = np.random.default_rng(9)
+    same = np.repeat(hwe_genotypes(rng, 1, 200, 0.4, 0.6), 6, axis=1)
+    genotypes = np.hstack([same, hwe_genotypes(rng, 4, 200, 0.4, 0.6)])
+    genotypes[:, 6] = np.where(rng.random(200) < 0.5, 0, 2)
+    vcf, sheet = write_dataset(tmp_path, [("g", 10)], genotypes)
+
+    result = run_with_floor(tmp_path, vcf, sheet, 0.05)
+
+    median = row(result, "g1").het_f
+    assert result.sample_checks.groups_assessed == ["g"]
+    assert result.sample_checks.groups_no_spread == []
+    flag = next(f for f in flags_of(result, "g7") if f.check == "heterozygosity")
+    assert flag.threshold == f"outside {median - 0.15:.3f} to {median + 0.15:.3f}"
+    assert "scaled MAD 0.000 (floor 0.050 used)" in flag.evidence
+    assert {f.sample for f in result.sample_checks.flags if f.check == "heterozygosity"} == {"g7"}
+
+
+@FLOOR_PENDING
+def test_a_floor_below_the_mad_changes_nothing(tmp_path, plink2):
+    # The floor applies only where the group's scaled MAD is smaller than it.
+    rng = np.random.default_rng(2)
+    genotypes = hwe_genotypes(rng, 20, 300)
+    genotypes[:, 0] = 1
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+
+    without = run(tmp_path / "a", *write_dataset(tmp_path / "a", [("g", 20)], genotypes))
+    floored = run_with_floor(
+        tmp_path / "b", *write_dataset(tmp_path / "b", [("g", 20)], genotypes), 0.0001
+    )
+
+    assert [(f.sample, f.threshold) for f in floored.sample_checks.flags] == [
+        (f.sample, f.threshold) for f in without.sample_checks.flags
+    ]
+    assert "floor" not in " ".join(f.evidence for f in floored.sample_checks.flags)
+
+
+@FLOOR_PENDING
+def test_a_contaminated_sample_is_still_flagged_with_the_largest_floor_tried(tmp_path, plink2):
+    # Planted error: a sample heterozygous everywhere must not be hidden by a floor of 0.02.
+    rng = np.random.default_rng(2)
+    genotypes = hwe_genotypes(rng, 20, 300)
+    genotypes[:, 0] = 1
+    vcf, sheet = write_dataset(tmp_path, [("g", 20)], genotypes)
+
+    result = run_with_floor(tmp_path, vcf, sheet, 0.02)
+
+    assert [f.check for f in flags_of(result, "g1")] == ["heterozygosity"]
+
+
+@pytest.mark.parametrize("floor", ["-0.01", "nan", "true"])
+def test_an_impossible_floor_is_refused(tmp_path, floor):
+    from sciagent.config import load_config
+    from sciagent.errors import QcInputError
+
+    config = tmp_path / "bad_floor.toml"
+    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    config.write_text(
+        text.replace("[thresholds]\n", f"[thresholds]\nhet_outlier_min_scaled_mad = {floor}\n", 1),
+        encoding="utf-8",
+    )
+    with pytest.raises(QcInputError, match="het_outlier_min_scaled_mad"):
+        load_config(config)
+
+
+@FLOOR_PENDING
+def test_without_a_floor_in_the_config_the_floor_is_zero(tmp_path):
+    from sciagent.config import load_config
+
+    lines = DEFAULT_CONFIG.read_text(encoding="utf-8").splitlines()
+    config = tmp_path / "no_floor.toml"
+    config.write_text(
+        "\n".join(x for x in lines if not x.startswith("het_outlier_min_scaled_mad")),
+        encoding="utf-8",
+    )
+    assert load_config(config)["het_outlier_min_scaled_mad"] == 0.0
