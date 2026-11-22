@@ -53,10 +53,12 @@ class SampleSheet:
 
 @dataclass
 class SheetFinding:
-    """One sample-sheet problem: what is wrong (problem) and where (detail)."""
+    """One sample-sheet problem: what is wrong (problem), where (detail, for people) and
+    which samples it concerns (samples, as data; empty when no sample ID applies)."""
 
     problem: str
     detail: str
+    samples: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -151,35 +153,38 @@ def validate_sample_sheet(
     # 1. Samples that are in only one of the two files.
     for name in vcf_samples:
         if name not in in_sheet:
-            result.findings.append(SheetFinding("in VCF, not in sample sheet", name))
+            result.findings.append(SheetFinding("in VCF, not in sample sheet", name, [name]))
     for r in records:
         if r.sample_id and r.sample_id not in vcf_set:
-            result.findings.append(SheetFinding("in sample sheet, not in VCF", r.sample_id))
+            result.findings.append(
+                SheetFinding("in sample sheet, not in VCF", r.sample_id, [r.sample_id])
+            )
 
     # 2. Empty or duplicated identifiers, and empty or invalid optional values.
     counts = Counter(r.sample_id for r in records if r.sample_id)
     for name, n in counts.items():
         if n > 1:
-            result.findings.append(SheetFinding("duplicated sample_id", name))
+            result.findings.append(SheetFinding("duplicated sample_id", name, [name]))
     for r in records:
         where = r.sample_id or f"row {r.row}"
+        about = [r.sample_id] if r.sample_id else []  # the sample, as data
         if not r.sample_id:
             result.findings.append(SheetFinding("empty sample_id", f"row {r.row}"))
         if not r.individual_id:
-            result.findings.append(SheetFinding("empty individual_id", where))
+            result.findings.append(SheetFinding("empty individual_id", where, about))
         if not r.sampling_group:
-            result.findings.append(SheetFinding("empty sampling_group", where))
+            result.findings.append(SheetFinding("empty sampling_group", where, about))
         elif expected_groups is not None and r.sampling_group not in expected_groups:
             result.findings.append(
-                SheetFinding("unknown sampling group", f"{where}: '{r.sampling_group}'")
+                SheetFinding("unknown sampling group", f"{where}: '{r.sampling_group}'", about)
             )
         if "sex" in sheet.optional_columns:
             if not r.sex:
-                result.findings.append(SheetFinding("empty sex", where))
+                result.findings.append(SheetFinding("empty sex", where, about))
             elif r.sex not in ALLOWED_SEX:
-                result.findings.append(SheetFinding("invalid sex", f"{where}: '{r.sex}'"))
+                result.findings.append(SheetFinding("invalid sex", f"{where}: '{r.sex}'", about))
         if "batch" in sheet.optional_columns and not r.batch:
-            result.findings.append(SheetFinding("empty batch", where))
+            result.findings.append(SheetFinding("empty batch", where, about))
 
     # Only rows whose sample is in the VCF, once per sample_id (a duplicated row is
     # already a finding above), are used for replicates, group sizes and summaries.
@@ -206,7 +211,9 @@ def validate_sample_sheet(
             if len(values) > 1:
                 result.findings.append(
                     SheetFinding(
-                        "replicate rows disagree", f"{individual}: {column} {', '.join(values)}"
+                        "replicate rows disagree",
+                        f"{individual}: {column} {', '.join(values)}",
+                        [r.sample_id for r in rows],
                     )
                 )
 

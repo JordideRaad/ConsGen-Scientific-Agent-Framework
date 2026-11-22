@@ -208,3 +208,12 @@ def test_without_an_expected_list_the_report_says_the_check_did_not_run(tiny_inp
     result = _run(tiny_inputs, TINY_SHEET)
 
     assert "expected sampling groups: not checked" in _section_3(result).lower()
+
+
+def test_a_sheet_finding_names_its_samples_as_data(tiny_inputs, plink2):
+    # The eval scores findings by sample: the sample is a field, not only part of the text.
+    result = _run(tiny_inputs, HEADER + "S1,I1,north,F,plate1\nS2,I2,north,M,plate1\n")
+
+    findings = result.sample_sheet.findings
+    (finding,) = [f for f in findings if f.problem == "in VCF, not in sample sheet"]
+    assert finding.samples == ["S3"]

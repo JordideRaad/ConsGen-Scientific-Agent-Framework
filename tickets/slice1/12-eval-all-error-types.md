@@ -15,4 +15,5 @@ seeds each, and the summary tables are committed and linked from the README.
 - [ ] Paralog batch: 200 planted paralog sites per dataset (2% of 10,000; PARAMETER, DECISION, director, 2026-11-22)
 - [ ] Side findings that a planted error causes by design count as expected, not as noise (an empty ID also gives "in VCF only"; an unknown group forms a one-sample group)
 - [ ] Results with provenance are committed to the eval results folder; the README links to them
+- [ ] False positives: the headline figure is the share of clean samples with at least one flag, with the per-dataset counts beside it (DECISION, director, 2026-11-22)
 - [ ] Plausibility check of the results themselves: any catch rate of exactly 0 or 1, or a false-positive rate above 0, is explained in the results notes

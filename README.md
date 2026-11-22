@@ -94,6 +94,10 @@ data/                Local data, not committed (see data/README.md)
 
 ## Evaluation approach
 
+Eval results (catch rates per planted error type, false positives on clean data, with
+provenance) are in [`evals/results/`](evals/results/); run them with
+`sciagent eval --config evals/config.toml`.
+
 | Level | Question | Method |
 |---|---|---|
 | Computational | Does the code run correctly? | Unit tests |

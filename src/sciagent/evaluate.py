@@ -1,0 +1,427 @@
+"""The eval runner (spec: Eval scoring; seam 3; tickets 11 and 12).
+
+For every case (a set of planted errors) and every seed: simulate a dataset with those
+errors, run the QC on it, and score each planted error against the truth file. The same
+seeds without planted errors give the clean datasets, whose flags are false positives
+unless the truth explains them. Writes a summary (Markdown and JSON) with provenance.
+
+Scoring (DECISION G-Q15): a planted error is
+- caught when the check expected for that error type flags the planted sample(s);
+- caught for another reason when only other checks flag them;
+- missed otherwise.
+Each dataset is run independently, so datasets can run in parallel (workers > 1).
+"""
+
+import json
+import os
+import platform
+import re
+import tomllib
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict, dataclass, field
+from importlib import metadata
+from pathlib import Path
+
+from sciagent.config import load_config
+from sciagent.errors import QcInputError
+from sciagent.plantederrors import PLANTED_TYPES
+from sciagent.plink import find_plink2, plink2_version
+from sciagent.provenance import git_state, now, sha256
+from sciagent.qc import run_qc
+from sciagent.simulate import simulate
+
+EVAL_KEYS = {"sim_config", "qc_config", "seeds", "work_dir", "results_dir", "workers"}
+PATH_KEYS = ("sim_config", "qc_config", "work_dir", "results_dir")
+# Each PLINK 2 run reserves half the RAM by default; with several datasets at once, each
+# worker caps it (an engineering setting, not an analytical one; PLINK 2's minimum is 640).
+WORKER_PLINK_MEMORY_MB = "700"
+
+
+@dataclass
+class CaseResult:
+    """How often one case's planted errors were caught, over all its datasets (seeds)."""
+
+    name: str
+    datasets: int = 0
+    caught: int = 0
+    other_reason: int = 0
+    missed: int = 0
+    details: list[dict] = field(default_factory=list)  # one entry per planted error
+
+    @property
+    def catch_rate(self) -> float | None:
+        """Share of planted errors caught by the expected check; None if none was scored."""
+        scored = self.caught + self.other_reason + self.missed
+        return self.caught / scored if scored else None
+
+
+@dataclass
+class CleanResult:
+    """Flags raised on clean datasets (no planted errors).
+
+    findings / needs_review: false-positive flags by kind (sample-sheet findings, sample
+        flags and pair findings / pair flags of kind "needs review").
+    samples / flagged_samples: samples in all clean datasets, and how many of them have at
+        least one false-positive flag (a sample with two flags counts once).
+    explained: flags the truth explains (not false positives), listed for inspection.
+    flags: every false-positive flag with its seed.
+    """
+
+    datasets: int = 0
+    findings: int = 0
+    needs_review: int = 0
+    samples: int = 0
+    flagged_samples: int = 0
+    explained: list[dict] = field(default_factory=list)
+    flags: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class EvalResult:
+    """The scored cases, the clean-data false positives and the summary files."""
+
+    cases: list[CaseResult]
+    clean: CleanResult
+    summary_md: Path
+    summary_json: Path
+
+
+def _folder_name(name: str) -> str:
+    """A case name as a safe folder name: letters, digits and underscores only."""
+    return re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "case"
+
+
+def load_eval_config(path: Path) -> dict:
+    """Read and check the eval config before any work starts: an [eval] section and one
+    [[case]] per case, with existing simulation and QC configs."""
+    try:
+        with Path(path).open("rb") as handle:
+            raw = tomllib.load(handle)
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise QcInputError(f"eval config {path} cannot be read: {error}") from None
+    settings = raw.get("eval", {})
+    missing, unknown = sorted(EVAL_KEYS - set(settings)), sorted(set(settings) - EVAL_KEYS)
+    if missing or unknown:
+        raise QcInputError(
+            f"eval config {path}: missing {missing or 'none'}, unknown {unknown or 'none'}"
+        )
+    for key in PATH_KEYS:
+        if not isinstance(settings[key], str) or not settings[key]:
+            raise QcInputError(f"eval config {path}: {key} must be a path (text)")
+    workers = settings["workers"]
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise QcInputError(f"eval config {path}: workers must be a whole number of 1 or more")
+    seeds = settings["seeds"]
+    if not seeds or not all(isinstance(s, int) and not isinstance(s, bool) for s in seeds):
+        raise QcInputError(f"eval config {path}: seeds must be a non-empty list of whole numbers")
+    if len(set(seeds)) != len(seeds):
+        raise QcInputError(f"eval config {path}: a seed is listed more than once")
+
+    cases = raw.get("case", [])
+    names = []
+    for case in cases:
+        if set(case) != {"name", "planted"} or not isinstance(case["planted"], dict):
+            raise QcInputError(
+                f"eval config {path}: each [[case]] needs a name and a planted table"
+            )
+        if not isinstance(case["name"], str) or not case["name"]:
+            raise QcInputError(f"eval config {path}: a case name must be text")
+        unknown_errors = sorted(set(case["planted"]) - set(PLANTED_TYPES))
+        if unknown_errors:
+            raise QcInputError(
+                f"eval config {path}: case '{case['name']}' plants unknown errors "
+                f"{unknown_errors}; known: {sorted(PLANTED_TYPES)}"
+            )
+        names.append(_folder_name(case["name"]))
+    if len(set(names)) != len(names):
+        raise QcInputError(
+            f"eval config {path}: a case name (or its folder) is used more than once"
+        )
+
+    # The simulation and QC configs must exist and be readable before any dataset is made.
+    sim_config, qc_config = Path(settings["sim_config"]), Path(settings["qc_config"])
+    try:
+        with sim_config.open("rb") as handle:
+            has_simulation = "simulation" in tomllib.load(handle)
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise QcInputError(f"simulation config {sim_config} cannot be read: {error}") from None
+    if not has_simulation:
+        raise QcInputError(f"simulation config {sim_config} has no [simulation] section")
+    load_config(qc_config)  # raises QcInputError with the problem
+    return {**settings, "cases": cases, "path": Path(path)}
+
+
+def _toml_value(value) -> str:
+    """A Python value as TOML text (booleans, numbers, strings and lists of those)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return json.dumps(value)  # a JSON string is also a valid TOML string
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
+    if isinstance(value, int | float):
+        return repr(value)
+    raise QcInputError(f"cannot write {value!r} to a simulation config")
+
+
+def _write_sim_config(base: Path, planted: dict, path: Path) -> Path:
+    """The base simulation config with its [planted_errors] replaced by `planted`."""
+    with base.open("rb") as handle:
+        simulation = tomllib.load(handle)["simulation"]
+    lines = ["[simulation]"] + [f"{k} = {_toml_value(v)}" for k, v in simulation.items()]
+    lines += ["", "[planted_errors]"] + [f"{k} = {_toml_value(v)}" for k, v in planted.items()]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _explained_by_truth(flag: dict, truth: dict) -> bool:
+    """Does the truth explain this flag, so that it is not a false positive (spec: Eval
+    scoring)? A duplicate finding for two samples of one true individual, or a
+    cross-group relatives flag for a pair that is truly related."""
+    individual = {s["sample_id"]: s["individual_id"] for s in truth["samples"]}
+    people = [individual.get(s) for s in flag["samples"]]
+    if flag["check"] == "duplicate" and len(people) == 2:
+        return people[0] is not None and people[0] == people[1]
+    if flag["check"] == "relatives across sampling groups" and len(people) == 2:
+        related = {frozenset((r["a"], r["b"])) for r in truth["relationships"]}
+        return frozenset(people) in related
+    return False
+
+
+def _run_dataset(task: dict) -> dict:
+    """Simulate one dataset and run the QC on it. Returns the planted errors (from the truth
+    file), the number of samples and every flag the QC raised, in a compact form."""
+    folder = Path(task["folder"])
+    sim_config = _write_sim_config(Path(task["sim_config"]), task["planted"], folder / "sim.toml")
+    sim = simulate(sim_config, task["seed"], folder / "data")
+    qc = run_qc(sim.vcf, sim.sample_sheet, Path(task["qc_config"]), folder / "qc")
+    truth = json.loads(sim.truth.read_text(encoding="utf-8"))
+    flags = [
+        {"source": "sample sheet", "kind": "finding", "check": f.problem, "samples": f.samples}
+        for f in qc.sample_sheet.findings
+    ]
+    flags += [
+        {"source": "sample", "kind": "finding", "check": f.check, "samples": [f.sample]}
+        for f in qc.sample_checks.flags
+    ]
+    flags += [
+        {
+            "source": "pair",
+            "kind": f.kind,
+            "check": f.check,
+            "samples": [s for s in (f.sample_a, f.sample_b) if s],
+        }
+        for f in qc.pair_checks.flags
+    ]
+    for flag in flags:
+        flag["explained"] = _explained_by_truth(flag, truth)
+    return {
+        "case": task["case"],
+        "seed": task["seed"],
+        "planted": truth["planted_errors"],
+        "samples": len(qc.sample_missingness),
+        "flags": flags,
+    }
+
+
+def _involves(flag: dict, samples: set[str]) -> bool:
+    """Does this flag concern any of the given samples (by sample ID, as data)?"""
+    return bool(set(flag["samples"]) & samples)
+
+
+def _score_duplicate(error: dict, flags: list[dict]) -> str:
+    """Undeclared duplicate: the expected check is the 'duplicate' pair finding naming
+    exactly the planted pair (spec scoring table)."""
+    pair = set(error["samples"])
+    if any(f["check"] == "duplicate" and set(f["samples"]) == pair for f in flags):
+        return "caught"
+    return "other reason" if any(_involves(f, pair) for f in flags) else "missed"
+
+
+# The expected check per planted error type (spec: Eval scoring). Ticket 12 adds the rest.
+SCORERS = {"undeclared duplicate": _score_duplicate}
+
+
+def _score(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseResult], CleanResult]:
+    """Score every planted error of every case, and count the clean-data false positives."""
+    results = {c["name"]: CaseResult(c["name"]) for c in cases}
+    clean = CleanResult()
+    for outcome in sorted(outcomes, key=lambda o: (o["case"] or "", o["seed"])):
+        if outcome["case"] is None:  # a clean dataset: no planted errors
+            clean.datasets += 1
+            clean.samples += outcome["samples"]
+            flagged = set()
+            for flag in outcome["flags"]:
+                entry = {"seed": outcome["seed"], **flag}
+                if flag["explained"]:
+                    clean.explained.append(entry)
+                    continue
+                clean.flags.append(entry)
+                if flag["kind"] == "needs review":
+                    clean.needs_review += 1
+                else:
+                    clean.findings += 1
+                flagged.update(flag["samples"])
+            clean.flagged_samples += len(flagged)
+            continue
+        case = results[outcome["case"]]
+        case.datasets += 1
+        for error in outcome["planted"]:
+            scorer = SCORERS.get(error["type"])
+            if scorer is None:
+                raise QcInputError(f"no scoring rule for planted error type '{error['type']}' yet")
+            verdict = scorer(error, outcome["flags"])
+            if verdict == "caught":
+                case.caught += 1
+            elif verdict == "other reason":
+                case.other_reason += 1
+            else:
+                case.missed += 1
+            case.details.append(
+                {
+                    "seed": outcome["seed"],
+                    "type": error["type"],
+                    "samples": error["samples"],
+                    "verdict": verdict,
+                }
+            )
+    return list(results.values()), clean
+
+
+def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -> str:
+    """The summary report: catch rates, false positives and the director's approval."""
+    lines = [
+        "# Eval summary",
+        "",
+        f"Seeds: {provenance['seeds']}. Each case: one simulated dataset per seed with the planted "
+        "error(s), then the QC run. Scoring (DECISION G-Q15): caught = the expected check flags "
+        "the planted sample(s); other reason = only other checks flag them; missed = neither.",
+        "",
+        "| Case | Datasets | Caught | Other reason | Missed | Catch rate |",
+        "|---|---|---|---|---|---|",
+    ]
+    for c in cases:
+        rate = "-" if c.catch_rate is None else f"{c.catch_rate:.2f}"
+        lines.append(
+            f"| {c.name} | {c.datasets} | {c.caught} | {c.other_reason} | {c.missed} | {rate} |"
+        )
+    per_dataset = clean.datasets or 1
+    share = clean.flagged_samples / clean.samples if clean.samples else 0.0
+    lines += [
+        "",
+        "## False positives (clean datasets, no planted errors)",
+        "",
+        "Flags on clean data that the truth does not explain. A sample with more than one flag "
+        "counts once in the per-sample share.",
+        "",
+        "| Clean datasets | Findings | Needs review | Per dataset (findings / needs review) "
+        "| Samples flagged |",
+        "|---|---|---|---|---|",
+        f"| {clean.datasets} | {clean.findings} | {clean.needs_review} | "
+        f"{clean.findings / per_dataset:.2f} / {clean.needs_review / per_dataset:.2f} | "
+        f"{clean.flagged_samples} of {clean.samples} ({share:.1%}) |",
+        "",
+        f"Flags explained by the truth (not counted): {len(clean.explained)}.",
+        "",
+        "Provenance (configs with checksums, software versions, git commit) is in the JSON file "
+        "with the same name.",
+        "",
+        "## Needs director approval",
+        "",
+        "These results are measurements, not decisions. Before they are published or used to "
+        "change a threshold, the director reviews them.",
+        "",
+        "- [ ] Catch rates reviewed",
+        "- [ ] False positives reviewed",
+        "",
+        "Approved by: ____________________",
+        "",
+        "Date: ____________________",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _repo_relative(path: Path) -> str:
+    """A path relative to the current folder (the repository) when possible, else absolute."""
+    resolved = Path(path).resolve()
+    try:
+        return resolved.relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return resolved.as_posix()
+
+
+def _new_summary_stem(results_dir: Path, config_name: str, started: str) -> str:
+    """<config>_<date>T<time>, with _2, _3, ... if that name exists: never overwrite."""
+    base = f"{config_name}_{started[:19].replace(':', '').replace('-', '')}"
+    stem, run = base, 2
+    while (results_dir / f"{stem}.md").exists() or (results_dir / f"{stem}.json").exists():
+        stem, run = f"{base}_{run}", run + 1
+    return stem
+
+
+def _start_worker() -> None:
+    """Runs once in each worker process: cap PLINK 2's memory there (not in the caller)."""
+    os.environ.setdefault("SCIAGENT_PLINK_MEMORY_MB", WORKER_PLINK_MEMORY_MB)
+
+
+def run_eval(eval_config: Path) -> EvalResult:
+    """Run every case over every seed, plus clean datasets, and write the summary."""
+    started = now()
+    config = load_eval_config(Path(eval_config))
+    work, results_dir = Path(config["work_dir"]), Path(config["results_dir"])
+    plink2 = find_plink2()  # fail early if PLINK 2 is missing
+    tasks = []
+    for seed in config["seeds"]:
+        clean_folder = work / "clean" / f"seed{seed}"
+        tasks.append({"case": None, "seed": seed, "planted": {}, "folder": str(clean_folder)})
+        for case in config["cases"]:
+            folder = work / _folder_name(case["name"]) / f"seed{seed}"
+            tasks.append(
+                {
+                    "case": case["name"],
+                    "seed": seed,
+                    "planted": case["planted"],
+                    "folder": str(folder),
+                }
+            )
+    for task in tasks:
+        task |= {"sim_config": str(config["sim_config"]), "qc_config": str(config["qc_config"])}
+
+    if config["workers"] > 1:
+        with ProcessPoolExecutor(max_workers=config["workers"], initializer=_start_worker) as pool:
+            outcomes = list(pool.map(_run_dataset, tasks))
+    else:
+        outcomes = [_run_dataset(task) for task in tasks]
+
+    cases, clean = _score(outcomes, config["cases"])
+    provenance = {
+        "seeds": config["seeds"],
+        "configs": {
+            role: {"path": _repo_relative(Path(p)), "sha256": sha256(Path(p))}
+            for role, p in (
+                ("eval", config["path"]),
+                ("simulation", config["sim_config"]),
+                ("qc", config["qc_config"]),
+            )
+        },
+        "software": {
+            "python": platform.python_version(),
+            "packages": {n: metadata.version(n) for n in ("sciagent", "numpy", "msprime", "tskit")},
+            "plink2": plink2_version(plink2),
+        },
+        "git": git_state(),
+        "started": started,
+        "finished": now(),
+    }
+    results_dir.mkdir(parents=True, exist_ok=True)
+    stem = _new_summary_stem(results_dir, config["path"].stem, started)
+    summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
+    summary_md.write_text(_summary_md(cases, clean, provenance), encoding="utf-8")
+    record = {
+        "cases": [{**asdict(c), "catch_rate": c.catch_rate} for c in cases],
+        "clean": asdict(clean),
+        "provenance": provenance,
+    }
+    summary_json.write_text(json.dumps(record, indent=2, allow_nan=False), encoding="utf-8")
+    return EvalResult(cases, clean, summary_md, summary_json)

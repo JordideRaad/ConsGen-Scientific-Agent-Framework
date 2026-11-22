@@ -1,0 +1,16 @@
+# Eval suite for Slice 1 (spec: Eval scoring; tickets 11 and 12).
+# Each case plants errors in one simulated dataset per seed; the same seeds without planted
+# errors give the clean datasets (false positives). Datasets go to work_dir (not committed);
+# the summary goes to results_dir (committed; DECISION G-Q20).
+
+[eval]
+sim_config = "config/sim_default.toml"
+qc_config = "config/qc_default.toml"
+seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # 10 seeds per case (DECISION G-Q15)
+work_dir = "data/intermediate/evals"
+results_dir = "evals/results"
+workers = 6                                  # datasets simulated and checked in parallel
+
+[[case]]
+name = "undeclared duplicate"
+planted = { undeclared_duplicate = true }
