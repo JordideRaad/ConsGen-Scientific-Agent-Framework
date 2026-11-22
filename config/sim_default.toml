@@ -42,3 +42,5 @@ swap_between_groups = false        # two samples from different groups exchange 
 swap_within_group = false          # two samples from one group exchange DNA (known-undetectable control)
 low_depth_mean = 0.0               # 0 = off; else one sample's mean depth, at most 0.8 x mean_depth (4 and 8 in the evals)
 sheet_errors = []                  # any of: "vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"
+contamination_fraction = 0.0       # 0 = off; else the share of one sample's reads from another individual (0.1 and 0.3 in the evals)
+paralog_sites = 0                  # 0 = off; else the number of sites that are two collapsed copies of a locus

@@ -337,7 +337,9 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
   6. Sample-sheet errors: an ID in the VCF but not the sheet and the reverse, an empty ID,
      a duplicated ID, an unknown sampling group.
   7. Paralog batch: a set of sites where two loci are collapsed into one (excess
-     heterozygotes and raised depth).
+     heterozygotes and raised depth); 200 sites per eval dataset (PARAMETER; DECISION,
+     director, 2026-11-22). The contaminant for error 4 is another individual of the same
+     sampling group (ASSUMPTION, confirmed by the director, 2026-11-22).
 - The truth file lists the pedigree, the replicates, each planted error with the samples or
   sites affected and its strength, and the seed.
 

@@ -1,4 +1,4 @@
-"""Sample-level planted errors for the simulator (ticket 09; spec: Simulation, DECISION G-Q10).
+"""Planted errors for the simulator (tickets 09 and 10; spec: Simulation, DECISION G-Q10).
 
 Each error is switched on in the [planted_errors] section of the simulation config and
 recorded in the truth file with the samples it affects. The samples are chosen with a
@@ -13,7 +13,11 @@ The errors:
   sheet is unchanged;
 - low depth: one sample sequenced at a lower mean depth;
 - sample-sheet errors: a row removed, an extra row, an empty ID, a duplicated row, or an
-  unknown sampling group.
+  unknown sampling group;
+- contamination (read level): a share of one sample's reads comes from another individual;
+- paralog sites (read level): chosen sites are two collapsed copies of a locus.
+A contaminant is named in its record but is not itself affected; it is kept free of other
+errors so that its DNA stays where the record says.
 """
 
 import math
@@ -29,6 +33,8 @@ PLANTED_TYPES = {
     "swap_within_group": bool,
     "low_depth_mean": float,
     "sheet_errors": list,
+    "contamination_fraction": float,
+    "paralog_sites": int,
 }
 SHEET_ERRORS = ["vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"]
 UNKNOWN_GROUP = "unlisted_site"  # the sampling group written by the unknown_group error
@@ -46,15 +52,18 @@ def no_planted_errors() -> dict[str, object]:
         "swap_within_group": False,
         "low_depth_mean": 0.0,
         "sheet_errors": [],
+        "contamination_fraction": 0.0,
+        "paralog_sites": 0,
     }
 
 
 def check_planted_errors(
-    section: dict, problem: Callable[[str], Exception], mean_depth: float
+    section: dict, problem: Callable[[str], Exception], mean_depth: float, n_sites: int
 ) -> dict[str, object]:
     """Check the [planted_errors] section; `problem` turns a message into an error to raise.
 
     mean_depth: the normal mean depth; a low-depth sample must be at least 20% below it.
+    n_sites: the number of simulated sites, the most that can be paralog sites.
     """
     settings = no_planted_errors()
     unknown = sorted(set(section) - set(PLANTED_TYPES))
@@ -64,7 +73,8 @@ def check_planted_errors(
         expected = PLANTED_TYPES[name]
         if expected is float and isinstance(value, int) and not isinstance(value, bool):
             value = float(value)
-        if not isinstance(value, expected):
+        is_bool_for_a_number = isinstance(value, bool) and expected is not bool
+        if not isinstance(value, expected) or is_bool_for_a_number:
             raise problem(f"planted error {name} must be a {expected.__name__}")
         settings[name] = value
     sheet_errors = settings["sheet_errors"]
@@ -74,6 +84,13 @@ def check_planted_errors(
     repeated = sorted({e for e in sheet_errors if sheet_errors.count(e) > 1})
     if repeated:
         raise problem(f"sheet_errors lists {repeated} more than once; each is planted once")
+    # ASSUMPTION: contamination is a minority of the reads (below 0.5); at 0.5 or more the
+    # "contaminant" would be the main DNA in the library, a swap rather than contamination.
+    fraction = settings["contamination_fraction"]
+    if not (math.isfinite(fraction) and 0 <= fraction < 0.5):
+        raise problem("contamination_fraction must be 0 (off) or above 0 and below 0.5")
+    if not 0 <= settings["paralog_sites"] <= n_sites:
+        raise problem(f"paralog_sites must be between 0 and the {n_sites} simulated sites")
     low = settings["low_depth_mean"]
     highest = MAX_LOW_DEPTH_FRACTION * mean_depth
     if low != 0 and not (math.isfinite(low) and 0 < low <= highest):
@@ -235,3 +252,68 @@ def finalise_links(planted: list[dict], samples: list[dict], relationships: list
             via = sorted(s for s in candidates if s not in touched)
             error["linked_via"][sample] = via
             error["linked_to_true_group"][sample] = bool(via)
+
+
+def plant_contamination(
+    samples: list[dict],
+    dna_column: list[int],
+    fraction: float,
+    touched: set[str],
+    rng: np.random.Generator,
+) -> tuple[int, int, dict]:
+    """Choose a contaminated sample and its contaminant. Returns (sample column, contaminant
+    column, record); the reads are mixed in the simulator's read step.
+
+    dna_column: per sample, which individual's DNA it holds (a duplicate shares its
+        source's), so that the contaminant always carries different DNA.
+    ASSUMPTION: the contaminant is another individual of the same sampling group, as when
+    samples of one plate or batch get mixed (contamination from another group would add
+    even more heterozygosity, so this is the harder case to detect).
+    """
+    free = [i for i, s in enumerate(samples) if s["sample_id"] not in touched]
+    sample = _pick(rng, free, "contamination")
+    group = samples[sample]["sampling_group"]
+    sources = [
+        i
+        for i, s in enumerate(samples)
+        if s["sampling_group"] == group
+        and dna_column[i] != dna_column[sample]
+        and s["sample_id"] not in touched
+    ]
+    if not sources:
+        raise SimConfigError(
+            f"no other individual in sampling group {group} to contaminate "
+            f"{samples[sample]['sample_id']} with; use more individuals per population"
+        )
+    contaminant = sources[int(rng.integers(len(sources)))]
+    # The contaminant is not affected, but it must stay where the record says: no other
+    # planted error may swap or relabel it.
+    touched.update({samples[sample]["sample_id"], samples[contaminant]["sample_id"]})
+    record = {
+        "type": "contamination",
+        "samples": [samples[sample]["sample_id"]],
+        "contaminant": samples[contaminant]["sample_id"],
+        "contaminant_individual": samples[contaminant]["individual_id"],
+        "fraction": fraction,
+    }
+    return sample, contaminant, record
+
+
+def plant_paralogs(
+    chroms: list[str], positions: np.ndarray, count: int, rng: np.random.Generator
+) -> tuple[np.ndarray, dict]:
+    """Choose the sites that are two collapsed copies of a locus. Returns (site rows, record).
+
+    ASSUMPTION: the second copy is fixed for the ALT allele in every individual and is read
+    as often as the first, so these sites show about twice the depth and an excess of
+    heterozygous calls: the two signals of collapsed paralogs in RAD data (O'Leary et al.
+    2018; McKinney et al. 2017).
+    """
+    rows = np.sort(rng.choice(len(positions), size=count, replace=False))
+    record = {
+        "type": "paralog sites",
+        "samples": [],
+        "site_rows": rows.tolist(),
+        "sites": [f"{chroms[i]}:{positions[i]}" for i in rows],  # CHROM:POS, as in the VCF
+    }
+    return rows, record
