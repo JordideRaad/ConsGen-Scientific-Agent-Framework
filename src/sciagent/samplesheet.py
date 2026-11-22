@@ -80,6 +80,7 @@ class SheetValidation:
     replicates: dict[str, list[str]] = field(default_factory=dict)
     individuals_per_group: dict[str, int] = field(default_factory=dict)
     too_small_groups: list[str] = field(default_factory=list)
+    expected_groups: list[str] | None = None
     sex_normalised: dict[str, int] = field(default_factory=dict)
     sex_counts: dict[str, int] = field(default_factory=dict)
     batch_counts: dict[str, int] = field(default_factory=dict)
@@ -129,16 +130,20 @@ def read_sample_sheet(path: Path) -> SampleSheet:
 
 
 def validate_sample_sheet(
-    sheet: SampleSheet, vcf_samples: list[str], min_group_size: int
+    sheet: SampleSheet,
+    vcf_samples: list[str],
+    min_group_size: int,
+    expected_groups: list[str] | None = None,
 ) -> SheetValidation:
     """Check the sample sheet against the VCF's sample names.
 
     vcf_samples: the sample names in the VCF header (one per sequenced library).
     min_group_size: threshold T12, counted in individuals.
+    expected_groups: the sampling groups that may appear, or None to skip that check.
     Returns the findings, declared replicates, individuals per sampling group and the
     summaries of the optional columns (see SheetValidation).
     """
-    result = SheetValidation()
+    result = SheetValidation(expected_groups=expected_groups)
     records = sheet.records
     in_sheet = {r.sample_id for r in records if r.sample_id}
     vcf_set = set(vcf_samples)
@@ -164,6 +169,10 @@ def validate_sample_sheet(
             result.findings.append(SheetFinding("empty individual_id", where))
         if not r.sampling_group:
             result.findings.append(SheetFinding("empty sampling_group", where))
+        elif expected_groups is not None and r.sampling_group not in expected_groups:
+            result.findings.append(
+                SheetFinding("unknown sampling group", f"{where}: '{r.sampling_group}'")
+            )
         if "sex" in sheet.optional_columns:
             if not r.sex:
                 result.findings.append(SheetFinding("empty sex", where))

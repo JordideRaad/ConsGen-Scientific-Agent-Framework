@@ -27,6 +27,7 @@ from pathlib import Path
 import msprime
 import numpy as np
 
+from sciagent import plantederrors
 from sciagent.errors import SimConfigError
 from sciagent.provenance import git_state, now, sha256
 
@@ -104,8 +105,8 @@ def load_sim_config(path: Path) -> dict:
         raise SimConfigError(f"simulation config {path} cannot be read: {error}") from None
     except tomllib.TOMLDecodeError as error:
         raise problem(f"not valid TOML: {error}") from None
-    if set(raw) != {"simulation"}:
-        raise problem("must contain exactly one section, [simulation]")
+    if "simulation" not in raw or set(raw) - {"simulation", "planted_errors"}:
+        raise problem("must contain a [simulation] section and optionally [planted_errors]")
     settings = raw["simulation"]
 
     missing = sorted(set(SETTING_TYPES) - set(settings))
@@ -151,6 +152,10 @@ def load_sim_config(path: Path) -> dict:
         raise problem(f"n_chromosomes must be 1 to {MAX_CHROMOSOMES}")
     if not 0 < settings["sequencing_error_rate"] < 0.5:
         raise problem("sequencing_error_rate must be between 0 and 0.5")
+    # Planted errors (ticket 09): absent section = none.
+    settings["planted_errors"] = plantederrors.check_planted_errors(
+        raw.get("planted_errors", {}), problem
+    )
     return settings
 
 
@@ -332,13 +337,15 @@ def _simulate_chromosome(settings: dict, plan: list[PlannedIndividual], rng: np.
     return ts, positions, ref, alt, alt_counts
 
 
-def _simulate_reads(alt_counts: np.ndarray, settings: dict, rng: np.random.Generator):
+def _simulate_reads(alt_counts: np.ndarray, settings: dict, rng: np.random.Generator, mean=None):
     """Draw read depths and ALT read counts, then call genotypes from them.
 
+    mean: the mean depth, or one mean per sample (a planted low-depth sample); default
+    settings["mean_depth"].
     Returns (depth, alt_reads, called alt counts with -1 for missing), each SNPs x samples.
     """
     mean, size, error = (
-        settings["mean_depth"],
+        settings["mean_depth"] if mean is None else mean,
         settings["depth_dispersion"],
         settings["sequencing_error_rate"],
     )
@@ -497,10 +504,46 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
                     "samples": [f"{person.name}_L1", f"{person.name}_L2"],
                 }
             )
+    # Planted errors (ticket 09), each on its own sample(s), chosen with a separate stream.
+    errors = settings["planted_errors"]
+    error_rng = plantederrors.error_stream(seed)
+    planted, touched = [], set()
+    n_per_population = settings["individuals_per_population"]
+    if errors["undeclared_duplicate"]:
+        planted.append(
+            plantederrors.plant_duplicate(
+                samples, columns, individuals, n_per_population, touched, error_rng
+            )
+        )
     sample_ids = [s["sample_id"] for s in samples]
     alt_counts = alt_counts[:, columns]  # one column per sample (replicates repeat a column)
 
-    depth, alt_reads, called = _simulate_reads(alt_counts, settings, rng)
+    mean_depth = None  # the default mean depth for every sample
+    if errors["low_depth_mean"] > 0:
+        column, record = plantederrors.plant_low_depth(
+            samples, errors["low_depth_mean"], touched, error_rng
+        )
+        mean_depth = np.full(len(samples), settings["mean_depth"])
+        mean_depth[column] = errors["low_depth_mean"]
+        planted.append(record)
+    depth, alt_reads, called = _simulate_reads(alt_counts, settings, rng, mean_depth)
+
+    relationships = _relationships(plan)
+    for within, switched_on in (
+        (False, errors["swap_between_groups"]),
+        (True, errors["swap_within_group"]),
+    ):
+        if switched_on:
+            planted.append(
+                plantederrors.plant_swap(
+                    within,
+                    samples,
+                    [depth, alt_reads, called, alt_counts],
+                    relationships,
+                    touched,
+                    error_rng,
+                )
+            )
 
     stem = f"sim_seed{seed}"
     result = SimResult(
@@ -520,8 +563,13 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
             handle, fieldnames=["sample_id", "individual_id", "sampling_group", "sex", "batch"]
         )
         writer.writeheader()
-        for s in samples:
-            writer.writerow({**s, "sex": sex_of.get(s["individual_id"], "unknown"), "batch": "sim"})
+        rows = [
+            {**s, "sex": sex_of.get(s["individual_id"], "unknown"), "batch": "sim"} for s in samples
+        ]
+        planted += plantederrors.plant_sheet_errors(
+            rows, errors["sheet_errors"], n_per_population, touched, error_rng
+        )
+        writer.writerows(rows)
 
     truth = {
         "seed": seed,
@@ -538,13 +586,13 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
             }
             for p in plan
         ],
-        "relationships": _relationships(plan),
+        "relationships": relationships,
         "replicates": replicates,
         "n_sites": int(len(positions)),
         "true_fst": _true_fst(tree_sequences, settings),
         "fst_method": "Hudson et al. 1992 (1 - pi_within / pi_between) from tskit diversity "
         "and divergence, site mode, ratio of averages over chromosomes",
-        "planted_errors": [],
+        "planted_errors": planted,
         "provenance": {
             "config": {"path": str(Path(sim_config).resolve()), "sha256": sha256(Path(sim_config))},
             "git": git_state(),
