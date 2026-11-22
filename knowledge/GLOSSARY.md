@@ -117,4 +117,4 @@ Entry format:
 ### Sample swap
 **Definition:** Two samples whose DNA was exchanged (for example two tubes swapped in the lab): the VCF column labelled with one sample holds the other's genotypes, while the sample sheet still describes the labels. A swap is detectable only through a link to the DNA's true individual: a replicate of that individual, or a first- or second-degree relative in its true sampling group. A swap within a sampling group without such links is not detectable without a pedigree (Slice 2).
 **Not to be confused with:** Duplicate (one individual under two IDs); a sample-sheet error (the sheet itself is wrong, the DNA is not exchanged).
-**Source:** DECISION G-Q10 (planted errors) and director, 2026-11-20 (scoring by link). Proposed by Claude, 2026-11-22; awaiting director approval.
+**Source:** DECISION G-Q10 (planted errors) and director, 2026-11-20 (scoring by link). Approved by the director, 2026-11-22.

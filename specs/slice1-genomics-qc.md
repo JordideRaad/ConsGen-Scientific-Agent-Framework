@@ -434,6 +434,11 @@ Progress check with the director on 24 November.
   chromosome names.** PLINK 2 assumes human chromosomes: chrX stops a run, and chromosomes
   named 23-26, X, Y or MT are treated as sex chromosomes or mitochondria. Needed before
   real data (for example ZW birds); not relevant for the simulated data.
+- **Candidate after 28 November (director, 2026-11-22): a direct low-depth flag.** Mean
+  depth per sample is reported, not flagged; a low-depth library is caught through the
+  missingness flag (T7, after the depth mask T1). A flag such as "mean depth more than 20%
+  below the median of its sampling group" would be a new check; the eval results for low
+  depth at mean 8 will show whether it is needed.
 - **Risk: relatives in the simulation.** The finer behaviour of msprime's fixed-pedigree
   model combined with a three-group demography was not confirmed (ADR 0001 research). The
   fallback, our own Mendelian transmission from simulated founders, is simpler to explain

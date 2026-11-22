@@ -40,5 +40,5 @@ sequencing_error_rate = 0.01       # chance that a read shows the other allele
 undeclared_duplicate = false       # one individual sequenced twice, under two individual IDs
 swap_between_groups = false        # two samples from different groups exchange DNA
 swap_within_group = false          # two samples from one group exchange DNA (known-undetectable control)
-low_depth_mean = 0.0               # 0 = off; otherwise one sample's mean depth (4 and 8 in the evals)
+low_depth_mean = 0.0               # 0 = off; else one sample's mean depth, at most 0.8 x mean_depth (4 and 8 in the evals)
 sheet_errors = []                  # any of: "vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"

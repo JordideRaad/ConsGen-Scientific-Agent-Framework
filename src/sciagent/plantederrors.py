@@ -33,6 +33,9 @@ PLANTED_TYPES = {
 SHEET_ERRORS = ["vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"]
 UNKNOWN_GROUP = "unlisted_site"  # the sampling group written by the unknown_group error
 CLOSE_RELATIONS = ("parent-offspring", "full-sib", "half-sib")  # first and second degree
+# A planted low-depth sample must be at least 20% below the normal mean depth, so that it
+# is really "low" (PARAMETER; DECISION, director, 2026-11-22).
+MAX_LOW_DEPTH_FRACTION = 0.8
 
 
 def no_planted_errors() -> dict[str, object]:
@@ -51,7 +54,7 @@ def check_planted_errors(
 ) -> dict[str, object]:
     """Check the [planted_errors] section; `problem` turns a message into an error to raise.
 
-    mean_depth: the normal mean depth, which a low-depth sample must stay below.
+    mean_depth: the normal mean depth; a low-depth sample must be at least 20% below it.
     """
     settings = no_planted_errors()
     unknown = sorted(set(section) - set(PLANTED_TYPES))
@@ -72,9 +75,11 @@ def check_planted_errors(
     if repeated:
         raise problem(f"sheet_errors lists {repeated} more than once; each is planted once")
     low = settings["low_depth_mean"]
-    if low != 0 and not (math.isfinite(low) and 0 < low < mean_depth):
+    highest = MAX_LOW_DEPTH_FRACTION * mean_depth
+    if low != 0 and not (math.isfinite(low) and 0 < low <= highest):
         raise problem(
-            f"low_depth_mean must be 0 (off) or a depth between 0 and mean_depth ({mean_depth})"
+            f"low_depth_mean must be 0 (off) or a depth above 0 and at least 20% below "
+            f"mean_depth ({mean_depth}), so at most {highest:g}"
         )
     return settings
 

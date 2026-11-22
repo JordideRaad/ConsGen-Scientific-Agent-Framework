@@ -226,7 +226,6 @@ def test_too_few_samples_for_a_planted_error_gives_a_clear_message(tmp_path):
 
 # The planted low depth must be at least 20% below the normal mean depth (15), so at most
 # 12 (PARAMETER; DECISION, director, 2026-11-22). The eval levels 4 and 8 stay allowed.
-@pytest.mark.xfail(strict=True, reason="ticket 09 follow-up: 20% rule not implemented yet")
 @pytest.mark.parametrize("value", ["12.5", "14.0"])
 def test_a_low_depth_less_than_20_percent_below_the_mean_is_refused(tmp_path, value):
     with pytest.raises(SimConfigError, match="20%"):
