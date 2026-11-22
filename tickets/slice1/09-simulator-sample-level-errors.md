@@ -5,7 +5,7 @@ truth file records exactly which samples are affected and at what strength.
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** done (approved by the director, 2026-11-22)
 
 - [ ] Undeclared duplicate: one individual sequenced twice under two different `individual_id` values
 - [ ] Swap between groups: two samples from different sampling groups exchange labels; the truth file records whether each swapped sample has a replicate or a first- or second-degree relative in its true group
