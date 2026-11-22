@@ -326,3 +326,32 @@ def test_without_a_floor_in_the_config_the_floor_is_zero(tmp_path):
         encoding="utf-8",
     )
     assert load_config(config)["het_outlier_min_scaled_mad"] == 0.0
+
+
+BUG_REVIEW = pytest.mark.xfail(strict=True, reason="ticket 13 bug-review fixes not built yet")
+
+
+@BUG_REVIEW
+def test_the_report_states_the_floor_in_its_analytical_choices(tmp_path, plink2):
+    rng = np.random.default_rng(2)
+    vcf, sheet = write_dataset(tmp_path, [("g", 20)], hwe_genotypes(rng, 20, 300))
+
+    result = run_with_floor(tmp_path, vcf, sheet, 0.02)
+
+    text = result.report_path.read_text(encoding="utf-8")
+    assert "floor on the scaled MAD: het_outlier_min_scaled_mad = 0.02" in text
+
+
+@BUG_REVIEW
+def test_a_small_floor_is_shown_with_its_value(tmp_path, plink2):
+    # A floor below 0.0005 must not print as "floor 0.000".
+    rng = np.random.default_rng(9)
+    same = np.repeat(hwe_genotypes(rng, 1, 200, 0.4, 0.6), 6, axis=1)
+    genotypes = np.hstack([same, hwe_genotypes(rng, 4, 200, 0.4, 0.6)])
+    genotypes[:, 6] = np.where(rng.random(200) < 0.5, 0, 2)
+    vcf, sheet = write_dataset(tmp_path, [("g", 10)], genotypes)
+
+    result = run_with_floor(tmp_path, vcf, sheet, 0.0004)
+
+    flag = next(f for f in flags_of(result, "g7") if f.check == "heterozygosity")
+    assert "(floor 0.0004 used)" in flag.evidence

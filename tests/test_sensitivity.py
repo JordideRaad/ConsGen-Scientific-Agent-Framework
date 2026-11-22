@@ -194,3 +194,61 @@ def test_the_summary_names_the_floor_as_the_t8_floor(tmp_path, plink2):
     text = run_sensitivity(config).summary_md.read_text(encoding="utf-8")
 
     assert "T8 floor (`het_outlier_min_scaled_mad`)" in text
+
+
+BUG_REVIEW = pytest.mark.xfail(strict=True, reason="ticket 13 bug-review fixes not built yet")
+
+
+@pytest.mark.parametrize(
+    ("variant_text", "message"),
+    [
+        pytest.param(
+            'threshold = "min_maf"\nvalue = [0.01, 0.04]\nnote = "x"',
+            "one number",
+            marks=BUG_REVIEW,
+        ),
+        pytest.param(
+            'threshold = "min_maf"\nvalue = true\nnote = "x"', "one number", marks=BUG_REVIEW
+        ),
+        ('threshold = 4\nvalue = 0.04\nnote = "x"', "unknown threshold"),
+        pytest.param('threshold = "min_maf"\nvalue = 0.04\nnote = 1', "note", marks=BUG_REVIEW),
+    ],
+)
+def test_a_badly_typed_variant_is_an_input_error_not_a_crash(tmp_path, variant_text, message):
+    from sciagent.sensitivity import run_sensitivity
+
+    config = sensitivity_config(tmp_path, [])
+    text = config.read_text(encoding="utf-8") + "\n[[variant]]\n" + variant_text + "\n"
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match=message):
+        run_sensitivity(config)
+
+
+@BUG_REVIEW
+def test_a_path_setting_that_is_not_text_is_an_input_error(tmp_path):
+    from sciagent.sensitivity import run_sensitivity
+
+    config = sensitivity_config(tmp_path, [("min_maf", 0.04)])
+    text = config.read_text(encoding="utf-8")
+    config.write_text(text.replace("work_dir = '", "work_dir = 5\n# '"), encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="work_dir"):
+        run_sensitivity(config)
+
+
+@BUG_REVIEW
+@pytest.mark.slow
+def test_variant_folders_are_named_by_threshold_and_value(tmp_path, plink2):
+    # Folders named by position would mix runs when the config is reordered.
+    from sciagent.sensitivity import run_sensitivity
+
+    config = sensitivity_config(tmp_path, [("min_maf", 0.04)])
+
+    result = run_sensitivity(config)
+
+    seed_folder = tmp_path / "sens_work" / "undeclared_duplicate" / "seed1"
+    assert (seed_folder / "qc_baseline").is_dir()
+    assert (seed_folder / "qc_min_maf_0.04").is_dir()
+    record = json.loads(result.summary_json.read_text(encoding="utf-8"))
+    assert "filtered VCF" in record["provenance"]["removed_after_each_run"]
