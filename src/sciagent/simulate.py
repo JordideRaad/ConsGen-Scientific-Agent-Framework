@@ -154,7 +154,10 @@ def load_sim_config(path: Path) -> dict:
         raise problem("sequencing_error_rate must be between 0 and 0.5")
     # Planted errors (ticket 09): absent section = none.
     settings["planted_errors"] = plantederrors.check_planted_errors(
-        raw.get("planted_errors", {}), problem, settings["mean_depth"]
+        raw.get("planted_errors", {}),
+        problem,
+        settings["mean_depth"],
+        settings["n_chromosomes"] * settings["snps_per_chromosome"],
     )
     return settings
 
@@ -337,11 +340,22 @@ def _simulate_chromosome(settings: dict, plan: list[PlannedIndividual], rng: np.
     return ts, positions, ref, alt, alt_counts
 
 
-def _simulate_reads(alt_counts: np.ndarray, settings: dict, rng: np.random.Generator, mean=None):
+def _simulate_reads(
+    alt_counts: np.ndarray,
+    settings: dict,
+    rng: np.random.Generator,
+    mean=None,
+    mixing: tuple[int, int, float] | None = None,
+    paralog_rows: np.ndarray | None = None,
+):
     """Draw read depths and ALT read counts, then call genotypes from them.
 
     mean: the mean depth, or one mean per sample (a planted low-depth sample); default
     settings["mean_depth"].
+    mixing: (sample column, contaminant column, fraction): that share of the sample's reads
+        comes from the contaminant's DNA (planted contamination).
+    paralog_rows: sites that are two collapsed copies of a locus; the second copy is fixed
+        for ALT and read as often as the first (planted paralogs).
     Returns (depth, alt_reads, called alt counts with -1 for missing), each SNPs x samples.
     """
     mean, size, error = (
@@ -351,13 +365,22 @@ def _simulate_reads(alt_counts: np.ndarray, settings: dict, rng: np.random.Gener
     )
     # ASSUMPTION: read depth per genotype follows a negative binomial (overdispersed counts).
     # numpy's negative binomial takes (size, p); p = size / (size + mean) gives that mean.
+    if paralog_rows is not None:  # two copies read together: twice the mean depth there
+        mean = np.broadcast_to(np.asarray(mean, dtype=float), alt_counts.shape).copy()
+        mean[paralog_rows] *= 2
     depth = rng.negative_binomial(size, size / (size + mean), size=alt_counts.shape)
 
     # Chance that one read shows the ALT allele, for each possible genotype (0, 1, 2 ALT).
     # ASSUMPTION: symmetric errors (a read shows the other allele with probability `error`)
     # and no allelic bias in heterozygotes (each allele 50%).
     p_alt_read = np.array([error, 0.5, 1 - error])
-    alt_reads = rng.binomial(depth, p_alt_read[alt_counts])
+    p_alt = p_alt_read[alt_counts]  # per site and sample
+    if mixing is not None:  # contamination: a share of the reads comes from another DNA
+        sample, contaminant, fraction = mixing
+        p_alt[:, sample] = (1 - fraction) * p_alt[:, sample] + fraction * p_alt[:, contaminant]
+    if paralog_rows is not None:  # half the reads come from a copy fixed for ALT
+        p_alt[paralog_rows] = 0.5 * p_alt[paralog_rows] + 0.5 * p_alt_read[2]
+    alt_reads = rng.binomial(depth, p_alt)
     ref_reads = depth - alt_reads
 
     # Genotype call: the genotype under which the observed reads are most likely
@@ -524,7 +547,22 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
         mean_depth = np.full(len(samples), settings["mean_depth"])
         mean_depth[column] = errors["low_depth_mean"]
         planted.append(record)
-    depth, alt_reads, called = _simulate_reads(alt_counts, settings, rng, mean_depth)
+    mixing = None
+    if errors["contamination_fraction"] > 0:
+        x, y, record = plantederrors.plant_contamination(
+            samples, errors["contamination_fraction"], touched, error_rng
+        )
+        mixing = (x, y, errors["contamination_fraction"])
+        planted.append(record)
+    paralog_rows = None
+    if errors["paralog_sites"] > 0:
+        paralog_rows, record = plantederrors.plant_paralogs(
+            len(positions), errors["paralog_sites"], error_rng
+        )
+        planted.append(record)
+    depth, alt_reads, called = _simulate_reads(
+        alt_counts, settings, rng, mean_depth, mixing, paralog_rows
+    )
 
     relationships = _relationships(plan)
     columns_to_swap = [depth, alt_reads, called, alt_counts]

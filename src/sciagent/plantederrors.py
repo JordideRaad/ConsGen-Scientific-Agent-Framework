@@ -29,6 +29,8 @@ PLANTED_TYPES = {
     "swap_within_group": bool,
     "low_depth_mean": float,
     "sheet_errors": list,
+    "contamination_fraction": float,
+    "paralog_sites": int,
 }
 SHEET_ERRORS = ["vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"]
 UNKNOWN_GROUP = "unlisted_site"  # the sampling group written by the unknown_group error
@@ -46,15 +48,18 @@ def no_planted_errors() -> dict[str, object]:
         "swap_within_group": False,
         "low_depth_mean": 0.0,
         "sheet_errors": [],
+        "contamination_fraction": 0.0,
+        "paralog_sites": 0,
     }
 
 
 def check_planted_errors(
-    section: dict, problem: Callable[[str], Exception], mean_depth: float
+    section: dict, problem: Callable[[str], Exception], mean_depth: float, n_sites: int
 ) -> dict[str, object]:
     """Check the [planted_errors] section; `problem` turns a message into an error to raise.
 
     mean_depth: the normal mean depth; a low-depth sample must be at least 20% below it.
+    n_sites: the number of simulated sites, the most that can be paralog sites.
     """
     settings = no_planted_errors()
     unknown = sorted(set(section) - set(PLANTED_TYPES))
@@ -74,6 +79,11 @@ def check_planted_errors(
     repeated = sorted({e for e in sheet_errors if sheet_errors.count(e) > 1})
     if repeated:
         raise problem(f"sheet_errors lists {repeated} more than once; each is planted once")
+    fraction = settings["contamination_fraction"]
+    if not (math.isfinite(fraction) and 0 <= fraction < 0.5):
+        raise problem("contamination_fraction must be 0 (off) or above 0 and below 0.5")
+    if not 0 <= settings["paralog_sites"] <= n_sites:
+        raise problem(f"paralog_sites must be between 0 and the {n_sites} simulated sites")
     low = settings["low_depth_mean"]
     highest = MAX_LOW_DEPTH_FRACTION * mean_depth
     if low != 0 and not (math.isfinite(low) and 0 < low <= highest):
@@ -235,3 +245,44 @@ def finalise_links(planted: list[dict], samples: list[dict], relationships: list
             via = sorted(s for s in candidates if s not in touched)
             error["linked_via"][sample] = via
             error["linked_to_true_group"][sample] = bool(via)
+
+
+def plant_contamination(
+    samples: list[dict], fraction: float, touched: set[str], rng: np.random.Generator
+) -> tuple[int, int, dict]:
+    """Choose a contaminated sample and its contaminant. Returns (sample column, contaminant
+    column, record); the reads are mixed in the simulator's read step.
+
+    ASSUMPTION: the contaminant is another individual of the same sampling group, as when
+    samples of one plate or batch get mixed (contamination from another group would add
+    even more heterozygosity, so this is the harder case to detect).
+    """
+    free = [i for i, s in enumerate(samples) if s["sample_id"] not in touched]
+    x = _pick(rng, free, "contamination")
+    group, individual = samples[x]["sampling_group"], samples[x]["individual_id"]
+    sources = [
+        i
+        for i, s in enumerate(samples)
+        if s["sampling_group"] == group and s["individual_id"] != individual
+    ]
+    y = _pick(rng, sources, "contamination (contaminant)")
+    touched.add(samples[x]["sample_id"])
+    record = {
+        "type": "contamination",
+        "samples": [samples[x]["sample_id"], samples[y]["sample_id"]],
+        "fraction": fraction,
+    }
+    return x, y, record
+
+
+def plant_paralogs(n_sites: int, count: int, rng: np.random.Generator) -> tuple[np.ndarray, dict]:
+    """Choose the sites that are two collapsed copies of a locus. Returns (site rows, record).
+
+    ASSUMPTION: the second copy is fixed for the ALT allele in every individual and is read
+    as often as the first, so these sites show about twice the depth and an excess of
+    heterozygous calls: the two signals of collapsed paralogs in RAD data (O'Leary et al.
+    2018; McKinney et al. 2017).
+    """
+    rows = np.sort(rng.choice(n_sites, size=count, replace=False))
+    record = {"type": "paralog sites", "samples": [], "site_rows": rows.tolist()}
+    return rows, record
