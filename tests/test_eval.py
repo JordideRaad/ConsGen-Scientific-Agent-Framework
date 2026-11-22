@@ -247,3 +247,42 @@ def test_every_planted_error_type_is_scored(tmp_path, plink2):
         + rows["contamination 30%"].missed
         == 1
     )
+
+
+# --- Director decisions 2026-11-22 and ticket 12 review fixes --------------------------------
+DECIDED = pytest.mark.xfail(strict=True, reason="ticket 12 decisions not implemented yet")
+
+
+@DECIDED
+def test_the_control_is_split_by_link_and_scored_with_the_swap_checks(tmp_path, plink2):
+    case = '[[case]]\nname = "within"\nplanted = { swap_within_group = true }\n'
+
+    result = run_eval(eval_config(tmp_path, cases=[case], seeds=(1, 2)))
+
+    names = {c.name for c in result.cases}
+    assert names <= {"within (control, linked)", "within (control, unlinked)"} and names
+    assert sum(c.caught + c.other_reason + c.missed for c in result.cases) == 4
+
+
+@DECIDED
+def test_a_case_name_that_starts_another_keeps_its_own_row(tmp_path, plink2):
+    cases = [
+        '[[case]]\nname = "dup"\nplanted = { undeclared_duplicate = true }\n',
+        '[[case]]\nname = "dup again"\nplanted = { undeclared_duplicate = true }\n',
+    ]
+
+    result = run_eval(eval_config(tmp_path, cases=cases, seeds=(1,)))
+
+    assert {c.name for c in result.cases} == {"dup", "dup again"}
+
+
+@DECIDED
+def test_paralog_details_are_one_entry_per_dataset(tmp_path, plink2):
+    case = '[[case]]\nname = "paralogs"\nplanted = { paralog_sites = 20 }\n'
+
+    result = run_eval(eval_config(tmp_path, cases=[case], seeds=(1,)))
+
+    (row,) = result.cases
+    (detail,) = row.details
+    assert detail["sites"] == 20
+    assert detail["caught"] + detail["other_reason"] + detail["missed"] == 20
