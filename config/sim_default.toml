@@ -33,3 +33,12 @@ mutation_rate = 1e-8               # per base pair per generation
 mean_depth = 15.0                  # mean reads per genotype (negative binomial)
 depth_dispersion = 5.0             # negative binomial size: variance = mean + mean^2 / size
 sequencing_error_rate = 0.01       # chance that a read shows the other allele
+
+# Planted errors (ticket 09; spec: Simulation). All off by default, so the default dataset
+# is clean. Each can be switched on separately; the truth file lists what was planted.
+[planted_errors]
+undeclared_duplicate = false       # one individual sequenced twice, under two individual IDs
+swap_between_groups = false        # two samples from different groups exchange DNA
+swap_within_group = false          # two samples from one group exchange DNA (known-undetectable control)
+low_depth_mean = 0.0               # 0 = off; else one sample's mean depth, at most 0.8 x mean_depth (4 and 8 in the evals)
+sheet_errors = []                  # any of: "vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"

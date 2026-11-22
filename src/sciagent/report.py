@@ -79,6 +79,13 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
         lines += [f"| {_cell(f.problem)} | {_cell(f.detail)} |" for f in check.findings]
     else:
         lines.append("No problems found in the sample sheet.")
+    if check.expected_groups is None:
+        lines += ["", "Expected sampling groups: not checked (no list in the QC config)."]
+    else:
+        lines += [
+            "",
+            "Expected sampling groups: " + ", ".join(_cell(g) for g in check.expected_groups) + ".",
+        ]
     lines += ["", "**Declared replicates** (samples sharing an individual_id):", ""]
     if check.replicates:
         lines += [f"- {ind}: {', '.join(names)}" for ind, names in check.replicates.items()]
@@ -316,8 +323,13 @@ def _relatedness(r: ReportInputs) -> list[str]:
         ]
     replicates = [x for x in p.pairs if x.declared_replicates]
     if replicates:
-        lines += ["", "Declared replicates:", "", "| Sample | Sample | Kinship | Concordance |",
-                  "|---|---|---|---|"]  # fmt: skip
+        lines += [
+            "",
+            "Declared replicates:",
+            "",
+            "| Sample | Sample | Kinship | Concordance |",
+            "|---|---|---|---|",
+        ]
         lines += [
             f"| {_cell(x.sample_a)} | {_cell(x.sample_b)} | {_number(x.kinship)} | "
             f"{_number(x.concordance)} |"

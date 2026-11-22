@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from sciagent.config import load_config
+from sciagent.config import load_config, load_expected_groups
 from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure
 from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
 from sciagent.plink import find_plink2, plink2_version
@@ -84,7 +84,9 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     thresholds = load_config(config)
     sheet = read_sample_sheet(sample_sheet)
     data = read_vcf(vcf)
-    sheet_check = validate_sample_sheet(sheet, data.samples, thresholds["min_group_size"])
+    sheet_check = validate_sample_sheet(
+        sheet, data.samples, thresholds["min_group_size"], load_expected_groups(config)
+    )
     # Then PLINK 2, before anything is written, so a missing or broken tool never leaves a
     # report without its provenance record.
     plink2 = find_plink2()
