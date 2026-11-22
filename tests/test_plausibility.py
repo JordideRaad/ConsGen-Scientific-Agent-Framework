@@ -10,7 +10,7 @@ import json
 
 import numpy as np
 import pytest
-from conftest import DEFAULT_CONFIG, REPO_ROOT
+from conftest import QC_TEST_CONFIG, REPO_ROOT
 
 from sciagent.qc import run_qc
 from sciagent.simulate import simulate
@@ -23,7 +23,7 @@ def test_a_clean_simulated_dataset_looks_clean(tmp_path, plink2):
     sim = simulate(SIM_CONFIG, seed=1, out_dir=tmp_path / "sim")
     truth = json.loads(sim.truth.read_text(encoding="utf-8"))
 
-    result = run_qc(sim.vcf, sim.sample_sheet, DEFAULT_CONFIG, tmp_path / "qc")
+    result = run_qc(sim.vcf, sim.sample_sheet, QC_TEST_CONFIG, tmp_path / "qc")
 
     # No findings on clean data: sample sheet, sample checks, pair findings.
     assert result.sample_sheet.findings == []

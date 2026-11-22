@@ -6,7 +6,7 @@ import json
 import re
 
 import pytest
-from conftest import DEFAULT_CONFIG, TINY_SHEET, TINY_VCF
+from conftest import QC_TEST_CONFIG, TINY_SHEET, TINY_VCF
 
 from sciagent.errors import QcInputError, ToolNotFoundError
 from sciagent.qc import run_qc
@@ -41,7 +41,7 @@ def test_gzipped_vcf_gives_the_same_missingness(tiny_inputs, plink2):
 
 def _config_without(tmp_path, key):
     """Copy the default config with one threshold line removed."""
-    lines = DEFAULT_CONFIG.read_text(encoding="utf-8").splitlines()
+    lines = QC_TEST_CONFIG.read_text(encoding="utf-8").splitlines()
     kept = [line for line in lines if not line.startswith(f"{key} ")]
     path = tmp_path / "missing_key.toml"
     path.write_text("\n".join(kept), encoding="utf-8")
@@ -57,7 +57,7 @@ def test_config_with_a_missing_threshold_is_refused(tiny_inputs, tmp_path):
 
 def test_config_with_an_unknown_threshold_is_refused(tiny_inputs, tmp_path):
     # A typo ("min_mfa") must not be ignored silently, or the real threshold would be unset.
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8").replace("min_maf =", "min_mfa =")
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8").replace("min_maf =", "min_mfa =")
     config = tmp_path / "typo.toml"
     config.write_text(text, encoding="utf-8")
 
@@ -244,7 +244,7 @@ def test_allele_index_too_large_is_refused(tiny_inputs):
 
 
 def test_config_with_an_unknown_section_is_refused(tiny_inputs, tmp_path):
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8") + "\n[threshold_extra]\nmin_maf = 0.5\n"
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8") + "\n[threshold_extra]\nmin_maf = 0.5\n"
     config = tmp_path / "extra_section.toml"
     config.write_text(text, encoding="utf-8")
 
@@ -337,7 +337,7 @@ def test_sample_sheet_that_is_not_utf8_gives_an_input_error(tiny_inputs):
     ],
 )
 def test_threshold_outside_its_possible_range_is_refused(tiny_inputs, tmp_path, key, bad_value):
-    lines = DEFAULT_CONFIG.read_text(encoding="utf-8").splitlines()
+    lines = QC_TEST_CONFIG.read_text(encoding="utf-8").splitlines()
     lines = [f"{key} = {bad_value}" if line.startswith(f"{key} ") else line for line in lines]
     config = tmp_path / "bad_value.toml"
     config.write_text("\n".join(lines), encoding="utf-8")
@@ -407,7 +407,7 @@ def test_plink2_that_cannot_be_executed_gives_a_tool_error(tiny_inputs, tmp_path
 def test_a_sample_sheet_key_that_is_not_a_section_is_refused(tiny_inputs, tmp_path):
     config = tmp_path / "bad_section.toml"
     config.write_text(
-        "sample_sheet = 5\n" + DEFAULT_CONFIG.read_text(encoding="utf-8"), encoding="utf-8"
+        "sample_sheet = 5\n" + QC_TEST_CONFIG.read_text(encoding="utf-8"), encoding="utf-8"
     )
 
     with pytest.raises(QcInputError, match="sample_sheet"):

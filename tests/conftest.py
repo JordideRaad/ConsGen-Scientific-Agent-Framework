@@ -1,6 +1,7 @@
 """Shared test helpers: write tiny hand-made inputs for the QC run seam."""
 
 import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +12,21 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Tests run in parallel (pytest-xdist): cap each PLINK 2 run's memory so that many runs at
 # once fit in RAM (PLINK 2 would otherwise reserve half the machine's memory each time).
 os.environ.setdefault("SCIAGENT_PLINK_MEMORY_MB", "700")  # PLINK 2 minimum is 640
-DEFAULT_CONFIG = REPO_ROOT / "config" / "qc_default.toml"
+DEFAULT_QC_CONFIG = REPO_ROOT / "config" / "qc_default.toml"
+
+
+def _write_test_config() -> Path:
+    """The default thresholds, except T13 (min_retained_sites) = 1: the hand-made test
+    datasets have 3 to 600 sites, far fewer than the default minimum, and the check tests
+    need them assessed. test_too_few_sites checks that T13 is the only difference."""
+    text = DEFAULT_QC_CONFIG.read_text(encoding="utf-8")
+    text = text.replace("min_retained_sites = 1000", "min_retained_sites = 1")
+    path = Path(tempfile.mkdtemp(prefix="sciagent_tests_")) / "qc_test.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+QC_TEST_CONFIG = _write_test_config()
 
 # Three samples, four sites. Missing genotypes are "./." or ".".
 #   S1: no missing genotypes        -> missingness 0/4 = 0.0
@@ -63,7 +78,7 @@ def tiny_inputs(tmp_path):
     vcf.write_text(TINY_VCF, encoding="utf-8")
     sheet = inputs / "samples.csv"
     sheet.write_text(TINY_SHEET, encoding="utf-8")
-    return {"vcf": vcf, "sheet": sheet, "config": DEFAULT_CONFIG, "out": tmp_path / "out"}
+    return {"vcf": vcf, "sheet": sheet, "config": QC_TEST_CONFIG, "out": tmp_path / "out"}
 
 
 # --- Hand-made datasets from genotype arrays (sample and pair checks) ---------------

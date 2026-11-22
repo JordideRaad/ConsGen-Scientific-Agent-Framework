@@ -7,13 +7,13 @@ import json
 
 import numpy as np
 import pytest
-from conftest import DEFAULT_CONFIG, hwe_genotypes, write_dataset
+from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 from sciagent.qc import run_qc
 
 
 def run(folder, vcf, sheet):
-    return run_qc(vcf, sheet, DEFAULT_CONFIG, folder / "out")
+    return run_qc(vcf, sheet, QC_TEST_CONFIG, folder / "out")
 
 
 def row(result, sample):
@@ -248,7 +248,7 @@ def run_with_floor(folder, vcf, sheet, floor):
 
 def _with_floor(floor):
     """The default config text with the floor line set to `floor`."""
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8")
     assert "het_outlier_min_scaled_mad = 0.0" in text
     return text.replace("het_outlier_min_scaled_mad = 0.0", f"het_outlier_min_scaled_mad = {floor}")
 
@@ -329,7 +329,7 @@ def test_an_impossible_floor_is_refused(tmp_path, floor):
 def test_without_a_floor_in_the_config_the_floor_is_zero(tmp_path):
     from sciagent.config import load_config
 
-    lines = DEFAULT_CONFIG.read_text(encoding="utf-8").splitlines()
+    lines = QC_TEST_CONFIG.read_text(encoding="utf-8").splitlines()
     config = tmp_path / "no_floor.toml"
     config.write_text(
         "\n".join(x for x in lines if not x.startswith("het_outlier_min_scaled_mad")),

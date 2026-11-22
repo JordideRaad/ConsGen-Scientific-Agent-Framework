@@ -7,7 +7,7 @@ T12 at least 5 individuals per group.
 """
 
 import pytest
-from conftest import DEFAULT_CONFIG
+from conftest import QC_TEST_CONFIG
 
 from sciagent.qc import run_qc
 from sciagent.vcf import read_vcf
@@ -57,7 +57,7 @@ def make_dataset(folder, sites, groups, replicates=None):
 
 
 def run(folder, vcf, sheet):
-    return run_qc(vcf, sheet, DEFAULT_CONFIG, folder / "out")
+    return run_qc(vcf, sheet, QC_TEST_CONFIG, folder / "out")
 
 
 def removed_by(result):
