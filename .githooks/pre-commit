@@ -1,0 +1,8 @@
+#!/bin/sh
+# Before every commit: lint, format check and the fast tests (about 30 s).
+# Slow full-size simulation tests run before a push (pre-push).
+. .githooks/_common.sh
+set -e
+"$PY" -m ruff check .
+"$PY" -m ruff format --check .
+"$PY" -m pytest -q -n auto -m "not slow"

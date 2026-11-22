@@ -134,6 +134,7 @@ def full_dataset(tmp_path_factory):
     return simulate(config, seed=4, out_dir=folder / "sim")
 
 
+@pytest.mark.slow
 def test_groups_differ_by_the_target_amount(tmp_path):
     # The unmodified default config: Hudson's F_ST between each pair of groups, on the
     # true genotypes of unrelated founders, is in the target range (spec: 0.05 to 0.10).
@@ -308,6 +309,7 @@ EXPECTED_BIN = {
 }
 
 
+@pytest.mark.slow
 def test_king_places_simulated_relatives_in_the_expected_degree_bins(
     full_dataset, plink2, tmp_path
 ):

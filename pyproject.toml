@@ -20,7 +20,7 @@ dependencies = [
 sciagent = "sciagent.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "pytest-xdist>=3.8", "ruff>=0.6"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sciagent"]
@@ -29,6 +29,8 @@ packages = ["src/sciagent"]
 testpaths = ["tests"]
 # -rs lists every skipped test with its reason, so a missing tool is never hidden.
 addopts = "-rs"
+# "slow" = full-size simulations (10-30 s each). While iterating: pytest -m "not slow".
+markers = ["slow: full-size simulation tests (10-30 s each)"]
 # tskit 1.0.4 sets array shapes in a way numpy 2.5 deprecates; harmless, not our code.
 filterwarnings = ["ignore:Setting the shape on a NumPy array:DeprecationWarning:tskit"]
 

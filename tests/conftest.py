@@ -1,11 +1,16 @@
 """Shared test helpers: write tiny hand-made inputs for the QC run seam."""
 
+import os
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# Tests run in parallel (pytest-xdist): cap each PLINK 2 run's memory so that many runs at
+# once fit in RAM (PLINK 2 would otherwise reserve half the machine's memory each time).
+os.environ.setdefault("SCIAGENT_PLINK_MEMORY_MB", "700")  # PLINK 2 minimum is 640
 DEFAULT_CONFIG = REPO_ROOT / "config" / "qc_default.toml"
 
 # Three samples, four sites. Missing genotypes are "./." or ".".

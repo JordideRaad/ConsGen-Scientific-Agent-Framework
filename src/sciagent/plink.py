@@ -74,7 +74,12 @@ def run_plink2(args: list[str], out_prefix: Path) -> Path:
     log_path = Path(f"{out_prefix}.log")
     # Remove a log left by an earlier run, so an error never quotes the wrong log.
     log_path.unlink(missing_ok=True)
-    result = _start([str(binary), *args, "--out", str(out_prefix)])
+    # PLINK 2 reserves half the machine's RAM by default. SCIAGENT_PLINK_MEMORY_MB caps it,
+    # for example when many PLINK 2 runs happen at once (parallel tests); unset = default.
+    limits = []
+    if memory := os.environ.get("SCIAGENT_PLINK_MEMORY_MB"):
+        limits = ["--memory", memory, "--threads", "1"]
+    result = _start([str(binary), *args, *limits, "--out", str(out_prefix)])
     if result.returncode != 0:
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
         tail = "\n".join(
