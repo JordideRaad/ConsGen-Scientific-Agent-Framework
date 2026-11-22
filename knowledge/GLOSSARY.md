@@ -133,3 +133,13 @@ Entry format:
 **Definition:** A run of the sensitivity analysis with exactly one threshold changed from its baseline value; all other thresholds and the datasets stay the same.
 **Not to be confused with:** A genetic variant (a site in the VCF).
 **Source:** DECISION G-Q13, G-Q17. Approved by the director, 2026-11-22.
+
+### Too few sites to assess
+**Definition:** Variant QC retained fewer sites than T13 (min_retained_sites), so none of the sample checks (missingness, F_HOM) or pair checks (kinship, concordance) run and none of them raise a flag. Sample-sheet validation and variant QC still run. With no site at all the report says "no retained sites".
+**Not to be confused with:** A sampling group too small to assess (fewer individuals than T12); a pair whose kinship is not assessed (see Degree bin).
+**Source:** DECISION (director, 2026-11-22; ticket 14). Approved by the director, 2026-11-22.
+
+### Not assessed (eval verdict)
+**Definition:** In the eval, a planted error whose sample or pair check could not run because too few sites were retained (T13). It counts as not caught: it is in the catch rate's denominator.
+**Not to be confused with:** "Not assessed" as a degree bin (PLINK 2 could not compute a pair's kinship); "missed" (the check ran and did not flag the error).
+**Source:** DECISION (director, 2026-11-22; ticket 14). Approved by the director, 2026-11-22.
