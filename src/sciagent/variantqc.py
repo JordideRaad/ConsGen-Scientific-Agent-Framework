@@ -42,6 +42,7 @@ class VariantQcResult:
     n_input, n_retained: sites in the input VCF and sites kept.
     steps: the filters in the order applied (a site is counted under the first it fails).
     retained: one True/False per input site.
+    removed_by: per input site, the filter that removed it ("" if retained).
     sample_missingness: per sample, the share of biallelic SNPs where its genotype is
         missing after the depth mask (spec step 2), as computed by PLINK 2.
     site_stat_samples: the samples used for site statistics (one per individual).
@@ -66,6 +67,7 @@ class VariantQcResult:
     filtered_vcf: Path | None = None
     not_pass_counts: dict[str, int] = field(default_factory=dict)
     plink_vcf: Path | None = None
+    removed_by: list[str] = field(default_factory=list)
     retained_genotypes: np.ndarray | None = None
 
 
@@ -293,9 +295,13 @@ def run_variant_qc(
     steps = [FilterStep("not a biallelic SNP", "REF and ALT one base each (A, C, G, T)",
                         int((~biallelic).sum()))]  # fmt: skip
     remaining = biallelic.copy()  # sites still in the set
+    # Per input site, the filter that removed it ("" = retained).
+    removed_by = ["" if ok else "not a biallelic SNP" for ok in biallelic]
     for name, threshold, fails in filters:
         removed_here = remaining & fails  # counted here only if no earlier filter removed it
         steps.append(FilterStep(name, threshold, int(removed_here.sum())))
+        for site in np.flatnonzero(removed_here):
+            removed_by[site] = name
         remaining = remaining & ~fails
 
     _write_vcf(filtered_vcf, data, np.flatnonzero(remaining), genotypes, for_plink=False)
@@ -311,6 +317,7 @@ def run_variant_qc(
         n_retained=int(remaining.sum()),
         steps=steps,
         retained=remaining,
+        removed_by=removed_by,
         sample_missingness=missingness,
         site_stat_samples=chosen,
         left_out_of_site_statistics=left_out,

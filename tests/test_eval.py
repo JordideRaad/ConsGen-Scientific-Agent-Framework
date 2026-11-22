@@ -215,7 +215,6 @@ ALL_CASES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 12 scorers not implemented yet")
 def test_every_planted_error_type_is_scored(tmp_path, plink2):
     qc = tmp_path / "qc_groups.toml"
     qc.write_text(
