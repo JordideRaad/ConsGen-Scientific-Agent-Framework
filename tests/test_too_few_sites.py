@@ -56,7 +56,9 @@ def _rotate_missing(genotypes, sites):
 def test_an_impossible_minimum_is_refused(tmp_path, value):
     text = QC_TEST_CONFIG.read_text(encoding="utf-8")
     path = tmp_path / "bad.toml"
-    path.write_text(text.replace("min_retained_sites = 1", f"min_retained_sites = {value}"))
+    path.write_text(
+        text.replace("min_retained_sites = 1", f"min_retained_sites = {value}"), encoding="utf-8"
+    )
 
     with pytest.raises(QcInputError, match="min_retained_sites"):
         load_config(path)
@@ -71,7 +73,7 @@ def test_exactly_the_minimum_is_assessed_and_one_fewer_is_not(tmp_path, plink2):
 
     assert at.variant_qc.n_retained == 30  # precondition: every site passes variant QC
     assert at.pair_checks.status == "assessed"
-    assert "too few" not in {r.het_status for r in at.sample_checks.rows}.pop()
+    assert all("too few" not in r.het_status for r in at.sample_checks.rows)
     expected = "too few sites to assess (30 retained, minimum 31)"
     assert above.pair_checks.status == expected
     assert {r.het_status for r in above.sample_checks.rows} == {expected}
@@ -155,3 +157,4 @@ def test_the_sensitivity_summary_shows_clean_samples_not_assessed(tmp_path, plin
     assert variant.clean.not_assessed_samples == variant.clean.samples
     text = result.summary_md.read_text(encoding="utf-8")
     assert "| Clean samples not assessed | 0 |" in text
+    assert "not assessed |" in text.split("| undeclared duplicate |")[1].splitlines()[0]

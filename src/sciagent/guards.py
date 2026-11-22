@@ -1,6 +1,7 @@
 """Guards that decide whether a check has enough data to run (ticket 14)."""
 
 NO_SITES = "no retained sites"
+TOO_FEW_SITES = "too few sites to assess"  # the start of the status below T13
 
 
 def too_few_sites(n_retained: int, thresholds: dict) -> str | None:
@@ -15,5 +16,5 @@ def too_few_sites(n_retained: int, thresholds: dict) -> str | None:
         return NO_SITES
     minimum = thresholds["min_retained_sites"]
     if n_retained < minimum:
-        return f"too few sites to assess ({n_retained} retained, minimum {minimum})"
+        return f"{TOO_FEW_SITES} ({n_retained} retained, minimum {minimum})"
     return None

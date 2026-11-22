@@ -375,6 +375,8 @@ SCORERS = {
 # Planted errors scored from the sample-sheet or variant QC, which run however few sites
 # remain; every other type needs the sample or pair checks (ticket 14).
 def _needs_sample_or_pair_checks(error_type: str) -> bool:
+    """Is this planted error type caught only by the sample or pair checks (so it cannot be
+    scored when they could not run, T13)?"""
     return not error_type.startswith("sheet error: ") and error_type != "paralog sites"
 
 
@@ -398,7 +400,7 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
         if outcome["case"] is None:  # a clean dataset: no planted errors
             clean.datasets += 1
             clean.samples += outcome["samples"]
-            if not outcome.get("checks_assessed", True):
+            if not outcome["checks_assessed"]:
                 clean.not_assessed_samples += outcome["samples"]
             flagged = set()
             for flag in outcome["flags"]:
@@ -419,7 +421,7 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
             # Count the verdicts per row (the case, or case and sub-row such as "(linked)").
             per_row: dict[str, dict[str, int]] = {}
             scored_samples: dict[str, list[str]] = {}
-            unassessable = not outcome.get("checks_assessed", True) and (
+            unassessable = not outcome["checks_assessed"] and (
                 _needs_sample_or_pair_checks(error["type"])
             )
             for item in _scorer_for(error["type"])(error, outcome["flags"]):
@@ -521,7 +523,8 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
         f"Flags explained by the truth (not counted): {len(clean.explained)}.",
         "",
         f"{clean.not_assessed_samples} of {clean.samples} clean samples could not be assessed "
-        "(too few retained sites, T13); they cannot have a flag, so they lower the share.",
+        "(too few retained sites, T13): they get no sample or pair flags, but they stay in "
+        "the share's denominator.",
         "",
         "Provenance (configs with checksums, software versions, git commit) is in the JSON file "
         "with the same name.",

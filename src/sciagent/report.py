@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
 from sciagent.samplechecks import SampleChecksResult
 from sciagent.samplesheet import SheetValidation
@@ -56,7 +57,7 @@ def _summary(r: ReportInputs) -> list[str]:
 def _too_few_sites_line(r: ReportInputs) -> list[str]:
     """A summary line when variant QC left fewer sites than T13 (ticket 14)."""
     n, minimum = r.variant_qc.n_retained, r.thresholds["min_retained_sites"]
-    if n >= minimum:
+    if too_few_sites(n, r.thresholds) is None:
         return []
     sites = "site" if n == 1 else "sites"
     return [

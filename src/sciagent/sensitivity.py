@@ -293,8 +293,12 @@ def _summary_md(
         for name, base_rate in base_rows.items():
             cells = []
             for v in group:
-                rate = next((c.catch_rate for c in v.cases if c.name == name), None)
-                cells.append(_cell(rate, base_rate) if base_rate is not None else _cell(rate))
+                case = next((c for c in v.cases if c.name == name), None)
+                rate = case.catch_rate if case else None
+                cell = _cell(rate, base_rate) if base_rate is not None else _cell(rate)
+                if case and case.not_assessed:  # the checks could not run (T13)
+                    cell += f", {case.not_assessed} not assessed"
+                cells.append(cell)
             lines.append(f"| {name} | {_cell(base_rate)} | " + " | ".join(cells) + " |")
         fp = baseline.false_positive_share
         lines.append(

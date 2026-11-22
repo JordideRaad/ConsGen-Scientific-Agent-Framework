@@ -16,7 +16,7 @@ import numpy as np
 matplotlib.use("Agg")  # draw to files only, no window
 import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the backend)
 
-from sciagent.guards import NO_SITES  # noqa: E402
+from sciagent.guards import NO_SITES, TOO_FEW_SITES  # noqa: E402
 from sciagent.pairchecks import PairFlag, PairRow  # noqa: E402
 from sciagent.samplechecks import SampleFlag, SampleRow  # noqa: E402
 
@@ -92,7 +92,7 @@ def heterozygosity_figure(
     )
     if not groups:
         site_status = next(
-            (r.het_status for r in rows if r.het_status.startswith(("too few", NO_SITES))), None
+            (r.het_status for r in rows if r.het_status.startswith((TOO_FEW_SITES, NO_SITES))), None
         )
         _message(
             axes[0],

@@ -9,14 +9,17 @@ work).
 
 **Blocked by:** None (can start immediately; 13 is done)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
-Open before building (to settle with the director in a short grilling round):
-- PARAMETER: the minimum number of retained sites, and whether it is one value for all
-  checks or a separate one for each check (heterozygosity, kinship and concordance may need
-  different numbers).
-- Whether the minimum is a count of sites, or also a count of sites per sampling group (F_HOM
-  uses the group's allele frequencies).
+Decided before building (director, 2026-11-22, grilling round):
+- The guard covers all sample and pair checks (missingness, F_HOM, duplicate, replicate
+  discordance, relatives across groups, extreme kinship pattern); sheet validation and
+  variant QC still run.
+- One minimum for all checks, T13 `min_retained_sites` = 1,000 (PARAMETER); a data-based
+  value from thinned clean datasets comes later.
+- Counted over the whole dataset, not per sampling group (ASSUMPTION).
+- Eval: "not assessed" is its own verdict, counted in the denominator, with its own column;
+  the summary states how many clean samples could not be assessed.
 
 - [ ] A new threshold in the QC config (PARAMETER, value set by the director), checked like
   the others (type and range), and recorded in the spec's threshold table

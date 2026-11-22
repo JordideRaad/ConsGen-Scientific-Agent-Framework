@@ -1,6 +1,8 @@
 """Shared test helpers: write tiny hand-made inputs for the QC run seam."""
 
+import atexit
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -21,7 +23,9 @@ def _write_test_config() -> Path:
     need them assessed. test_too_few_sites checks that T13 is the only difference."""
     text = DEFAULT_QC_CONFIG.read_text(encoding="utf-8")
     text = text.replace("min_retained_sites = 1000", "min_retained_sites = 1")
-    path = Path(tempfile.mkdtemp(prefix="sciagent_tests_")) / "qc_test.toml"
+    folder = Path(tempfile.mkdtemp(prefix="sciagent_tests_"))
+    atexit.register(shutil.rmtree, folder, ignore_errors=True)  # removed when tests end
+    path = folder / "qc_test.toml"
     path.write_text(text, encoding="utf-8")
     return path
 
