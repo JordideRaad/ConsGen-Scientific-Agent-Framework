@@ -2,8 +2,8 @@
 
 Each error is switched on in the [planted_errors] section of the simulation config and
 recorded in the truth file with the samples it affects. The samples are chosen with a
-random stream of their own (derived from the seed), so a clean dataset is bit-for-bit the
-same whether or not this feature exists, and no sample gets more than one error.
+random stream of their own (derived from the seed), so a clean dataset is the same whether
+or not this feature exists, and no sample gets more than one error.
 
 The errors:
 - undeclared duplicate: one individual sequenced a second time (independent reads) under a
@@ -16,7 +16,12 @@ The errors:
   unknown sampling group.
 """
 
+import math
+from collections.abc import Callable
+
 import numpy as np
+
+from sciagent.errors import SimConfigError
 
 PLANTED_TYPES = {
     "undeclared_duplicate": bool,
@@ -30,7 +35,7 @@ UNKNOWN_GROUP = "unlisted_site"  # the sampling group written by the unknown_gro
 CLOSE_RELATIONS = ("parent-offspring", "full-sib", "half-sib")  # first and second degree
 
 
-def no_planted_errors() -> dict:
+def no_planted_errors() -> dict[str, object]:
     """The [planted_errors] settings with every error switched off."""
     return {
         "undeclared_duplicate": False,
@@ -41,8 +46,13 @@ def no_planted_errors() -> dict:
     }
 
 
-def check_planted_errors(section: dict, problem) -> dict:
-    """Check the [planted_errors] section; `problem` turns a message into an error to raise."""
+def check_planted_errors(
+    section: dict, problem: Callable[[str], Exception], mean_depth: float
+) -> dict[str, object]:
+    """Check the [planted_errors] section; `problem` turns a message into an error to raise.
+
+    mean_depth: the normal mean depth, which a low-depth sample must stay below.
+    """
     settings = no_planted_errors()
     unknown = sorted(set(section) - set(PLANTED_TYPES))
     if unknown:
@@ -54,27 +64,40 @@ def check_planted_errors(section: dict, problem) -> dict:
         if not isinstance(value, expected):
             raise problem(f"planted error {name} must be a {expected.__name__}")
         settings[name] = value
-    bad = [e for e in settings["sheet_errors"] if e not in SHEET_ERRORS]
+    sheet_errors = settings["sheet_errors"]
+    bad = [e for e in sheet_errors if e not in SHEET_ERRORS]
     if bad:
         raise problem(f"sheet_errors has unknown entries {bad}; known: {SHEET_ERRORS}")
-    if settings["low_depth_mean"] < 0:
-        raise problem("low_depth_mean must be 0 (off) or a positive mean depth")
+    repeated = sorted({e for e in sheet_errors if sheet_errors.count(e) > 1})
+    if repeated:
+        raise problem(f"sheet_errors lists {repeated} more than once; each is planted once")
+    low = settings["low_depth_mean"]
+    if low != 0 and not (math.isfinite(low) and 0 < low < mean_depth):
+        raise problem(
+            f"low_depth_mean must be 0 (off) or a depth between 0 and mean_depth ({mean_depth})"
+        )
     return settings
 
 
 def error_stream(seed: int) -> np.random.Generator:
-    """The random stream that chooses which samples get errors (independent of the data)."""
+    """The random stream that chooses which samples get errors. Seeded with [seed, 9]: the 9
+    only makes it a different stream from the data's (which is seeded with seed alone)."""
     return np.random.default_rng([seed, 9])
 
 
-def _pick(rng: np.random.Generator, candidates: list[int]) -> int:
+def _pick(rng: np.random.Generator, candidates: list[int], error: str) -> int:
+    """One candidate at random; a clear error if no sample is left for this planted error."""
+    if not candidates:
+        raise SimConfigError(
+            f"no sample left for the planted error '{error}' (each sample gets at most one "
+            "error); use more individuals or fewer planted errors"
+        )
     return candidates[int(rng.integers(len(candidates)))]
 
 
 def plant_duplicate(
     samples: list[dict],
     columns: list[int],
-    individuals: list,
     n_per_population: int,
     touched: set[str],
     rng: np.random.Generator,
@@ -82,7 +105,7 @@ def plant_duplicate(
     """Add a second library of one individual under a new sample and individual ID. Its
     reads are simulated independently later, like any other sample."""
     candidates = [i for i, s in enumerate(samples) if s["sample_id"] not in touched]
-    source = samples[_pick(rng, candidates)]
+    source = samples[_pick(rng, candidates, "undeclared duplicate")]
     population = source["sampling_group"]
     new_individual = f"{population}_{n_per_population + 1:02d}"
     copy = {
@@ -105,41 +128,28 @@ def plant_low_depth(
 ) -> tuple[int, dict]:
     """Choose the sample that gets the low mean depth. Returns (its column, the record)."""
     candidates = [i for i, s in enumerate(samples) if s["sample_id"] not in touched]
-    column = _pick(rng, candidates)
+    column = _pick(rng, candidates, "low depth")
     touched.add(samples[column]["sample_id"])
-    return column, {
-        "type": "low depth",
-        "samples": [samples[column]["sample_id"]],
-        "mean_depth": mean,
-    }
-
-
-def _linked(sample: dict, samples: list[dict], relationships: list[dict]) -> bool:
-    """Can this sample's DNA be linked to its true group: does its individual have another
-    sample (a replicate) or a first- or second-degree relative among the sampled?"""
-    individual = sample["individual_id"]
-    if sum(s["individual_id"] == individual for s in samples) > 1:
-        return True
-    return any(
-        r["relation"] in CLOSE_RELATIONS and individual in (r["a"], r["b"]) for r in relationships
-    )
+    record = {"type": "low depth", "samples": [samples[column]["sample_id"]], "mean_depth": mean}
+    return column, record
 
 
 def plant_swap(
     within_group: bool,
     samples: list[dict],
     arrays: list[np.ndarray],
-    relationships: list[dict],
     touched: set[str],
     rng: np.random.Generator,
 ) -> dict:
     """Exchange the DNA of two samples: swap their columns in every array (sites x samples).
 
-    The truth records, per swapped sample, whether the DNA now in its column can be linked
-    to that DNA's true group (DECISION, director, 2026-11-20: scored separately).
+    within_group: both samples from one sampling group (the control) or from two groups.
+    Which samples can link the swapped DNA back is decided by finalise_links, once every
+    error is planted.
     """
+    kind = "swap within group" if within_group else "swap between groups"
     free = [i for i, s in enumerate(samples) if s["sample_id"] not in touched]
-    a = _pick(rng, free)
+    a = _pick(rng, free, kind)
     group_a = samples[a]["sampling_group"]
     partners = [
         i
@@ -148,18 +158,14 @@ def plant_swap(
         and (samples[i]["sampling_group"] == group_a) == within_group
         and samples[i]["individual_id"] != samples[a]["individual_id"]
     ]
-    b = _pick(rng, partners)
+    b = _pick(rng, partners, kind)
     for array in arrays:
         array[:, [a, b]] = array[:, [b, a]]
     name_a, name_b = samples[a]["sample_id"], samples[b]["sample_id"]
     touched.update({name_a, name_b})
     # After the swap, column a holds b's DNA and column b holds a's DNA.
-    linked = {
-        name_a: _linked(samples[b], samples, relationships),
-        name_b: _linked(samples[a], samples, relationships),
-    }
-    kind = "swap within group" if within_group else "swap between groups"
-    return {"type": kind, "samples": [name_a, name_b], "linked_to_true_group": linked}
+    dna_of = {name_a: samples[b]["individual_id"], name_b: samples[a]["individual_id"]}
+    return {"type": kind, "samples": [name_a, name_b], "dna_of": dna_of}
 
 
 def plant_sheet_errors(
@@ -173,12 +179,13 @@ def plant_sheet_errors(
     records = []
     for kind in kinds:
         free = [i for i, r in enumerate(rows) if r["sample_id"] and r["sample_id"] not in touched]
-        row = rows[_pick(rng, free)]
+        row = rows[_pick(rng, free, f"sheet error: {kind}")]
         sample = row["sample_id"]
         record = {"type": f"sheet error: {kind}", "samples": [sample]}
         if kind == "vcf_only":  # the row is lost: the sample is in the VCF only
             rows.remove(row)
         elif kind == "sheet_only":  # an extra row for a library that was never sequenced
+            # Number n + 2: n + 1 is taken by the undeclared duplicate, if that is planted.
             extra = f"{row['sampling_group']}_{n_per_population + 2:02d}"
             rows.append({**row, "sample_id": f"{extra}_L1", "individual_id": extra})
             record["samples"] = [f"{extra}_L1"]
@@ -192,3 +199,34 @@ def plant_sheet_errors(
         touched.update(record["samples"])
         records.append(record)
     return records
+
+
+def finalise_links(planted: list[dict], samples: list[dict], relationships: list[dict]) -> None:
+    """For each swapped sample, record which samples can link the DNA now in its column to
+    that DNA's true group (linked_via) and whether there is any (linked_to_true_group).
+
+    DECISION (spec, Eval scoring; director, 2026-11-20): a link is another sample of the
+    same individual (a replicate) or a sample of a first- or second-degree relative. A link
+    counts only through a sample that no planted error touched: a swapped, removed or
+    relabelled sample cannot vouch for anything. Run after all errors are planted.
+    """
+    touched = {s for error in planted for s in error["samples"]}
+    samples_of: dict[str, list[str]] = {}
+    for s in samples:
+        samples_of.setdefault(s["individual_id"], []).append(s["sample_id"])
+    for error in planted:
+        if "dna_of" not in error:
+            continue
+        error["linked_via"], error["linked_to_true_group"] = {}, {}
+        for sample, individual in error["dna_of"].items():
+            relatives = [
+                r["b"] if r["a"] == individual else r["a"]
+                for r in relationships
+                if r["relation"] in CLOSE_RELATIONS and individual in (r["a"], r["b"])
+            ]
+            candidates = list(samples_of.get(individual, []))
+            for relative in relatives:
+                candidates += samples_of.get(relative, [])
+            via = sorted(s for s in candidates if s not in touched)
+            error["linked_via"][sample] = via
+            error["linked_to_true_group"][sample] = bool(via)

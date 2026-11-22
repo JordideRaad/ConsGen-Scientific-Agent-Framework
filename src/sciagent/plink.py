@@ -76,23 +76,33 @@ def _memory_limits() -> list[str]:
     return ["--memory", memory, "--threads", "1"] if memory else []
 
 
-VERSION_ATTEMPTS = 3  # tries for `plink2 --version` before giving up
+VERSION_ATTEMPTS = 3  # tries before giving up on a PLINK 2 that fails to start
+START_UP_CRASH = 3221225477  # Windows exit code 0xC0000005 (access violation)
 
 
-@functools.cache
 def plink2_version(binary: Path) -> str:
     """The build string PLINK 2 reports, for example 'PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)'.
 
-    Asked once per binary and remembered for the rest of the process. The Windows PLINK 2
-    beta build occasionally crashes (exit code 0xC0000005) or hangs when it starts while
-    many other PLINK 2 runs start too (seen in parallel tests), so a failed or stuck
-    attempt is retried; every attempt is checked, and a lasting failure is reported.
+    Remembered per binary for the rest of the process, and asked again when the file
+    changes (an upgraded PLINK 2 at the same path), so provenance never shows a stale build.
+    """
+    stat = Path(binary).stat()
+    return _version_of(str(binary), stat.st_mtime_ns, stat.st_size)
+
+
+@functools.cache
+def _version_of(binary: str, modified: int, size: int) -> str:
+    """Ask PLINK 2 for its version (cached on path, modification time and size).
+
+    The Windows PLINK 2 beta build occasionally crashes (exit code 0xC0000005) or hangs when
+    it starts while many other PLINK 2 runs start too (seen in parallel tests), so a failed
+    or stuck attempt is retried; every attempt is checked, and a lasting failure is reported.
     """
     problems = []
     for _ in range(VERSION_ATTEMPTS):
         try:
             # --version answers at once; 30 s means something is wrong, not a slow dataset.
-            result = _start([str(binary), "--version", *_memory_limits()], timeout=30)
+            result = _start([binary, "--version", *_memory_limits()], timeout=30)
         except PlinkError as error:  # it did not finish in time
             problems.append(str(error))
             continue
@@ -117,7 +127,13 @@ def run_plink2(args: list[str], out_prefix: Path) -> Path:
     log_path = Path(f"{out_prefix}.log")
     # Remove a log left by an earlier run, so an error never quotes the wrong log.
     log_path.unlink(missing_ok=True)
-    result = _start([str(binary), *args, *_memory_limits(), "--out", str(out_prefix)])
+    command = [str(binary), *args, *_memory_limits(), "--out", str(out_prefix)]
+    for _ in range(VERSION_ATTEMPTS):
+        result = _start(command)
+        # Only the start-up crash of the Windows beta build is retried (see _version_of);
+        # an analysis is deterministic, so running it again gives the same result.
+        if result.returncode != START_UP_CRASH:
+            break
     if result.returncode != 0:
         log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.exists() else ""
         tail = "\n".join(

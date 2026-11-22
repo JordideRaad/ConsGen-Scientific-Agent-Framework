@@ -150,3 +150,75 @@ def test_a_clean_dataset_is_unchanged_by_the_planted_errors_feature(tmp_path):
     touched = {s for e in truth["planted_errors"] for s in e["samples"]}
     before, after = _vcf_columns(clean), _vcf_columns(planted)
     assert all(before[s] == after[s] for s in before if s not in touched)
+
+
+# --- Fixes from the ticket 09 reviews ------------------------------------------------------
+
+
+def test_a_swapped_sample_with_a_replicate_is_linked_to_its_true_group(tmp_path):
+    # Every individual has a replicate (replicate_pairs = all 24 individuals), so the DNA in
+    # either swapped column can always be linked back through its other library.
+    _, truth, _ = _run(tmp_path, replicate_pairs=24, swap_between_groups="true")
+
+    (error,) = _planted(truth, "swap between groups")
+    assert set(error["linked_to_true_group"].values()) == {True}
+
+
+def test_a_swapped_sample_without_relatives_or_replicates_is_not_linked(tmp_path):
+    # No families, no half-sibs, no replicates: nothing can link the DNA back.
+    _, truth, _ = _run(
+        tmp_path,
+        full_sib_families=0,
+        half_sib_pairs=0,
+        replicate_pairs=0,
+        swap_between_groups="true",
+    )
+
+    (error,) = _planted(truth, "swap between groups")
+    assert set(error["linked_to_true_group"].values()) == {False}
+
+
+def test_a_link_through_a_sample_that_another_error_moved_does_not_count(tmp_path):
+    # Every individual has a replicate, but a second swap may take a swapped sample's other
+    # library: that link no longer exists. Each recorded link must use an untouched sample.
+    result, truth, _ = _run(
+        tmp_path, replicate_pairs=24, swap_between_groups="true", swap_within_group="true"
+    )
+
+    touched = {s for e in truth["planted_errors"] for s in e["samples"]}
+    for error in truth["planted_errors"]:
+        for sample, linked in error.get("linked_to_true_group", {}).items():
+            via = error["linked_via"][sample]
+            assert linked == bool(via)
+            assert not set(via) & touched
+
+
+def test_the_duplicate_has_its_own_reads_and_its_sources_sex(tmp_path):
+    result, truth, sheet = _run(tmp_path, undeclared_duplicate="true")
+
+    (error,) = _planted(truth, "undeclared duplicate")
+    source, copy = error["samples"]
+    columns = _vcf_columns(result)
+    assert columns[source] != columns[copy]  # independent reads, not a copied column
+    sex = {row["sample_id"]: row["sex"] for row in sheet}
+    assert sex[copy] == sex[source]
+
+
+def test_a_repeated_sheet_error_is_refused(tmp_path):
+    with pytest.raises(SimConfigError, match="more than once"):
+        _run(tmp_path, sheet_errors='["sheet_only", "sheet_only"]')
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "15.0", "-1.0"])
+def test_an_impossible_low_depth_is_refused(tmp_path, value):
+    # Must be 0 (off) or a finite depth below the normal mean depth (15).
+    with pytest.raises(SimConfigError, match="low_depth_mean"):
+        _run(tmp_path, low_depth_mean=value)
+
+
+def test_too_few_samples_for_a_planted_error_gives_a_clear_message(tmp_path):
+    # 2 individuals per population, both used by other errors: no partner left in the group.
+    with pytest.raises(SimConfigError, match="swap within group"):
+        _run(tmp_path, individuals_per_population=2, full_sib_families=0, half_sib_pairs=0,
+             replicate_pairs=0, undeclared_duplicate="true", low_depth_mean=4.0,
+             swap_between_groups="true", swap_within_group="true")  # fmt: skip

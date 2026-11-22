@@ -402,3 +402,13 @@ def test_plink2_that_cannot_be_executed_gives_a_tool_error(tiny_inputs, tmp_path
     with pytest.raises(ToolNotFoundError, match="cannot be run"):
         run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"])
     assert not tiny_inputs["out"].exists()
+
+
+def test_a_sample_sheet_key_that_is_not_a_section_is_refused(tiny_inputs, tmp_path):
+    config = tmp_path / "bad_section.toml"
+    config.write_text(
+        "sample_sheet = 5\n" + DEFAULT_CONFIG.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
+    with pytest.raises(QcInputError, match="sample_sheet"):
+        run_qc(tiny_inputs["vcf"], tiny_inputs["sheet"], config, tiny_inputs["out"])

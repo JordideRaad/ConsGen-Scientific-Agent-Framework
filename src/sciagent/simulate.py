@@ -154,7 +154,7 @@ def load_sim_config(path: Path) -> dict:
         raise problem("sequencing_error_rate must be between 0 and 0.5")
     # Planted errors (ticket 09): absent section = none.
     settings["planted_errors"] = plantederrors.check_planted_errors(
-        raw.get("planted_errors", {}), problem
+        raw.get("planted_errors", {}), problem, settings["mean_depth"]
     )
     return settings
 
@@ -511,9 +511,7 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
     n_per_population = settings["individuals_per_population"]
     if errors["undeclared_duplicate"]:
         planted.append(
-            plantederrors.plant_duplicate(
-                samples, columns, individuals, n_per_population, touched, error_rng
-            )
+            plantederrors.plant_duplicate(samples, columns, n_per_population, touched, error_rng)
         )
     sample_ids = [s["sample_id"] for s in samples]
     alt_counts = alt_counts[:, columns]  # one column per sample (replicates repeat a column)
@@ -529,21 +527,13 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
     depth, alt_reads, called = _simulate_reads(alt_counts, settings, rng, mean_depth)
 
     relationships = _relationships(plan)
-    for within, switched_on in (
-        (False, errors["swap_between_groups"]),
-        (True, errors["swap_within_group"]),
-    ):
-        if switched_on:
-            planted.append(
-                plantederrors.plant_swap(
-                    within,
-                    samples,
-                    [depth, alt_reads, called, alt_counts],
-                    relationships,
-                    touched,
-                    error_rng,
-                )
-            )
+    columns_to_swap = [depth, alt_reads, called, alt_counts]
+    if errors["swap_between_groups"]:
+        planted.append(
+            plantederrors.plant_swap(False, samples, columns_to_swap, touched, error_rng)
+        )
+    if errors["swap_within_group"]:
+        planted.append(plantederrors.plant_swap(True, samples, columns_to_swap, touched, error_rng))
 
     stem = f"sim_seed{seed}"
     result = SimResult(
@@ -558,6 +548,12 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
 
     # Sex is known only for sampled parents (father M, mother F); others are "unknown".
     sex_of = {p.father: "M" for p in plan if p.father} | {p.mother: "F" for p in plan if p.mother}
+    for error in planted:  # an undeclared duplicate carries its source individual's sex
+        if error["type"] == "undeclared duplicate":
+            copy_individual = next(
+                s["individual_id"] for s in samples if s["sample_id"] == error["samples"][1]
+            )
+            sex_of[copy_individual] = sex_of.get(error["true_individual"], "unknown")
     with open(result.sample_sheet, "w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle, fieldnames=["sample_id", "individual_id", "sampling_group", "sex", "batch"]
@@ -570,6 +566,7 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
             rows, errors["sheet_errors"], n_per_population, touched, error_rng
         )
         writer.writerows(rows)
+    plantederrors.finalise_links(planted, samples, relationships)
 
     truth = {
         "seed": seed,

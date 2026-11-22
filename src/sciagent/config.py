@@ -60,13 +60,17 @@ def load_config(path: Path) -> dict[str, float | int]:
     except tomllib.TOMLDecodeError as error:
         raise QcInputError(f"config file {path} is not valid TOML: {error}") from None
 
-    # Anything outside [thresholds] would be ignored, so a misplaced setting is refused.
+    # Anything outside [thresholds] and [sample_sheet] would be ignored, so a misplaced
+    # setting is refused.
     unknown_sections = sorted(set(raw) - {"thresholds", "sample_sheet"})
     if unknown_sections:
         raise QcInputError(
             f"config file {path} has unknown sections or keys outside [thresholds] and "
             f"[sample_sheet]: {', '.join(unknown_sections)}"
         )
+
+    if not isinstance(raw.get("sample_sheet", {}), dict):
+        raise QcInputError(f"config file {path}: sample_sheet must be a [sample_sheet] section")
 
     thresholds = raw.get("thresholds")
     if not isinstance(thresholds, dict):
@@ -114,7 +118,7 @@ def load_expected_groups(path: Path) -> list[str] | None:
     is a finding ("unknown sampling group"). None when the config has no list: the check
     does not run, and the report says so. (The rest of the file is checked by load_config.)
     """
-    with open(path, "rb") as handle:
+    with Path(path).open("rb") as handle:
         section = tomllib.load(handle).get("sample_sheet", {})
     unknown = sorted(set(section) - {"expected_sampling_groups"})
     if unknown:
