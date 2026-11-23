@@ -23,6 +23,7 @@ from sciagent.evaluate import (
     CleanResult,
     check_dataset,
     check_work_dir,
+    clear_dataset_folders,
     dataset_tasks,
     file_record,
     load_eval_config,
@@ -143,8 +144,14 @@ def load_sensitivity_config(path: Path) -> dict:
     if not isinstance(variants, list) or not all(isinstance(v, dict) for v in variants):
         raise QcInputError(f"sensitivity config {path}: each variant must be a [[variant]] table")
 
-    check_work_dir(Path(settings["work_dir"]), Path(path))
     eval_config = load_eval_config(Path(settings["eval_config"]))
+    check_work_dir(Path(settings["work_dir"]), eval_config["cases"], Path(path))
+    if Path(settings["work_dir"]).resolve() == Path(eval_config["work_dir"]).resolve():
+        # Both clear their own dataset folders, so one would wipe the other's runs.
+        raise QcInputError(
+            f"sensitivity config {path}: work_dir must differ from the eval's work_dir "
+            f"({eval_config['work_dir']})"
+        )
     base = _read_toml(Path(eval_config["qc_config"]), "QC config")
     baseline = load_config(Path(eval_config["qc_config"]))
     seen = set()
@@ -379,6 +386,8 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
     # The variant QC configs, written once to the work folder and checksummed.
     configs_dir = work / "qc_configs"
     configs_dir.mkdir(parents=True, exist_ok=True)
+    for stale in configs_dir.glob("*.toml"):  # variants of an earlier run
+        stale.unlink()
     qc_configs = [("baseline", str(evaluation["qc_config"]))]
     for variant in config["variants"]:
         # Named by threshold and value, not by position: a reordered config cannot mix runs.
@@ -389,6 +398,7 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
         qc_configs.append((label, str(path)))
 
     tasks = dataset_tasks(evaluation, work)
+    clear_dataset_folders(tasks)
     for task in tasks:
         task["qc_configs"] = qc_configs
     if evaluation["workers"] > 1:

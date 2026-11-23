@@ -190,10 +190,7 @@ def test_simulate_refuses_a_folder_that_is_not_empty(tmp_path, capsys):
 
 # --- Bug-review findings (ticket 15) ----------------------------------------------------
 
-BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 15 bug review: not implemented yet")
 
-
-@BUG_XFAIL
 def test_a_case_folder_that_lands_in_raw_data_is_refused(tmp_path):
     # Planted error: work_dir = <tmp>/data and a case named "raw" would put the dataset
     # folders, which each run clears, in <tmp>/data/raw/.
@@ -213,7 +210,6 @@ def test_a_case_folder_that_lands_in_raw_data_is_refused(tmp_path):
     assert not (tmp_path / "data").exists()
 
 
-@BUG_XFAIL
 def test_sensitivity_and_eval_may_not_share_a_work_folder(tmp_path):
     # Each clears its own dataset folders, so a shared work_dir would wipe the other's runs.
     from test_eval import eval_config
@@ -231,7 +227,6 @@ def test_sensitivity_and_eval_may_not_share_a_work_folder(tmp_path):
         run_sensitivity(config)
 
 
-@BUG_XFAIL
 @pytest.mark.parametrize("problem", ["out_is_a_file", "negative_seed"])
 def test_simulate_reports_a_bad_argument_as_an_input_error(tmp_path, capsys, problem):
     out, seed = tmp_path / "dataset", "1"
@@ -248,7 +243,6 @@ def test_simulate_reports_a_bad_argument_as_an_input_error(tmp_path, capsys, pro
     assert "error:" in capsys.readouterr().err
 
 
-@BUG_XFAIL
 def test_simulate_says_which_errors_were_planted(tmp_path, capsys):
     main(
         [

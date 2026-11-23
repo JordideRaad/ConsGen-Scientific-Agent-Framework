@@ -3,6 +3,7 @@
 `sciagent simulate --seed ... --out ...`."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -37,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # A clean dataset for a first `sciagent qc` run (DECISION, director, 2026-11-23).
     simulate_cmd = commands.add_parser(
-        "simulate", help="simulate one clean dataset (VCF, sample sheet, truth file)"
+        "simulate", help="simulate one dataset (clean with the default config)"
     )
     simulate_cmd.add_argument("--seed", type=int, required=True, help="random seed")
     simulate_cmd.add_argument("--out", type=Path, required=True, help="output folder")
@@ -69,12 +70,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"details: {analysis.summary_json}")
         elif args.command == "simulate":
             # Never replace an existing dataset (raw data is read-only, CLAUDE.md rule 7).
+            if args.out.exists() and not args.out.is_dir():
+                raise QcInputError(f"output {args.out} is a file, not a folder")
             if args.out.is_dir() and any(args.out.iterdir()):
                 raise QcInputError(f"output folder {args.out} is not empty; choose a new folder")
+            if args.seed < 0:
+                raise QcInputError(f"seed {args.seed}: a seed must be 0 or more")
             dataset = simulate(args.config, args.seed, args.out)
+            planted = json.loads(dataset.truth.read_text(encoding="utf-8"))["planted_errors"]
             print(f"vcf: {dataset.vcf}")
             print(f"samples: {dataset.sample_sheet}")
             print(f"truth: {dataset.truth}")
+            # The default config plants nothing; another config may (say so, never silently).
+            print(f"planted errors: {len(planted) if planted else 'none'}")
     except (QcInputError, SimConfigError) as error:
         # Input problems are expected: show the message, not a Python traceback.
         print(f"error: {error}", file=sys.stderr)

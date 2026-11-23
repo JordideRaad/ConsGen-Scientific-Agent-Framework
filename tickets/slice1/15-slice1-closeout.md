@@ -42,3 +42,7 @@ checksums matched `data/README.md`, and the eval (9 minutes; the published run t
 rates as `config_20261122T124834` and the same false positives (30 of 790); the only
 differences were the "Not assessed" column (all 0) from ticket 14 and the blank approval
 form. That reproduction stayed in the scratch folder and is not committed.
+
+Known limitation: a run clears only the folders of its current cases and seeds. Folders of a
+case or seed that was later dropped from the config stay until removed by hand (they are in
+`data/intermediate/` and can be regenerated).
