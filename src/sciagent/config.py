@@ -5,6 +5,7 @@ import math
 import tomllib
 from pathlib import Path
 
+from sciagent.chromosomes import load_chromosome_selection
 from sciagent.errors import QcInputError
 
 # The thresholds every QC config must define, and their type. The meaning of each is
@@ -93,14 +94,15 @@ def load_config(path: Path) -> dict[str, float | int]:
     except tomllib.TOMLDecodeError as error:
         raise QcInputError(f"config file {path} is not valid TOML: {error}") from None
 
-    # Anything outside [thresholds] and [sample_sheet] would be ignored, so a misplaced
-    # setting is refused.
-    unknown_sections = sorted(set(raw) - {"thresholds", "sample_sheet"})
+    # Anything outside [thresholds], [sample_sheet] and [chromosomes] would be ignored, so a
+    # misplaced setting is refused.
+    unknown_sections = sorted(set(raw) - {"thresholds", "sample_sheet", "chromosomes"})
     if unknown_sections:
         raise QcInputError(
-            f"config file {path} has unknown sections or keys outside [thresholds] and "
-            f"[sample_sheet]: {', '.join(unknown_sections)}"
+            f"config file {path} has unknown sections or keys outside [thresholds], "
+            f"[sample_sheet] and [chromosomes]: {', '.join(unknown_sections)}"
         )
+    load_chromosome_selection(path)  # checks the optional [chromosomes] table (ticket 16)
 
     if not isinstance(raw.get("sample_sheet", {}), dict):
         raise QcInputError(f"config file {path}: sample_sheet must be a [sample_sheet] section")

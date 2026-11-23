@@ -5,6 +5,7 @@ deliberately simple, so that every line can be explained.
 """
 
 import gzip
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
@@ -45,6 +46,42 @@ class VcfData:
     filter: list[str]
     info: list[str]
     meta: list[str]
+
+    def subset(self, keep: np.ndarray) -> "VcfData":
+        """The same data at the sites where `keep` is True (one bool per site, in VCF order).
+        Every per-site field is filtered, so none can end up with the wrong length. The
+        ##contig lines of chromosomes whose sites were all removed are dropped; contigs that
+        had no site to begin with keep their line."""
+        keep = np.asarray(keep, dtype=bool)
+        rows = np.flatnonzero(keep)
+        removed_chroms = set(self.chrom) - {self.chrom[i] for i in rows}
+
+        def pick(values: list[str]) -> list[str]:
+            return [values[i] for i in rows]
+
+        return VcfData(
+            samples=list(self.samples),
+            chrom=pick(self.chrom),
+            pos=self.pos[keep],
+            ref=pick(self.ref),
+            alt=pick(self.alt),
+            genotypes=self.genotypes[keep],
+            depths=self.depths[keep],
+            ids=pick(self.ids),
+            qual=pick(self.qual),
+            filter=pick(self.filter),
+            info=pick(self.info),
+            meta=[m for m in self.meta if _contig_id(m) not in removed_chroms],
+        )
+
+
+def _contig_id(meta_line: str) -> str | None:
+    """The ID of a ##contig header line (wherever ID= sits in its <...> list), or None for
+    any other header line."""
+    if not meta_line.startswith("##contig=<"):
+        return None
+    match = re.search(r"[<,]ID=([^,>]+)", meta_line)
+    return match.group(1) if match else None
 
 
 class VcfFormatError(QcInputError):

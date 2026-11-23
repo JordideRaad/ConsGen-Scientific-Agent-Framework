@@ -201,7 +201,9 @@ The sensitivity analysis runs with
 `sampling_group`; see [`specs/slice1-genomics-qc.md`](specs/slice1-genomics-qc.md)). The QC runs entirely on your
 own computer: no data is sent anywhere. Thresholds are in
 [`config/qc_default.toml`](config/qc_default.toml); copy that file to change them, and do not
-edit the default. If your data are private, keep the data, the reports and the figures out of
+edit the default. In your copy, the optional `[chromosomes]` table chooses which chromosomes
+or scaffolds enter the QC (for example, leaving out the sex chromosomes); the default file
+shows how. If your data are private, keep the data, the reports and the figures out of
 this repository and out of any AI service.
 
 ### Development set-up

@@ -54,6 +54,8 @@ recorded here.
 | 2026-11-23 | Threshold sources verified. T7 0.20 kept (PARAMETER; basis Marees' relaxed pass and O'Leary's RAD examples); T2 keeps 2 × median (ASSUMPTION; source gives the mode); T3 and T8 basis wording corrected. No value changed | spec: Thresholds; `docs/threshold-sources.md` |
 | 2026-11-23 | Slice 1 approved as done (QC workflow and eval); the MCP server and the agent follow | README; ticket 15 |
 | 2026-11-23 | A Slice 1 extension comes before the MCP server and agent: chromosome selection, then PCA, then a PDF report, each grilled and specified first | README: Roadmap |
-| 2026-11-23 | Chromosome selection: optional include and exclude lists, exact names and wildcards, a non-matching entry is an input error, applied before variant QC and reported | spec: Slice 1 extension; ticket 16 |
+| 2026-11-23 | Chromosome selection: optional include and exclude lists, exact names and wildcards (`*`, `?` only), a non-matching entry is an input error, applied before variant QC and reported | spec: Slice 1 extension; ticket 16 |
+| 2026-11-23 | A chromosome selection that leaves no site is an input error; the include removals are one report row with up to 10 chromosome names | spec: Slice 1 extension; `chromosomes.py`; `report.py` |
+| 2026-11-23 | The git hooks keep their test output in `.git/sciagent-hooks/` (last and previous run) | ticket 16; `.githooks/_common.sh` |
 | 2026-11-23 | PCA: descriptive only; PLINK 2 `--pca` on LD-pruned retained sites (T14 = 50 5 0.2), one sample per individual, relatives kept; variance share from the trace; PC1–PC2 and PC1–PC3 figures; not assessed below T13 or 3 samples | spec: Slice 1 extension, Thresholds; ticket 17 |
 | 2026-11-23 | PDF report with fpdf2, from the same content as the Markdown, on every QC run, off in the eval and sensitivity analysis | spec: Slice 1 extension; ticket 18 |
