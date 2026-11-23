@@ -186,3 +186,80 @@ def test_simulate_refuses_a_folder_that_is_not_empty(tmp_path, capsys):
     assert code == 2
     assert "not empty" in capsys.readouterr().err
     assert [p.name for p in out.iterdir()] == ["existing.vcf"]
+
+
+# --- Bug-review findings (ticket 15) ----------------------------------------------------
+
+BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 15 bug review: not implemented yet")
+
+
+@BUG_XFAIL
+def test_a_case_folder_that_lands_in_raw_data_is_refused(tmp_path):
+    # Planted error: work_dir = <tmp>/data and a case named "raw" would put the dataset
+    # folders, which each run clears, in <tmp>/data/raw/.
+    from test_eval import eval_config
+
+    from sciagent.errors import QcInputError
+    from sciagent.evaluate import run_eval
+
+    case = '[[case]]\nname = "raw"\nplanted = { undeclared_duplicate = true }\n'
+    config = eval_config(tmp_path, cases=[case])
+    text = config.read_text(encoding="utf-8")
+    text = text.replace((tmp_path / "work").as_posix(), (tmp_path / "data").as_posix())
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="data/raw"):
+        run_eval(config)
+    assert not (tmp_path / "data").exists()
+
+
+@BUG_XFAIL
+def test_sensitivity_and_eval_may_not_share_a_work_folder(tmp_path):
+    # Each clears its own dataset folders, so a shared work_dir would wipe the other's runs.
+    from test_eval import eval_config
+    from test_sensitivity import sensitivity_config
+
+    from sciagent.errors import QcInputError
+    from sciagent.sensitivity import run_sensitivity
+
+    config = sensitivity_config(tmp_path, [("min_maf", 0.04)], eval_path=eval_config(tmp_path))
+    text = config.read_text(encoding="utf-8")
+    text = text.replace((tmp_path / "sens_work").as_posix(), (tmp_path / "work").as_posix())
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="work_dir"):
+        run_sensitivity(config)
+
+
+@BUG_XFAIL
+@pytest.mark.parametrize("problem", ["out_is_a_file", "negative_seed"])
+def test_simulate_reports_a_bad_argument_as_an_input_error(tmp_path, capsys, problem):
+    out, seed = tmp_path / "dataset", "1"
+    if problem == "out_is_a_file":
+        out.write_text("not a folder", encoding="utf-8")
+    else:
+        seed = "-1"
+
+    code = main(
+        ["simulate", "--seed", seed, "--out", str(out), "--config", str(_small_config(tmp_path))]
+    )
+
+    assert code == 2
+    assert "error:" in capsys.readouterr().err
+
+
+@BUG_XFAIL
+def test_simulate_says_which_errors_were_planted(tmp_path, capsys):
+    main(
+        [
+            "simulate",
+            "--seed",
+            "1",
+            "--out",
+            str(tmp_path / "d"),
+            "--config",
+            str(_small_config(tmp_path)),
+        ]
+    )
+
+    assert "planted errors: none" in capsys.readouterr().out
