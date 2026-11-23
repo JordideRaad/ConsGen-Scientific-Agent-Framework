@@ -6,7 +6,7 @@ Markdown report. Spec: Slice 1 extension, PDF report (DECISION, director, 2026-1
 
 **Blocked by:** 17
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] fpdf2 added as a dependency (approved by the director, 2026-11-23), its version in the
   provenance
