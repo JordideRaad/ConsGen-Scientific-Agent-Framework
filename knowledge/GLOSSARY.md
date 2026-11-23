@@ -143,3 +143,18 @@ Entry format:
 **Definition:** In the eval, a planted error whose sample or pair check could not run because too few sites were retained (T13). It counts as not caught: it is in the catch rate's denominator.
 **Not to be confused with:** "Not assessed" as a degree bin (PLINK 2 could not compute a pair's kinship); "missed" (the check ran and did not flag the error).
 **Source:** DECISION (director, 2026-11-22; ticket 14). Approved by the director, 2026-11-22.
+
+### Chromosome selection
+**Definition:** The optional choice, per dataset, of which chromosomes or scaffolds (VCF CHROM values) enter the QC, by include and exclude lists of names or wildcard patterns. Applied before variant QC; sites removed by it are reported, not counted as filtered.
+**Not to be confused with:** Variant QC (removes unreliable sites by their data); LD pruning (removes redundant sites, for the PCA only).
+**Source:** DECISION (director, 2026-11-23; Slice 1 extension). Approved by the director, 2026-11-23.
+
+### PCA (principal component analysis)
+**Definition:** A description of the main axes of genetic variation among samples, computed by PLINK 2 from the variance-standardized relationship matrix, on the retained sites after LD pruning and one sample per individual from the samples in the site statistics. It shows structure and raises no flags.
+**Not to be confused with:** Hudson's F_ST (a single measure of differentiation between two groups); KING-robust kinship (relatedness of pairs).
+**Source:** DECISION (director, 2026-11-23); PLINK 2 `--pca`. Approved by the director, 2026-11-23.
+
+### LD pruning
+**Definition:** Removing sites so that the remaining ones are in approximate linkage equilibrium: within a sliding window of SNPs, one site of each pair with r² above a threshold is removed (T14: `--indep-pairwise 50 5 0.2`). In this project it is applied only to the sites used for the PCA.
+**Not to be confused with:** Variant QC filters (they remove unreliable sites; LD pruning removes reliable but redundant ones); one SNP per RAD locus (not applied).
+**Source:** STANDARD (Anderson et al. 2010; PLINK 2 `--pca` help) for the method; PARAMETER for the values. Approved by the director, 2026-11-23.

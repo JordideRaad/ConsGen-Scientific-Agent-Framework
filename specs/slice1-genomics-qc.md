@@ -241,9 +241,10 @@ they come after 28 November and will be measured against this baseline (DECISION
    ever removed from the output (CLAUDE.md rule 4); leaving a sample out of the site
    statistics in step 3 is an analytical step and is stated in the report.
 
-- One SNP per RAD locus, or LD pruning, is not applied (ASSUMPTION, G-Q7). KING-robust
-  does not strictly require pruning, and the simulated data has no RAD loci. Revisit with
-  the Baer's Pochard data.
+- One SNP per RAD locus, or LD pruning, is not applied to the QC checks (ASSUMPTION,
+  G-Q7). KING-robust does not strictly require pruning, and the simulated data has no RAD
+  loci. Revisit with the Baer's Pochard data. LD pruning is applied to the PCA only (T14;
+  see Slice 1 extension).
 - Heterozygosity is computed per sampling group, with allele frequencies from that group's
   samples retained in step 3, passed to PLINK 2 (`--freq`, then `--read-freq`) (DECISION,
   G-Q18), without the small-sample correction, because PLINK 2's `small-sample` modifier
@@ -273,6 +274,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T11 | Extreme kinship pattern: median kinship to the site-statistic samples of the same sampling group (declared replicates left out; DECISION, director, 2026-11-21) | < −0.05 | ASSUMPTION; weakest value, no published basis |
 | T12 | Minimum sampling group size for HWE and heterozygosity checks, in individuals (replicates count once) | 5 | ASSUMPTION for the value; counting individuals is a DECISION (director, 2026-11-21) |
 | T13 | Minimum retained sites for the sample and pair checks; below it they report "too few sites to assess" and raise no flags (ticket 14) | 1,000, one value for all checks, counted over the whole dataset | PARAMETER (DECISION, director, 2026-11-22); counting over the whole dataset is an ASSUMPTION; a data-based value (thinning clean datasets) is planned |
+| T14 | LD pruning for the PCA only (PLINK 2 `--indep-pairwise`): window, step, r² | 50 SNPs, step 5, r² > 0.2 | STANDARD for the method (Anderson et al. 2010: `--indep-pairwise 50 5 0.2`, "typically taken as r2 > 0.2"; PLINK 2 `--pca` help); PARAMETER for the values (DECISION, director, 2026-11-23; Slice 1 extension) |
 
 The cited sources were verified on 2026-11-23: each reference was read and checked for
 the value it recommends. Quotes and the copies read are in `docs/threshold-sources.md`; the
@@ -424,12 +426,71 @@ Progress check with the director on 24 November.
 - **Prior art:** none yet; the repository has a single placeholder test. These tests set
   the pattern for later slices.
 
+## Slice 1 extension (DECISION, director, 2026-11-23)
+
+Decided in a grilling round on 2026-11-23, after Slice 1 was approved as done; it comes
+before the MCP server and the agent (README, Roadmap). Three parts, built in this order as
+tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unless stated.
+
+### Chromosome selection (ticket 16)
+
+- An optional `[chromosomes]` table in the QC config with optional `include` and `exclude`
+  lists. With neither, every chromosome is kept (as before). Include is applied first, then
+  exclude.
+- Entries are exact names or wildcard patterns (`*` any text, `?` one character), matched
+  case-sensitively against the VCF CHROM values.
+- A name or pattern that matches no chromosome in the VCF stops the run with an input error
+  that names it (a misspelled exclusion must not pass silently).
+- Applied before variant QC: every later count, including T13, uses the selected sites only.
+  The report states the lists used, the sites removed per chromosome (per pattern for
+  patterns) and the sites left for variant QC.
+- Label: a DECISION per dataset, recorded in the QC config and its provenance; it is not a
+  threshold (no T-number, no sensitivity analysis).
+- Also in this ticket: the git hooks keep their test output in a log file, so that an
+  intermittent test failure can be diagnosed (three on 2026-11-23 were lost).
+
+### PCA (ticket 17)
+
+- Descriptive only: a table and figures, no flags, no eval rows. Flags could be a later
+  ticket if real data show the need.
+- Tool: PLINK 2 `--pca`, standard computation (not `approx`, not `meanimpute`); the report
+  names it and the provenance records the command.
+- Sites: the retained sites (after chromosome selection and variant QC), LD-pruned with T14.
+  No extra MAF filter: T4 is already applied.
+- Samples: those in the site statistics (T6), one per individual (of a set of replicates,
+  the one with the lowest missingness). Relatives are kept; the report notes that close
+  relatives can pull a PC. Left-out samples are listed by name and are not projected.
+- Output: up to 10 PCs (at most the number of samples minus 1). Per PC its eigenvalue and
+  its share of the total variance, computed in code as the eigenvalue divided by the trace
+  of PLINK 2's relationship matrix. Figures PC1 vs PC2 and PC1 vs PC3, colour by sampling
+  group, marker shape by sex when the sheet has a `sex` column. A table of PC1 to PC4 per
+  sample.
+- Not assessed (as in ticket 14): when fewer than T13 sites remain after LD pruning, or
+  fewer than 3 samples, the PCA is not run and the report says why.
+- Tests: known answer on a tiny dataset (PLINK 2's PC1 and eigenvalues equal an independent
+  numpy computation on the variance-standardized genotype matrix, up to sign); known answer
+  on simulated data (the 3 sampling groups form separate clusters on PC1 and PC2); planted
+  error (a sample swapped between groups sits in its true group's cluster).
+- Off in the eval and the sensitivity analysis (not scored), by an internal option; one
+  test checks that a normal `sciagent qc` run includes it.
+
+### PDF report (ticket 18)
+
+- Made from the same report content as the Markdown, so the two cannot disagree; the
+  Markdown stays. Both are listed with checksums in the provenance record.
+- Library: fpdf2 (pure Python, LGPL-3.0, used as a library); a new dependency, approved by
+  the director on 2026-11-23.
+- Made on every `sciagent qc` run; off in the eval and the sensitivity analysis by an
+  internal option.
+- Layout: A4 portrait, the same sections in the same order, every table in full with page
+  breaks inside long tables, figures at page width, the approval section last on its own.
+
 ## Out of Scope
 
 - The MCP server and the agent that investigates flagged samples (after 28 November).
 - The Baer's Pochard dataset (after 28 November; Chaille et al. 2024, Dryad
   doi:10.5061/dryad.6t1g1jx3m, CC0).
-- One SNP per RAD locus and LD pruning.
+- One SNP per RAD locus; LD pruning for the QC checks (it is applied to the PCA only).
 - Genetic sex checks (for example Z-linked heterozygosity in birds); `sex` is only validated.
 - Batch-effect testing; `batch` is only validated and summarised.
 - Pedigree comparison and within-group swap detection (Slice 2).
