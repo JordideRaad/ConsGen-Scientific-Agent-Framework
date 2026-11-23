@@ -7,6 +7,8 @@ chromosome is an input error. Applied before variant QC, so T13 and every later 
 the selected sites only; the report states the lists and the sites removed.
 """
 
+import re
+
 import numpy as np
 import pytest
 from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
@@ -124,7 +126,7 @@ def test_an_entry_that_matches_no_chromosome_stops_the_run(tmp_path, table):
     vcf, sheet = bird_dataset(tmp_path)
     entry = table.split('"')[-2]
 
-    with pytest.raises(QcInputError, match=entry.replace("*", r"\*")):
+    with pytest.raises(QcInputError, match=re.escape(entry)):
         run_qc(vcf, sheet, config_with(tmp_path, table), tmp_path / "out")
     assert not (tmp_path / "out").exists()
 
@@ -181,3 +183,61 @@ def test_an_entry_that_removes_nothing_says_why(tmp_path, plink2):
     text = result.report_path.read_text(encoding="utf-8")
     assert "| `JASCYN*` | exclude, pattern | 0 | 0 |" in text
     assert "`JASCYN*` removed no sites: its chromosomes were already removed" in text
+
+
+# --- Bug-review findings (ticket 16) ----------------------------------------------------
+
+BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 16 bug review: not implemented yet")
+
+
+def _vcf_data(chrom, meta):
+    """A minimal VcfData: one sample, the given CHROM per site, the given header lines."""
+    from sciagent.vcf import VcfData
+
+    n = len(chrom)
+    return VcfData(
+        samples=["s1"], chrom=chrom, pos=np.arange(1, n + 1), ref=["A"] * n, alt=["G"] * n,
+        genotypes=np.zeros((n, 1, 2), dtype=int), depths=np.full((n, 1), 10),
+        ids=["."] * n, qual=["."] * n, filter=["PASS"] * n, info=["."] * n, meta=meta,
+    )  # fmt: skip
+
+
+@BUG_XFAIL
+def test_only_the_contig_lines_of_removed_chromosomes_are_dropped():
+    # ID need not come first in a ##contig line; a declared contig without sites stays.
+    from sciagent.chromosomes import ChromosomeSelection, select_chromosomes
+
+    meta = [
+        "##contig=<length=100,ID=chrA>",
+        "##contig=<ID=chrB,length=100>",
+        "##contig=<ID=chrUnused,length=50>",
+        "##source=test",
+    ]
+    data = _vcf_data(["chrA", "chrB"], meta)
+
+    selected, _ = select_chromosomes(data, ChromosomeSelection(exclude=["chrA"]))
+
+    assert selected.meta == meta[1:]
+
+
+@BUG_XFAIL
+def test_a_selection_on_a_vcf_without_sites_says_so():
+    from sciagent.chromosomes import ChromosomeSelection, select_chromosomes
+
+    with pytest.raises(QcInputError, match="has no sites"):
+        select_chromosomes(_vcf_data([], []), ChromosomeSelection(exclude=["chrZ"]))
+
+
+@BUG_XFAIL
+def test_a_backtick_in_a_name_does_not_break_the_report(tmp_path, plink2):
+    rng = np.random.default_rng(18)
+    chroms = ["chr`Z"] * 10 + ["chr1"] * 10
+    vcf, sheet = write_dataset(
+        tmp_path, [("g", 20)], hwe_genotypes(rng, 20, 20, 0.3, 0.7), chroms=chroms
+    )
+    config = config_with(tmp_path, '[chromosomes]\nexclude = ["chr`Z"]\n')
+
+    result = run_qc(vcf, sheet, config, tmp_path / "out")
+
+    text = result.report_path.read_text(encoding="utf-8")
+    assert "| `` chr`Z `` | exclude, name | 1 | 10 |" in text
