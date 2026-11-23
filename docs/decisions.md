@@ -1,0 +1,53 @@
+# Decision log
+
+The director's decisions, in one place: what was decided and where it is applied. Each entry
+points to the file that holds the full text; that file stays the source of truth, and this
+log is its index. Built on 2026-11-23 from the `DECISION` labels in the repository (retro,
+2026-11-23). ADRs in `docs/adr/` are kept for the few decisions that are hard to reverse.
+
+**Keeping it current:** a change that records a new director decision adds a row here in the
+same commit (`CODING_STANDARDS.md`, rule 2).
+
+## Slice 1 spec grilling (G-Q labels, 2026-11-20)
+
+G-Q2, G-Q4 and G-Q6 are not referenced anywhere in the repository; their outcome is not
+recorded here.
+
+| Label | Decision | Applied in |
+|---|---|---|
+| G-Q1 | A fixed workflow, not an agent; the MCP server and the investigating agent come after 28 November, measured against this baseline | spec: Overall shape |
+| G-Q3 (option C) | Simulated data, with ancestry from msprime | spec: Simulation |
+| G-Q5 (option B), G-Q7, G-Q8 (option B) | Two-stage QC procedure | spec: QC procedure; `variantqc.py` |
+| G-Q9 | "Needs review" for a first- or second-degree pair spanning sampling groups (relatives across groups) | spec: Flags; glossary |
+| G-Q10 | The planted error types, each switchable on its own | spec: Simulation; `plantederrors.py` |
+| G-Q11 | Sample sheet: required `sample_id`, `individual_id`, `sampling_group`; optional `sex`, `batch` | spec: Modules 3; `samplesheet.py` |
+| G-Q12 | Our own small VCF reader (plain and gzipped), cross-checked against PLINK 2 | spec: Modules; `vcf.py`; ticket 02 |
+| G-Q13, G-Q17 | Threshold starting values, all PARAMETER; sensitivity analysis halves and doubles T1, T4, T5, T8, T11 | spec: Thresholds, Sensitivity analysis; `config/qc_default.toml` |
+| G-Q14 | Simulation sizes in a config file | `config/sim_default.toml` |
+| G-Q15 | Eval scoring: 10 seeds per error type and strength; caught / other reason / missed | spec: Eval scoring; `evaluate.py` |
+| G-Q16 | One Markdown report per run, with fixed sections | spec: Report; `report.py` |
+| G-Q18 | Heterozygosity per sampling group, with that group's allele frequencies (PLINK 2 `--freq`, `--read-freq`) | spec: QC procedure; `samplechecks.py` |
+| G-Q19 | PLINK 2 lookup: `PLINK2` variable, then `tools/plink2/`, then `PATH` | spec: Modules 1; `plink.py`; ADR 0001 |
+| G-Q20 | Reports, data and binaries not committed; eval summaries committed and linked from the README | spec: Git and files |
+| G-Q21 | Cut order if time runs short | spec; `tickets/slice1/README.md` |
+| G-Q22 | Command line `sciagent qc` and `sciagent eval`, each a thin wrapper; settings in TOML files | spec: Overall shape; `cli.py` |
+
+## Director decisions by date
+
+| Date | Decision | Applied in |
+|---|---|---|
+| 2026-11-20 | Glossary terms from the Slice 1 grilling (sample, replicate, duplicate, Hudson's F_ST, and others) | `knowledge/GLOSSARY.md` |
+| 2026-11-20 | Spec review: a genotype without DP is missing; contamination is caught by the heterozygosity outlier check; swaps between groups scored by whether the sample is linked to its true group; paralog scoring as the share of sites removed; a duplicate needs KING at duplicate level and concordance ≥ T10. Threshold sources still to be verified (open) | spec: Further Notes |
+| 2026-11-21 | AD not read; half-calls refused; DP read in ticket 04 | spec: Modules 2; tickets 01, 04 |
+| 2026-11-21 | Simulation: Hudson's F_ST about 0.05–0.10; 20 chromosomes of about 1 Morgan (1.7e-7 per bp) | spec: Simulation; `config/sim_default.toml` |
+| 2026-11-21 | The eval's QC config lists the expected sampling groups | `evals/qc_eval.toml` |
+| 2026-11-21 | Sex chromosomes and chromosome names deferred to the Baer's Pochard work (open) | spec: Further Notes |
+| 2026-11-22 | Extreme kinship pattern counts as a swap check | spec: Eval scoring; `evals/results/README.md` |
+| 2026-11-22 | Headline false-positive share: clean samples with at least one flag | spec; glossary |
+| 2026-11-22 | Paralog batch of 200 sites per eval dataset (PARAMETER) | spec: Simulation; `evals/config.toml` |
+| 2026-11-22 | T8 floor on the scaled MAD (optional, default 0) tried at 0.015 and 0.020; T1 halved is 3 | spec: Thresholds; `evals/sensitivity.toml` |
+| 2026-11-22 | Sensitivity ranking: largest absolute change, top 3 rows; the control and an unassessed false-positive share left out | spec: Sensitivity analysis; `sensitivity.py` |
+| 2026-11-22 | Ticket 14: T13 `min_retained_sites` = 1,000 (PARAMETER), over the whole dataset (ASSUMPTION); below it the sample and pair checks are not assessed; "not assessed" counts in the denominator | spec: Thresholds, Eval scoring; ticket 14 |
+| 2026-11-22 | Candidate after 28 November: a direct low-depth flag (open) | spec: Further Notes |
+| 2026-11-23 | Ticket 15: `sciagent simulate`; each run clears its own dataset folders; headline results in the README | ticket 15; spec: Overall shape |
+| 2026-11-23 | Retro: per-test timeout, LF helper, ticket status test, reviewer standards, this log | `CODING_STANDARDS.md`; `tests/test_repo_rules.py` |

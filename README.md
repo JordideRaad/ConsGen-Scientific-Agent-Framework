@@ -53,10 +53,9 @@ The framework is built **from working systems outwards**: each slice must work e
 
 ### Slice 1: Genomics QC assistant (QC workflow and eval done; MCP server and agent next)
 A QC assistant for population-genomic (e.g. ddRAD/WGS) variant data.
-- Deterministic QC checks in Python and R: sample missingness, depth, heterozygosity outliers, duplicate and replicate concordance, relatedness sanity checks, sample-sheet validation
-- The tools exposed as an MCP server
-- An agent that investigates flagged samples using read-only tools and drafts a QC report
-- An eval suite: public and simulated data with planted problems, each case run several times, catch rates reported
+- Deterministic QC checks (Python, with PLINK 2; R only where it is clearly the better tool): sample missingness, depth, heterozygosity outliers, duplicate and replicate concordance, relatedness sanity checks, sample-sheet validation
+- After 28 November: the tools exposed as an MCP server, and an agent that investigates flagged samples using read-only tools and drafts a QC report
+- An eval suite: simulated data with planted problems (public data after 28 November), each case run several times, catch rates reported
 - **Done when:** one command runs QC on a dataset and produces a report, and the eval results are published in this README
 
 ### Slice 2: Kinship and pedigree consistency checker

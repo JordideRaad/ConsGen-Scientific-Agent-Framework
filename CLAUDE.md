@@ -52,9 +52,9 @@ Work on later slices or the generic framework only when the director asks.
 2. **Specify:** write or update a spec in `specs/` (`to-spec`, `analysis-planning`).
 3. **Plan:** break it into tickets (`to-tickets`) and show the plan to the director before starting.
 4. **Build:** per ticket, use `tdd` then `implement`.
-5. **Check:** run all tests, then `mp-code-review` (standards and spec), then `code-review` (bugs). For scientific output, run `scientific-review` once it exists.
+5. **Check:** run all tests, then `mp-code-review` (standards and spec), then `code-review` (bugs). Both reviews apply `CODING_STANDARDS.md`. For scientific output, run `scientific-review` once it exists.
 6. **Report:** end every task with the status report below.
-7. **Improve:** at the end of a session, run `retro` and propose improvements to this file or the skills. The director approves changes to `CLAUDE.md`.
+7. **Improve:** at the end of a session, ask the director to run `/retro` (only the director can start it), then propose improvements from its findings. The director approves changes to `CLAUDE.md`.
 
 ## Status report format (end of every task)
 
@@ -79,8 +79,9 @@ Never report something as working without having run it. If tests fail or someth
 - **Bioinformatics CLIs** (PLINK, bcftools, …): record versions; check that they are installed and give a clear error if not.
 - **MCP server:** tools live in `src/`; keep the tool set small and focused.
 - **Paths:** use `pathlib`, no hard-coded absolute paths (the director works on Windows).
+- **Scripted edits:** write a multi-line script to the scratchpad with Write and run the file; Bash heredocs here mangle `\n` escapes and quotes.
 - **Commands** (from the repo root, Git Bash):
-  - Install: `py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest ruff`
+  - Install: `py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist pytest-timeout ruff`
   - Test: `.venv/Scripts/python -m pytest`
   - Lint and format: `.venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .`
   - R: 4.6.2 at `C:\Program Files\R\R-4.6.2`, on the Windows PATH (`Rscript --version`). Shells opened before PATH was changed may not see it; restart them.
@@ -90,4 +91,4 @@ Never report something as working without having run it. If tests fail or someth
 
 ## Repository map
 
-See `README.md` → *Repository structure*. Key files: `knowledge/GLOSSARY.md`, `specs/`, `docs/adr/`, `skills/`, `evals/`, `Matt_pocock_skills.md`, `De_novo_skills.md`.
+See `README.md` → *Repository structure*. Key files: `knowledge/GLOSSARY.md`, `specs/`, `docs/decisions.md` (decision log), `docs/adr/`, `CODING_STANDARDS.md` (for reviewers), `skills/`, `evals/`, `Matt_pocock_skills.md`, `De_novo_skills.md`.
