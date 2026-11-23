@@ -22,6 +22,8 @@ from sciagent.evaluate import (
     CaseResult,
     CleanResult,
     check_dataset,
+    check_work_dir,
+    clear_dataset_folders,
     dataset_tasks,
     file_record,
     load_eval_config,
@@ -143,6 +145,13 @@ def load_sensitivity_config(path: Path) -> dict:
         raise QcInputError(f"sensitivity config {path}: each variant must be a [[variant]] table")
 
     eval_config = load_eval_config(Path(settings["eval_config"]))
+    check_work_dir(Path(settings["work_dir"]), eval_config["cases"], Path(path))
+    if Path(settings["work_dir"]).resolve() == Path(eval_config["work_dir"]).resolve():
+        # Both clear their own dataset folders, so one would wipe the other's runs.
+        raise QcInputError(
+            f"sensitivity config {path}: work_dir must differ from the eval's work_dir "
+            f"({eval_config['work_dir']})"
+        )
     base = _read_toml(Path(eval_config["qc_config"]), "QC config")
     baseline = load_config(Path(eval_config["qc_config"]))
     seen = set()
@@ -175,7 +184,9 @@ def load_sensitivity_config(path: Path) -> dict:
                     f"sensitivity config {path}: {name} = {value} is the same as the baseline"
                 )
             variant_path = Path(scratch) / f"variant{k}.toml"
-            variant_path.write_text(_qc_config_text(base, name, value), encoding="utf-8")
+            variant_path.write_text(
+                _qc_config_text(base, name, value), encoding="utf-8", newline="\n"
+            )
             load_config(variant_path)  # an impossible value is refused here, with the QC's message
     return {
         **settings,
@@ -375,16 +386,19 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
     # The variant QC configs, written once to the work folder and checksummed.
     configs_dir = work / "qc_configs"
     configs_dir.mkdir(parents=True, exist_ok=True)
+    for stale in configs_dir.glob("*.toml"):  # variants of an earlier run
+        stale.unlink()
     qc_configs = [("baseline", str(evaluation["qc_config"]))]
     for variant in config["variants"]:
         # Named by threshold and value, not by position: a reordered config cannot mix runs.
         label = f"{variant['threshold']}_{variant['value']}"
         path = configs_dir / f"{label}.toml"
         text = _qc_config_text(config["base_qc"], variant["threshold"], variant["value"])
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
         qc_configs.append((label, str(path)))
 
     tasks = dataset_tasks(evaluation, work)
+    clear_dataset_folders(tasks)
     for task in tasks:
         task["qc_configs"] = qc_configs
     if evaluation["workers"] > 1:
@@ -445,7 +459,9 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
     results_dir.mkdir(parents=True, exist_ok=True)
     stem = new_summary_stem(results_dir, config["path"].stem, started)
     summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
-    summary_md.write_text(_summary_md(baseline, variants, ranking, provenance), encoding="utf-8")
+    summary_md.write_text(
+        _summary_md(baseline, variants, ranking, provenance), encoding="utf-8", newline="\n"
+    )
 
     def scores_record(s: Scores) -> dict:
         return {
@@ -462,5 +478,7 @@ def run_sensitivity(sensitivity_config: Path) -> SensitivityResult:
         ],
         "provenance": provenance,
     }
-    summary_json.write_text(json.dumps(record, indent=2, allow_nan=False), encoding="utf-8")
+    summary_json.write_text(
+        json.dumps(record, indent=2, allow_nan=False), encoding="utf-8", newline="\n"
+    )
     return SensitivityResult(baseline, variants, ranking, summary_md, summary_json)

@@ -19,6 +19,7 @@ director on 2026-11-20. Numbered in dependency order (blockers first).
 | 12 | Eval: all error types, published | 05, 10, 11 |
 | 13 | Sensitivity analysis | 12 |
 | 14 | Too few sites: "cannot assess" instead of flags (added 2026-11-22, from 13) | None |
+| 15 | Slice 1 close-out: fresh clone to QC report and eval results (added 2026-11-23) | 14 |
 
 Two tracks: QC (01 → 02, 03 → 04 → 05, 06) and simulation (07 → 08 → 09, 10). They join
 at 11.

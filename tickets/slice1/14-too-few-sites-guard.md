@@ -9,7 +9,7 @@ work).
 
 **Blocked by:** None (can start immediately; 13 is done)
 
-**Status:** done, awaiting director approval
+**Status:** done (approved by the director, 2026-11-23)
 
 Decided before building (director, 2026-11-22, grilling round):
 - The guard covers all sample and pair checks (missingness, F_HOM, duplicate, replicate

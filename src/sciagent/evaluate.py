@@ -16,6 +16,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -98,6 +99,41 @@ def _folder_name(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "case"
 
 
+CLEAN_FOLDER = "clean"  # the clean datasets' folder in work_dir; no case may use it
+
+
+def _in_raw_data(path: Path) -> bool:
+    """Is this path inside a `data/raw/` folder (ignoring case, as Windows does)?"""
+    parts = [p.lower() for p in Path(path).resolve().parts]
+    return any(a == "data" and b == "raw" for a, b in zip(parts, parts[1:], strict=False))
+
+
+def check_work_dir(work_dir: Path, cases: list[dict], config_path: Path) -> None:
+    """Refuse a work folder that is, or whose dataset folders are, inside `data/raw/`: each
+    run clears its own dataset folders (DECISION, director, 2026-11-23), and raw data is
+    read-only (CLAUDE.md rule 7)."""
+    folders = [CLEAN_FOLDER] + [_folder_name(case["name"]) for case in cases]
+    for path in [Path(work_dir)] + [Path(work_dir) / name for name in folders]:
+        if _in_raw_data(path):
+            raise QcInputError(
+                f"config {config_path}: work_dir {work_dir} puts dataset folders in "
+                f"data/raw/ ({path}), which is read-only; use a folder in data/intermediate/"
+            )
+
+
+def clear_dataset_folders(tasks: list[dict]) -> None:
+    """Remove the dataset folders of this run (`<work_dir>/<case>/seed<N>`), with the QC
+    runs of the last run in them, before any dataset is made. `run_qc` never overwrites a
+    report, so without this the work folder grows with every run (DECISION, director,
+    2026-11-23). Clearing all of them first means an interrupted run never leaves old and
+    new datasets mixed. Only these folders are removed, never `work_dir` itself or anything
+    else in it (`check_work_dir` has already refused `data/raw/`)."""
+    for task in tasks:
+        folder = Path(task["folder"])
+        if folder.exists():
+            shutil.rmtree(folder)
+
+
 def load_eval_config(path: Path) -> dict:
     """Read and check the eval config before any work starts: an [eval] section and one
     [[case]] per case, with existing simulation and QC configs."""
@@ -139,7 +175,13 @@ def load_eval_config(path: Path) -> dict:
                 f"eval config {path}: case '{case['name']}' plants unknown errors "
                 f"{unknown_errors}; known: {sorted(PLANTED_TYPES)}"
             )
-        names.append(_folder_name(case["name"]))
+        # Lower case: on Windows, folder names that differ only in case are the same folder.
+        names.append(_folder_name(case["name"]).lower())
+    if CLEAN_FOLDER in names:
+        raise QcInputError(
+            f"eval config {path}: a case name may not be '{CLEAN_FOLDER}' (as a folder): "
+            "that folder holds the clean datasets"
+        )
     if len(set(names)) != len(names):
         raise QcInputError(
             f"eval config {path}: a case name (or its folder) is used more than once"
@@ -155,6 +197,7 @@ def load_eval_config(path: Path) -> dict:
     if not has_simulation:
         raise QcInputError(f"simulation config {sim_config} has no [simulation] section")
     load_config(qc_config)  # raises QcInputError with the problem
+    check_work_dir(Path(settings["work_dir"]), cases, Path(path))
     return {**settings, "cases": cases, "path": Path(path)}
 
 
@@ -178,7 +221,7 @@ def _write_sim_config(base: Path, planted: dict, path: Path) -> Path:
     lines = ["[simulation]"] + [f"{k} = {toml_value(v)}" for k, v in simulation.items()]
     lines += ["", "[planted_errors]"] + [f"{k} = {toml_value(v)}" for k, v in planted.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -197,7 +240,8 @@ def _explained_by_truth(flag: dict, truth: dict) -> bool:
 
 
 def simulate_dataset(task: dict) -> SimResult:
-    """Simulate one dataset with the task's planted errors into the task's folder."""
+    """Simulate one dataset with the task's planted errors into the task's folder (cleared
+    beforehand by `clear_dataset_folders`)."""
     folder = Path(task["folder"])
     sim_config = _write_sim_config(Path(task["sim_config"]), task["planted"], folder / "sim.toml")
     return simulate(sim_config, task["seed"], folder / "data")
@@ -580,7 +624,7 @@ def dataset_tasks(config: dict, work: Path) -> list[dict]:
     """One task per dataset: a clean dataset and one per case, for every seed."""
     tasks = []
     for seed in config["seeds"]:
-        clean_folder = work / "clean" / f"seed{seed}"
+        clean_folder = work / CLEAN_FOLDER / f"seed{seed}"
         tasks.append({"case": None, "seed": seed, "planted": {}, "folder": str(clean_folder)})
         for case in config["cases"]:
             folder = work / _folder_name(case["name"]) / f"seed{seed}"
@@ -613,6 +657,7 @@ def run_eval(eval_config: Path) -> EvalResult:
     work, results_dir = Path(config["work_dir"]), Path(config["results_dir"])
     plink2 = find_plink2()  # fail early if PLINK 2 is missing
     tasks = dataset_tasks(config, work)
+    clear_dataset_folders(tasks)
 
     if config["workers"] > 1:
         with ProcessPoolExecutor(max_workers=config["workers"], initializer=start_worker) as pool:
@@ -639,11 +684,13 @@ def run_eval(eval_config: Path) -> EvalResult:
     results_dir.mkdir(parents=True, exist_ok=True)
     stem = new_summary_stem(results_dir, config["path"].stem, started)
     summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
-    summary_md.write_text(_summary_md(cases, clean, provenance), encoding="utf-8")
+    summary_md.write_text(_summary_md(cases, clean, provenance), encoding="utf-8", newline="\n")
     record = {
         "cases": [{**asdict(c), "catch_rate": c.catch_rate} for c in cases],
         "clean": asdict(clean),
         "provenance": provenance,
     }
-    summary_json.write_text(json.dumps(record, indent=2, allow_nan=False), encoding="utf-8")
+    summary_json.write_text(
+        json.dumps(record, indent=2, allow_nan=False), encoding="utf-8", newline="\n"
+    )
     return EvalResult(cases, clean, summary_md, summary_json)
