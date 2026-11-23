@@ -96,7 +96,7 @@ def run_pca(
     too_few = too_few_sites(n_retained, thresholds)
     if too_few:
         return not_assessed(result, too_few)
-    # ASSUMPTION (Claude, ticket 17; for the director to confirm): when PLINK 2 cannot
+    # DECISION (director, 2026-11-23, after the ticket 17 review): when PLINK 2 cannot
     # compute the PCA, it is "not assessed" with PLINK 2's reason and the QC run goes on.
     try:
         _compute(plink_vcf, samples, thresholds, work_dir, result)

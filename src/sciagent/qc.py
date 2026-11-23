@@ -191,8 +191,8 @@ def run_qc(
                             pca_result, rows, path, (a, b), "sex" in sheet.optional_columns
                         )
                     pca_result.figures = list(pca_figures.values())
-            except Exception as error:  # noqa: BLE001 (see the ASSUMPTION below)
-                # ASSUMPTION (Claude, ticket 17; for the director to confirm): the PCA is
+            except Exception as error:  # noqa: BLE001 (see the DECISION below)
+                # DECISION (director, 2026-11-23, after the ticket 17 review): the PCA is
                 # descriptive, so any failure in its step makes it "not assessed" with the
                 # reason, and the report of the other checks is still written.
                 pca_figures.clear()

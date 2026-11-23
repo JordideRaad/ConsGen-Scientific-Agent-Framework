@@ -489,7 +489,7 @@ def _choices(r: ReportInputs) -> list[str]:
         "runs (allele frequencies from the PCA samples, LD pruning with PLINK 2's --bad-ld) and "
         "the report warns; below T15 (PARAMETER) it is not assessed. ASSUMPTION: the PCs are "
         "then less certain.",
-        "- ASSUMPTION (Claude, ticket 17; for the director to confirm): when PLINK 2 cannot "
+        "- DECISION (director, 2026-11-23): when PLINK 2 cannot "
         "compute the PCA, or its step fails, the PCA is not assessed with the reason and the "
         "other checks are still reported.",
         "- Thresholds from the config. This version uses T1 to T15; "

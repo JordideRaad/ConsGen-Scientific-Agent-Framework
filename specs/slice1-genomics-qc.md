@@ -484,8 +484,8 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
 - Not assessed (as in ticket 14): when fewer than T15 individuals, or fewer than T13 sites
   remain after LD pruning, the PCA is not run and the report says why. Also when PLINK 2
   cannot compute it (for example a sample missing at every PCA site): the report gives PLINK
-  2's reason and the other checks still finish (Claude, ticket 17; for the director to
-  confirm).
+  2's reason and the other checks still finish (DECISION, director, 2026-11-23, after the
+  ticket 17 review).
 - Tests: known answer on a tiny dataset (PLINK 2's PC1 and eigenvalues equal an independent
   numpy computation on the variance-standardized genotype matrix, up to sign); known answer
   on simulated data (the 3 sampling groups form separate clusters on PC1 and PC2); planted

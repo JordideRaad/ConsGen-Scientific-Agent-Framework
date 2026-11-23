@@ -8,7 +8,7 @@ descriptive and raises no flags. Spec: Slice 1 extension, PCA (DECISION, directo
 
 **Blocked by:** 16
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-23)
 
 - [x] LD pruning for the PCA only with T14 (PLINK 2 `--indep-pairwise 50 5 0.2`), added to the
   QC config and checked like the other thresholds; the report gives the sites kept
@@ -31,6 +31,6 @@ descriptive and raises no flags. Spec: Slice 1 extension, PCA (DECISION, directo
   `sciagent qc` includes it
 - [x] The spec, the glossary and `docs/decisions.md` match the code
 
-Open for the director (2026-11-23): (1) a failed PCA step is "not assessed" with the
-reason, and the rest of the QC is still reported (ASSUMPTION, Claude); (2) the glossary entry
-"PCA" to mention the Q19 rules (proposal in the status report).
+Decided by the director after the review (2026-11-23): (1) a failed PCA step is "not
+assessed" with the reason, and the rest of the QC is still reported; (2) the glossary entry
+"PCA" names the Q19 rules.
