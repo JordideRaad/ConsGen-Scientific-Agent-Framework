@@ -53,3 +53,4 @@ recorded here.
 | 2026-11-23 | Retro: per-test timeout, LF helper, ticket status test, reviewer standards, this log | `CODING_STANDARDS.md`; `tests/test_repo_rules.py` |
 | 2026-11-23 | Threshold sources verified. T7 0.20 kept (PARAMETER; basis Marees' relaxed pass and O'Leary's RAD examples); T2 keeps 2 × median (ASSUMPTION; source gives the mode); T3 and T8 basis wording corrected. No value changed | spec: Thresholds; `docs/threshold-sources.md` |
 | 2026-11-23 | Slice 1 approved as done (QC workflow and eval); the MCP server and the agent follow | README; ticket 15 |
+| 2026-11-23 | A Slice 1 extension comes before the MCP server and agent: chromosome selection, then PCA, then a PDF report, each grilled and specified first | README: Roadmap |
