@@ -17,6 +17,8 @@ from sciagent.config import load_config
 from sciagent.errors import QcInputError
 from sciagent.qc import run_qc
 
+REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 17 review: not implemented yet")
+
 
 def unlinked_dataset(tmp_path, n_individuals, n_sites=300, seed=17):
     """HWE genotypes, no missing calls, every site on its own chromosome: LD pruning (which
@@ -43,7 +45,16 @@ def config_with(tmp_path, **settings):
 
 @pytest.mark.parametrize(
     ("key", "value"),
-    [("pca_ld_window", 1), ("pca_ld_step", 0), ("pca_ld_max_r2", 1.5), ("pca_min_individuals", 1)],
+    [
+        ("pca_ld_window", 1),
+        ("pca_ld_step", 0),
+        ("pca_ld_max_r2", 1.5),
+        pytest.param(
+            "pca_min_individuals",
+            3,
+            marks=pytest.mark.xfail(strict=True, reason="ticket 17 review"),
+        ),  # PC1 to PC3 are drawn: at least 4 individuals
+    ],
 )
 def test_an_impossible_pca_setting_is_refused(tmp_path, key, value):
     with pytest.raises(QcInputError, match=key):
@@ -109,8 +120,11 @@ def test_fewer_than_t15_individuals_are_not_assessed(tmp_path, plink2):
 
     assert result.pca.status == "not assessed: 8 individuals, minimum 10 (T15)"
     assert result.pca.figures == []
+    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    assert "Not assessed: 8 individuals, minimum 10 (T15)." in section
 
 
+@pytest.mark.xfail(strict=True, reason="ticket 17 review: not implemented yet")
 def test_too_few_sites_after_pruning_are_not_assessed(tmp_path, plink2):
     # Planted error: 30 sites on one chromosome, but only 5 distinct genotype patterns, each
     # repeated 6 times (r^2 = 1 within a repeat). The checks (T13 = 25) run on 30 sites; LD
@@ -123,8 +137,11 @@ def test_too_few_sites_after_pruning_are_not_assessed(tmp_path, plink2):
     result = run_qc(vcf, sheet, config_with(tmp_path, min_retained_sites=25), tmp_path / "out")
 
     assert result.pair_checks.status == "assessed"
-    assert result.pca.status.startswith("not assessed: too few sites to assess (")
+    assert result.pca.status.startswith("not assessed: too few sites to assess after LD pruning (")
     assert "minimum 25" in result.pca.status
+    assert result.pca.warning is None  # a not-assessed PCA carries no small-sample warning
+    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    assert "Not assessed: too few sites to assess after LD pruning (" in section
 
 
 def test_a_replicate_is_left_out_and_listed(tmp_path, plink2):
@@ -241,13 +258,17 @@ def test_a_sample_swapped_between_groups_sits_with_its_true_group(tmp_path, plin
 
     result = run_qc(sim.vcf, sim.sample_sheet, DEFAULT_QC_CONFIG, tmp_path / "out")
 
+    assert result.pca.status == "assessed"
     group_of = _groups(sim.sample_sheet)
     centroids = _centroids(result.pca, group_of, leave_out=swap["samples"])
     a, b = swap["samples"]
+    checked = 0
     for sample, dna_from in ((a, b), (b, a)):
         if sample in result.pca.samples:
             position = result.pca.coordinates[result.pca.samples.index(sample), :2]
             assert _nearest_group(position, centroids) == group_of[dna_from], sample
+            checked += 1
+    assert checked >= 1  # at least one swapped sample is in the PCA
 
 
 def test_a_pca_that_plink_cannot_compute_does_not_stop_the_qc(tmp_path, plink2):
@@ -268,3 +289,55 @@ def test_a_pca_that_plink_cannot_compute_does_not_stop_the_qc(tmp_path, plink2):
     assert result.pair_checks.status == "assessed"
     section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
     assert "Not assessed: PLINK 2 could not compute the PCA" in section
+
+
+# --- Review findings (ticket 17) --------------------------------------------------------
+
+
+def test_the_qc_command_writes_the_pca_figures(tmp_path, plink2):
+    from sciagent.cli import main
+
+    vcf, sheet = unlinked_dataset(tmp_path, 20)
+    out = tmp_path / "out"
+
+    code = main(
+        [
+            "qc",
+            "--vcf",
+            str(vcf),
+            "--samples",
+            str(sheet),
+            "--config",
+            str(QC_TEST_CONFIG),
+            "--out",
+            str(out),
+        ]
+    )
+
+    assert code == 0
+    assert len(list(out.glob("*_pca_1_2.png"))) == 1 and len(list(out.glob("*_pca_1_3.png"))) == 1
+
+
+@REVIEW_XFAIL
+def test_a_failed_pca_carries_no_small_sample_warning(tmp_path, plink2):
+    from test_variant_qc import HET, make_dataset, mixed
+
+    g1 = ["0/1:4", "0/1:.", HET, HET]
+    sites = [("A", "G", [g1[i]] + mixed(10)[1:]) for i in range(4)]
+    vcf, sheet, _ = make_dataset(tmp_path, sites, [("g", 10)])
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.pca.status.startswith("not assessed: PLINK 2 could not compute the PCA")
+    assert result.pca.warning is None
+
+
+@pytest.mark.slow
+def test_the_sensitivity_analysis_runs_without_the_pca(tmp_path, plink2):
+    from test_sensitivity import sensitivity_config
+
+    from sciagent.sensitivity import run_sensitivity
+
+    run_sensitivity(sensitivity_config(tmp_path, [("min_maf", 0.04)]))
+
+    assert not list((tmp_path / "sens_work").rglob("*_pca_*"))
