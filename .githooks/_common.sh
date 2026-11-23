@@ -31,7 +31,8 @@ run_tests() {
     if [ -f "$log" ]; then mv "$log" "$log_dir/$hook.previous.log"; fi
     # "|| code=$?" keeps set -e from ending the block before the exit status is saved.
     { code=0; "$PY" -m pytest -q -n auto --durations=5 -rf "$@" 2>&1 || code=$?; echo "$code" > "$status_file"; } | tee "$log"
-    status=$(cat "$status_file")
+    # No status file means the run was cut off (a signal, or the log could not be written).
+    status=$(cat "$status_file" 2>/dev/null || echo 1)
     if [ "$status" != "0" ]; then
         echo "hook: tests failed; the full output is in $log" >&2
         exit "$status"

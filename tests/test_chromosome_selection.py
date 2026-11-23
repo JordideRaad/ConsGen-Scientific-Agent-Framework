@@ -187,8 +187,6 @@ def test_an_entry_that_removes_nothing_says_why(tmp_path, plink2):
 
 # --- Bug-review findings (ticket 16) ----------------------------------------------------
 
-BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 16 bug review: not implemented yet")
-
 
 def _vcf_data(chrom, meta):
     """A minimal VcfData: one sample, the given CHROM per site, the given header lines."""
@@ -202,7 +200,6 @@ def _vcf_data(chrom, meta):
     )  # fmt: skip
 
 
-@BUG_XFAIL
 def test_only_the_contig_lines_of_removed_chromosomes_are_dropped():
     # ID need not come first in a ##contig line; a declared contig without sites stays.
     from sciagent.chromosomes import ChromosomeSelection, select_chromosomes
@@ -220,7 +217,6 @@ def test_only_the_contig_lines_of_removed_chromosomes_are_dropped():
     assert selected.meta == meta[1:]
 
 
-@BUG_XFAIL
 def test_a_selection_on_a_vcf_without_sites_says_so():
     from sciagent.chromosomes import ChromosomeSelection, select_chromosomes
 
@@ -228,7 +224,6 @@ def test_a_selection_on_a_vcf_without_sites_says_so():
         select_chromosomes(_vcf_data([], []), ChromosomeSelection(exclude=["chrZ"]))
 
 
-@BUG_XFAIL
 def test_a_backtick_in_a_name_does_not_break_the_report(tmp_path, plink2):
     rng = np.random.default_rng(18)
     chroms = ["chr`Z"] * 10 + ["chr1"] * 10

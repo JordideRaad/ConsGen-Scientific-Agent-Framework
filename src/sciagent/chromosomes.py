@@ -121,6 +121,10 @@ def select_chromosomes(
         return data, replace(selection, n_input=n_input, n_selected=n_input)
 
     names = list(dict.fromkeys(data.chrom))  # each chromosome once, in VCF order
+    if not names:
+        raise QcInputError(
+            "chromosome selection: the VCF has no sites, so there is nothing to select"
+        )
     unmatched = [
         f"{key} {entry!r}"
         for key, entries in (("include", selection.include), ("exclude", selection.exclude))

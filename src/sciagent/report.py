@@ -37,6 +37,13 @@ class ReportInputs:
     pair_checks: PairChecksResult
 
 
+def _code(text: object) -> str:
+    """Show a name (for example a chromosome) as inline code in a table cell. A name that
+    contains a backtick gets a double-backtick fence, so it cannot break the table."""
+    text = _cell(text)
+    return f"`` {text} ``" if "`" in text else f"`{text}`"
+
+
 def _cell(text: object) -> str:
     """Make a value safe inside a Markdown table cell: a '|' would start a new column."""
     return str(text).replace("|", "\\|")
@@ -158,7 +165,7 @@ def _chromosome_selection(r: ReportInputs) -> list[str]:
     if not s.applied:
         return ["Chromosome selection: none (every chromosome is kept).", ""]
     listed = "; ".join(
-        f"{key} " + ", ".join(f"`{_cell(e)}`" for e in entries)
+        f"{key} " + ", ".join(_code(e) for e in entries)
         for key, entries in (("include", s.include), ("exclude", s.exclude))
         if entries
     )
@@ -170,13 +177,13 @@ def _chromosome_selection(r: ReportInputs) -> list[str]:
         "|---|---|---|---|",
     ]
     for row in s.rows:
-        entry = row.entry if row.rule == "include" else f"`{_cell(row.entry)}`"
+        entry = row.entry if row.rule == "include" else _code(row.entry)
         lines.append(f"| {entry} | {row.rule} | {row.chromosomes} | {row.removed} |")
     for row in s.rows:
         if row.removed == 0 and row.rule != "include":
             lines += [
                 "",
-                f"`{_cell(row.entry)}` removed no sites: its chromosomes were already removed "
+                f"{_code(row.entry)} removed no sites: its chromosomes were already removed "
                 "by an earlier entry (it still matches chromosomes in the VCF).",
             ]
     lines += ["", f"{s.n_selected} of {s.n_input} sites go on to variant QC.", ""]
