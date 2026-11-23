@@ -91,4 +91,4 @@ Never report something as working without having run it. If tests fail or someth
 
 ## Repository map
 
-See `README.md` → *Repository structure*. Key files: `knowledge/GLOSSARY.md`, `specs/`, `docs/decisions.md` (decision log), `docs/adr/`, `CODING_STANDARDS.md` (for reviewers), `skills/`, `evals/`, `Matt_pocock_skills.md`, `De_novo_skills.md`.
+See `README.md` → *Repository structure*. Key files: `knowledge/GLOSSARY.md`, `specs/`, `docs/decisions.md` (decision log), `docs/adr/`, `CODING_STANDARDS.md` (for reviewers), `docs/threshold-sources.md`, `skills/`, `evals/`, `Matt_pocock_skills.md`, `De_novo_skills.md`.

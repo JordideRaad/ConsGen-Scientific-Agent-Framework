@@ -37,7 +37,7 @@ recorded here.
 | Date | Decision | Applied in |
 |---|---|---|
 | 2026-11-20 | Glossary terms from the Slice 1 grilling (sample, replicate, duplicate, Hudson's F_ST, and others) | `knowledge/GLOSSARY.md` |
-| 2026-11-20 | Spec review: a genotype without DP is missing; contamination is caught by the heterozygosity outlier check; swaps between groups scored by whether the sample is linked to its true group; paralog scoring as the share of sites removed; a duplicate needs KING at duplicate level and concordance ≥ T10. Threshold sources still to be verified (open) | spec: Further Notes |
+| 2026-11-20 | Spec review: a genotype without DP is missing; contamination is caught by the heterozygosity outlier check; swaps between groups scored by whether the sample is linked to its true group; paralog scoring as the share of sites removed; a duplicate needs KING at duplicate level and concordance ≥ T10. Threshold sources to be verified (done 2026-11-23) | spec: Further Notes |
 | 2026-11-21 | AD not read; half-calls refused; DP read in ticket 04 | spec: Modules 2; tickets 01, 04 |
 | 2026-11-21 | Simulation: Hudson's F_ST about 0.05–0.10; 20 chromosomes of about 1 Morgan (1.7e-7 per bp) | spec: Simulation; `config/sim_default.toml` |
 | 2026-11-21 | The eval's QC config lists the expected sampling groups | `evals/qc_eval.toml` |
@@ -51,3 +51,5 @@ recorded here.
 | 2026-11-22 | Candidate after 28 November: a direct low-depth flag (open) | spec: Further Notes |
 | 2026-11-23 | Ticket 15: `sciagent simulate`; each run clears its own dataset folders; headline results in the README | ticket 15; spec: Overall shape |
 | 2026-11-23 | Retro: per-test timeout, LF helper, ticket status test, reviewer standards, this log | `CODING_STANDARDS.md`; `tests/test_repo_rules.py` |
+| 2026-11-23 | Threshold sources verified. T7 0.20 kept (PARAMETER; basis Marees' relaxed pass and O'Leary's RAD examples); T2 keeps 2 × median (ASSUMPTION; source gives the mode); T3 and T8 basis wording corrected. No value changed | spec: Thresholds; `docs/threshold-sources.md` |
+| 2026-11-23 | Slice 1 approved as done (QC workflow and eval); the MCP server and the agent follow | README; ticket 15 |
