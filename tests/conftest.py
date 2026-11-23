@@ -95,9 +95,10 @@ HEADER = (
 CODE = {0: "0/0", 1: "0/1", 2: "1/1", -1: "./."}
 
 
-def write_dataset(folder, groups, genotypes, depths=None):
+def write_dataset(folder, groups, genotypes, depths=None, chroms=None):
     """Write a VCF and sheet. groups: [(name, n individuals)]; genotypes: sites x samples
-    array of ALT counts (0, 1, 2, or -1 for missing); depths: same shape (default 10)."""
+    array of ALT counts (0, 1, 2, or -1 for missing); depths: same shape (default 10);
+    chroms: the CHROM of each site (default "1" for every site)."""
     samples, rows = [], []
     for group, n in groups:
         for k in range(1, n + 1):
@@ -110,7 +111,8 @@ def write_dataset(folder, groups, genotypes, depths=None):
     ]
     for i in range(genotypes.shape[0]):
         cells = [f"{CODE[int(g)]}:{int(d)}" for g, d in zip(genotypes[i], depths[i], strict=True)]
-        lines.append(f"1\t{(i + 1) * 100}\t.\tA\tG\t.\tPASS\t.\tGT:DP\t" + "\t".join(cells))
+        chrom = "1" if chroms is None else chroms[i]
+        lines.append(f"{chrom}\t{(i + 1) * 100}\t.\tA\tG\t.\tPASS\t.\tGT:DP\t" + "\t".join(cells))
     vcf, sheet = folder / "data.vcf", folder / "samples.csv"
     vcf.write_text("\n".join(lines) + "\n", encoding="utf-8")
     sheet.write_text(

@@ -8,7 +8,7 @@ director, 2026-11-23).
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] An optional `[chromosomes]` table with optional `include` and `exclude` lists, checked
   like the rest of the config (lists of text); without it every chromosome is kept
