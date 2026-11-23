@@ -11,14 +11,11 @@ import re
 from pathlib import Path
 
 import numpy as np
-import pytest
 from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 REPO = Path(__file__).resolve().parents[1]
-XFAIL = pytest.mark.xfail(strict=True, reason="retro 2026-11-23: not implemented yet")
 
 
-@XFAIL
 def test_text_files_are_written_only_through_the_lf_helper():
     helper = REPO / "src" / "sciagent" / "textfiles.py"
     offenders = [
@@ -32,7 +29,6 @@ def test_text_files_are_written_only_through_the_lf_helper():
     assert offenders == [], "use write_text_lf instead of Path.write_text: " + ", ".join(offenders)
 
 
-@XFAIL
 def test_a_qc_run_writes_its_report_and_provenance_with_lf(tmp_path, plink2):
     from sciagent.qc import run_qc
 

@@ -11,6 +11,7 @@ from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
 from sciagent.samplechecks import SampleChecksResult
 from sciagent.samplesheet import SheetValidation
+from sciagent.textfiles import write_text_lf
 from sciagent.variantqc import VariantQcResult
 
 NOT_YET = "_Not yet implemented in this version. Nothing has been checked here._"
@@ -475,5 +476,5 @@ def write_report(r: ReportInputs, path: Path) -> Path:
     lines = [f"# QC report: {r.dataset}", ""]
     for heading, build in SECTIONS:
         lines += [f"## {heading}", "", *build(r), ""]
-    path.write_text("\n".join(lines), encoding="utf-8")
+    write_text_lf(path, "\n".join(lines))
     return path
