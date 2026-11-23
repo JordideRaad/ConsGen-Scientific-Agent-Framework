@@ -481,7 +481,13 @@ def _choices(r: ReportInputs) -> list[str]:
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
         "- DECISION (director, 2026-11-21): sampling-group size (T12) counts "
         "individuals, so declared replicates count once.",
-        "- Thresholds from the config. This version uses T1 to T13; "
+        "- DECISION (director, 2026-11-23): the PCA is descriptive (no flags), on the "
+        "retained sites after LD pruning (T14, STANDARD method: Anderson et al. 2010; PARAMETER "
+        "values), one sample per individual, with allele frequencies from those samples; "
+        "relatives are kept.",
+        "- ASSUMPTION (director, 2026-11-23): with fewer than 50 individuals the PCA still runs "
+        "(LD pruning with PLINK 2's --bad-ld) and the report warns; below T15 it is not assessed.",
+        "- Thresholds from the config. This version uses T1 to T15; "
         "their labels "
         "are in the spec's threshold table:",
         "",
