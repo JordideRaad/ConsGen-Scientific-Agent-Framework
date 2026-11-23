@@ -118,3 +118,77 @@ def test_a_second_sensitivity_run_replaces_the_first(tmp_path, plink2):
         assert len(list(folder.glob("qc_*.md"))) == 1, folder
     for path in (result.summary_md, result.summary_json):
         assert b"\r\n" not in path.read_bytes(), path
+
+
+# --- Review findings (ticket 15) --------------------------------------------------------
+
+REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 15 review: not implemented yet")
+
+
+@REVIEW_XFAIL
+@pytest.mark.parametrize("name", ["clean", "Clean!"])
+def test_a_case_cannot_share_the_clean_datasets_folder(tmp_path, name):
+    # Planted error: a case named "clean" would map to work/clean/seed<N>, the clean
+    # dataset's folder, so the two runs would clear and overwrite each other.
+    from test_eval import eval_config
+
+    from sciagent.errors import QcInputError
+    from sciagent.evaluate import run_eval
+
+    case = f'[[case]]\nname = "{name}"\nplanted = {{ undeclared_duplicate = true }}\n'
+    config = eval_config(tmp_path, cases=[case])
+
+    with pytest.raises(QcInputError, match="clean"):
+        run_eval(config)
+    assert not (tmp_path / "work").exists()
+
+
+@REVIEW_XFAIL
+def test_an_eval_work_folder_in_raw_data_is_refused(tmp_path):
+    # Raw data is read-only (CLAUDE.md rule 7); the eval clears folders in its work_dir.
+    from test_eval import eval_config
+
+    from sciagent.errors import QcInputError
+    from sciagent.evaluate import run_eval
+
+    config = eval_config(tmp_path)
+    raw = (tmp_path / "data" / "raw").as_posix()
+    text = config.read_text(encoding="utf-8").replace((tmp_path / "work").as_posix(), raw)
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="data/raw"):
+        run_eval(config)
+    assert not (tmp_path / "data").exists()
+
+
+@REVIEW_XFAIL
+def test_a_sensitivity_work_folder_in_raw_data_is_refused(tmp_path):
+    from test_sensitivity import sensitivity_config
+
+    from sciagent.errors import QcInputError
+    from sciagent.sensitivity import run_sensitivity
+
+    config = sensitivity_config(tmp_path, [("min_maf", 0.04)])
+    raw = (tmp_path / "data" / "raw").as_posix()
+    text = config.read_text(encoding="utf-8").replace((tmp_path / "sens_work").as_posix(), raw)
+    config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="data/raw"):
+        run_sensitivity(config)
+    assert not (tmp_path / "data").exists()
+
+
+@REVIEW_XFAIL
+def test_simulate_refuses_a_folder_that_is_not_empty(tmp_path, capsys):
+    # A dataset in data/raw/ must not be silently replaced (rule 7).
+    out = tmp_path / "dataset"
+    out.mkdir()
+    (out / "existing.vcf").write_text("keep me", encoding="utf-8")
+
+    code = main(
+        ["simulate", "--seed", "1", "--out", str(out), "--config", str(_small_config(tmp_path))]
+    )
+
+    assert code == 2
+    assert "not empty" in capsys.readouterr().err
+    assert [p.name for p in out.iterdir()] == ["existing.vcf"]
