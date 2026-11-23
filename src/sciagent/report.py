@@ -596,10 +596,15 @@ SECTIONS = [
 ]
 
 
-def write_report(r: ReportInputs, path: Path) -> Path:
-    """Write the report to `path` and return the path."""
+def report_lines(r: ReportInputs) -> list[str]:
+    """The report as Markdown lines: the one source for the Markdown and the PDF report."""
     lines = [f"# QC report: {r.dataset}", ""]
     for heading, build in SECTIONS:
         lines += [f"## {heading}", "", *build(r), ""]
+    return lines
+
+
+def write_report(lines: list[str], path: Path) -> Path:
+    """Write the report's Markdown lines (from report_lines) to `path`; return the path."""
     write_text_lf(path, "\n".join(lines))
     return path

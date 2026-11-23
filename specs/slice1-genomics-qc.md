@@ -503,6 +503,10 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
   internal option.
 - Layout: A4 portrait, the same sections in the same order, every table in full with page
   breaks inside long tables, figures at page width, the approval section last on its own.
+- If the PDF cannot be written, the Markdown report and its provenance are still written,
+  and the provenance (`pdf_error`) and the command line say why. The tests read the PDF's
+  text back with pypdf, a test-only dependency (both DECISION, director, 2026-11-23, after
+  the ticket 18 review).
 
 ## Out of Scope
 

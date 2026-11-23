@@ -81,7 +81,7 @@ Never report something as working without having run it. If tests fail or someth
 - **Paths:** use `pathlib`, no hard-coded absolute paths (the director works on Windows).
 - **Scripted edits:** write a multi-line script to the scratchpad with Write and run the file; Bash heredocs here mangle `\n` escapes and quotes.
 - **Commands** (from the repo root, Git Bash):
-  - Install: `py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist pytest-timeout ruff`
+  - Install: `py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist pytest-timeout pypdf ruff`
   - Test: `.venv/Scripts/python -m pytest`
   - Lint and format: `.venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .`
   - R: 4.6.2 at `C:\Program Files\R\R-4.6.2`, on the Windows PATH (`Rscript --version`). Shells opened before PATH was changed may not see it; restart them.

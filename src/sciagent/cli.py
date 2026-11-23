@@ -60,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
             result = run_qc(args.vcf, args.samples, args.config, args.out)
             print(f"report: {result.report_path}")
             print(f"provenance: {result.provenance_path}")
+            if result.pdf_path:
+                print(f"pdf: {result.pdf_path}")
+            elif result.pdf_error:
+                print(f"pdf: not written ({result.pdf_error})", file=sys.stderr)
         elif args.command == "eval":
             evaluation = run_eval(args.config)
             print(f"summary: {evaluation.summary_md}")
