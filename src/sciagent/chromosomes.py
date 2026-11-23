@@ -11,7 +11,7 @@ before variant QC, and the report states how many sites each entry removed.
 """
 
 import tomllib
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -21,7 +21,7 @@ from sciagent.errors import QcInputError
 from sciagent.vcf import VcfData
 
 SELECTION_KEYS = ("include", "exclude")
-WILDCARDS = ("*", "?", "[")  # fnmatch also reads [...] as a character set
+WILDCARDS = ("*", "?")  # the only wildcards (DECISION, director, 2026-11-23)
 
 
 @dataclass
@@ -61,9 +61,15 @@ class ChromosomeSelection:
         """Did the config ask for a selection at all?"""
         return bool(self.include or self.exclude)
 
+    def record(self) -> dict:
+        """The selection and its counts, for the provenance record."""
+        return asdict(self)
+
 
 def load_chromosome_selection(path: Path) -> ChromosomeSelection:
-    """Read and check the optional [chromosomes] table of the QC config."""
+    """Read and check the optional [chromosomes] table of the QC config: which chromosomes or
+    scaffolds of the dataset's reference may contribute sites (for example, all assembled
+    chromosomes except the sex chromosomes of a ZW bird)."""
     with Path(path).open("rb") as handle:
         table = tomllib.load(handle).get("chromosomes", {})
     if not isinstance(table, dict):
@@ -97,7 +103,9 @@ def _is_pattern(entry: str) -> bool:
 def _matches(entry: str, chromosomes: list[str]) -> list[str]:
     """The chromosomes this entry names: by wildcard pattern, or by exact name."""
     if _is_pattern(entry):
-        return [c for c in chromosomes if fnmatchcase(c, entry)]
+        # fnmatch would also read [...] as a set of characters; "[[]" makes "[" literal.
+        pattern = entry.replace("[", "[[]")
+        return [c for c in chromosomes if fnmatchcase(c, pattern)]
     return [entry] if entry in chromosomes else []
 
 
@@ -147,33 +155,12 @@ def select_chromosomes(
         keep &= ~mask
 
     n_selected = int(keep.sum())
+    # ASSUMPTION (Claude, ticket 16; for the director to confirm): a selection that leaves no
+    # site can only be a config mistake, so it stops the run instead of reporting "no sites".
     if n_selected == 0:
         raise QcInputError(
             "chromosome selection leaves no sites: check the include and exclude lists in "
             "the [chromosomes] table of the QC config"
         )
-    kept_chroms = set(chrom[keep])
-    selected = replace(
-        data,
-        chrom=[c for c, k in zip(data.chrom, keep, strict=True) if k],
-        pos=data.pos[keep],
-        ref=[x for x, k in zip(data.ref, keep, strict=True) if k],
-        alt=[x for x, k in zip(data.alt, keep, strict=True) if k],
-        genotypes=data.genotypes[keep],
-        depths=data.depths[keep],
-        ids=[x for x, k in zip(data.ids, keep, strict=True) if k],
-        qual=[x for x, k in zip(data.qual, keep, strict=True) if k],
-        filter=[x for x, k in zip(data.filter, keep, strict=True) if k],
-        info=[x for x, k in zip(data.info, keep, strict=True) if k],
-        # Drop the ##contig lines of chromosomes that are no longer in the data.
-        meta=[m for m in data.meta if not _contig_removed(m, kept_chroms)],
-    )
+    selected = data.subset(keep)
     return selected, replace(selection, n_input=n_input, n_selected=n_selected, rows=rows)
-
-
-def _contig_removed(meta_line: str, kept: set[str]) -> bool:
-    """Is this a ##contig line for a chromosome that the selection removed?"""
-    if not meta_line.startswith("##contig=<ID="):
-        return False
-    contig_id = meta_line[len("##contig=<ID=") :].split(",")[0].rstrip(">")
-    return contig_id not in kept

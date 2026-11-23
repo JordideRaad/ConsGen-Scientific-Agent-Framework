@@ -172,6 +172,13 @@ def _chromosome_selection(r: ReportInputs) -> list[str]:
     for row in s.rows:
         entry = row.entry if row.rule == "include" else f"`{_cell(row.entry)}`"
         lines.append(f"| {entry} | {row.rule} | {row.chromosomes} | {row.removed} |")
+    for row in s.rows:
+        if row.removed == 0 and row.rule != "include":
+            lines += [
+                "",
+                f"`{_cell(row.entry)}` removed no sites: its chromosomes were already removed "
+                "by an earlier entry (it still matches chromosomes in the VCF).",
+            ]
     lines += ["", f"{s.n_selected} of {s.n_input} sites go on to variant QC.", ""]
     return lines
 

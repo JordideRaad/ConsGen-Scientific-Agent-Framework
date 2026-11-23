@@ -441,15 +441,17 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
   case-sensitively against the VCF CHROM values.
 - A name or pattern that matches no chromosome in the VCF stops the run with an input error
   that names it (a misspelled exclusion must not pass silently). A selection that leaves no
-  site at all is also an input error (it can only be a config mistake; Claude, ticket 16,
-  for the director to confirm).
+  site at all is also an input error (ASSUMPTION, Claude, ticket 16: it can only be a config
+  mistake; for the director to confirm).
 - Applied before variant QC: every later count, including T13, uses the selected sites only.
   The report states the lists used, the sites removed per chromosome (per pattern for
   patterns) and the sites left for variant QC.
-- Label: a DECISION per dataset, recorded in the QC config and its provenance; it is not a
-  threshold (no T-number, no sensitivity analysis).
-- Also in this ticket: the git hooks keep their test output in a log file, so that an
-  intermittent test failure can be diagnosed (three on 2026-11-23 were lost).
+- Label: a DECISION per dataset, recorded in the QC config and its provenance (the lists
+  and the counts, in the provenance record's `chromosome_selection`); it is not a threshold
+  (no T-number, no sensitivity analysis).
+- Also in this ticket: the git hooks keep their test output in a log file
+  (`.git/sciagent-hooks/<hook>.log`, plus the run before it), so that an intermittent test
+  failure can be diagnosed (three on 2026-11-23 were lost).
 
 ### PCA (ticket 17)
 

@@ -46,6 +46,39 @@ class VcfData:
     info: list[str]
     meta: list[str]
 
+    def subset(self, keep: np.ndarray) -> "VcfData":
+        """The same data at the sites where `keep` is True (one bool per site, in VCF order).
+        Every per-site field is filtered, so none can end up with the wrong length; the
+        ##contig lines of chromosomes left without a site are dropped."""
+        keep = np.asarray(keep, dtype=bool)
+        rows = np.flatnonzero(keep)
+        kept_chroms = {self.chrom[i] for i in rows}
+
+        def pick(values: list[str]) -> list[str]:
+            return [values[i] for i in rows]
+
+        return VcfData(
+            samples=list(self.samples),
+            chrom=pick(self.chrom),
+            pos=self.pos[keep],
+            ref=pick(self.ref),
+            alt=pick(self.alt),
+            genotypes=self.genotypes[keep],
+            depths=self.depths[keep],
+            ids=pick(self.ids),
+            qual=pick(self.qual),
+            filter=pick(self.filter),
+            info=pick(self.info),
+            meta=[m for m in self.meta if _contig_id(m) in (None, *kept_chroms)],
+        )
+
+
+def _contig_id(meta_line: str) -> str | None:
+    """The ID of a ##contig header line, or None for any other header line."""
+    if not meta_line.startswith("##contig=<ID="):
+        return None
+    return meta_line[len("##contig=<ID=") :].split(",")[0].rstrip(">")
+
 
 class VcfFormatError(QcInputError):
     """The VCF file cannot be read; the message says where and why."""

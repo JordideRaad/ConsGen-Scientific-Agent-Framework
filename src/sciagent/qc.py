@@ -189,6 +189,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         thresholds=thresholds,
         tools=tools,
         started=started,
+        chromosome_selection=chromosome_selection.record(),
         outputs={
             "filtered_vcf": variant_qc.filtered_vcf,
             "figure_heterozygosity": sample_checks.figures[0],

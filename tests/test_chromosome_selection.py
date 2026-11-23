@@ -139,10 +139,7 @@ def test_a_selection_that_leaves_no_sites_stops_the_run(tmp_path):
 
 # --- Review findings (ticket 16) --------------------------------------------------------
 
-REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 16 review: not implemented yet")
 
-
-@REVIEW_XFAIL
 def test_a_square_bracket_is_part_of_a_name_not_a_wildcard(tmp_path, plink2):
     # Only * and ? are wildcards (DECISION, director, 2026-11-23). "chr[1]" is an exact name.
     rng = np.random.default_rng(17)
@@ -160,7 +157,6 @@ def test_a_square_bracket_is_part_of_a_name_not_a_wildcard(tmp_path, plink2):
     assert "| `chr[1]` | exclude, name | 1 | 10 |" in text
 
 
-@REVIEW_XFAIL
 def test_the_provenance_records_the_selection(tmp_path, plink2):
     import json
 
@@ -175,7 +171,6 @@ def test_the_provenance_records_the_selection(tmp_path, plink2):
     assert (selection["n_input"], selection["n_selected"]) == (30, 10)
 
 
-@REVIEW_XFAIL
 def test_an_entry_that_removes_nothing_says_why(tmp_path, plink2):
     # JASCYN* matches the scaffolds, but include already removed them: 0 sites, explained.
     vcf, sheet = bird_dataset(tmp_path)

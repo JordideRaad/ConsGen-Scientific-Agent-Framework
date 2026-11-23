@@ -16,7 +16,8 @@ else
 fi
 #
 # 3. Run the tests and keep their full output in a log file inside .git/ (never committed),
-#    so that an intermittent failure can be read afterwards (ticket 16). The output is also
+#    so that an intermittent failure can be read afterwards (ticket 16); the run before it
+#    is kept as <hook>.previous.log. The output is also
 #    shown as it runs. Usage: run_tests <hook name> [extra pytest arguments]
 run_tests() {
     hook=$1
@@ -26,6 +27,8 @@ run_tests() {
     log="$log_dir/$hook.log"
     status_file="$log_dir/$hook.status"
     rm -f "$status_file"
+    # Keep the previous run's log too: a failure followed by a passing re-run stays readable.
+    if [ -f "$log" ]; then mv "$log" "$log_dir/$hook.previous.log"; fi
     # "|| code=$?" keeps set -e from ending the block before the exit status is saved.
     { code=0; "$PY" -m pytest -q -n auto --durations=5 -rf "$@" 2>&1 || code=$?; echo "$code" > "$status_file"; } | tee "$log"
     status=$(cat "$status_file")
