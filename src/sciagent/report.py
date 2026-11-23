@@ -37,6 +37,9 @@ class ReportInputs:
     pair_checks: PairChecksResult
 
 
+MAX_LISTED_CHROMOSOMES = 10  # names shown for the include row (DECISION, director, 2026-11-23)
+
+
 def _code(text: object) -> str:
     """Show a name (for example a chromosome) as inline code in a table cell. A name that
     contains a backtick gets a double-backtick fence, so it cannot break the table."""
@@ -180,6 +183,14 @@ def _chromosome_selection(r: ReportInputs) -> list[str]:
         entry = row.entry if row.rule == "include" else _code(row.entry)
         lines.append(f"| {entry} | {row.rule} | {row.chromosomes} | {row.removed} |")
     for row in s.rows:
+        if row.rule == "include" and row.names:
+            # DECISION (director, 2026-11-23): one row, then up to 10 names and "and K more".
+            shown = ", ".join(_code(n) for n in row.names[:MAX_LISTED_CHROMOSOMES])
+            more = len(row.names) - MAX_LISTED_CHROMOSOMES
+            lines += [
+                "",
+                f"Not in the include list: {shown}" + (f" and {more} more." if more > 0 else "."),
+            ]
         if row.removed == 0 and row.rule != "include":
             lines += [
                 "",

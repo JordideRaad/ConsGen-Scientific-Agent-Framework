@@ -240,10 +240,7 @@ def test_a_backtick_in_a_name_does_not_break_the_report(tmp_path, plink2):
 
 # --- Director decisions of 2026-11-23 (review of ticket 16) -----------------------------
 
-DECISION_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 16 decision: not implemented yet")
 
-
-@DECISION_XFAIL
 def test_the_include_row_names_up_to_ten_dropped_chromosomes(tmp_path, plink2):
     # DECISION (director, 2026-11-23): include removals stay one row, followed by the names
     # of up to 10 dropped chromosomes and "and K more".

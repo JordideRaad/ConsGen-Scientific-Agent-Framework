@@ -441,11 +441,13 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
   case-sensitively against the VCF CHROM values.
 - A name or pattern that matches no chromosome in the VCF stops the run with an input error
   that names it (a misspelled exclusion must not pass silently). A selection that leaves no
-  site at all is also an input error (ASSUMPTION, Claude, ticket 16: it can only be a config
-  mistake; for the director to confirm).
+  site at all is also an input error (it can only be a config mistake; DECISION, director,
+  2026-11-23, after the ticket 16 review).
 - Applied before variant QC: every later count, including T13, uses the selected sites only.
-  The report states the lists used, the sites removed per chromosome (per pattern for
-  patterns) and the sites left for variant QC.
+  The report states the lists used, the sites removed per exclude entry (name or pattern)
+  and the sites left for variant QC. The sites that no include entry matched are one row,
+  followed by the names of up to 10 of those chromosomes and "and K more" (DECISION,
+  director, 2026-11-23, after the ticket 16 review).
 - Label: a DECISION per dataset, recorded in the QC config and its provenance (the lists
   and the counts, in the provenance record's `chromosome_selection`); it is not a threshold
   (no T-number, no sensitivity analysis).

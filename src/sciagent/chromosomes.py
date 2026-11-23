@@ -33,12 +33,14 @@ class SelectionRow:
     rule: "include", "exclude, name" or "exclude, pattern".
     chromosomes: how many chromosomes this row removed sites from.
     removed: sites removed by this row (a site is counted under the first row that removes it).
+    names: the chromosomes this row removed sites from, in VCF order.
     """
 
     entry: str
     rule: str
     chromosomes: int
     removed: int
+    names: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -147,7 +149,9 @@ def select_chromosomes(
         dropped = [c for c in names if c not in included]
         mask = np.isin(chrom, dropped)
         rows.append(
-            SelectionRow("not in the include list", "include", len(dropped), int(mask.sum()))
+            SelectionRow(
+                "not in the include list", "include", len(dropped), int(mask.sum()), dropped
+            )
         )
         keep &= ~mask
     for entry in selection.exclude:
@@ -155,12 +159,13 @@ def select_chromosomes(
         # Counted under the first entry that removes a site, like the variant QC steps.
         mask = keep & np.isin(chrom, matched)
         rule = "exclude, pattern" if _is_pattern(entry) else "exclude, name"
-        rows.append(SelectionRow(entry, rule, len(set(chrom[mask])), int(mask.sum())))
+        removed_names = [c for c in names if c in set(chrom[mask])]
+        rows.append(SelectionRow(entry, rule, len(removed_names), int(mask.sum()), removed_names))
         keep &= ~mask
 
     n_selected = int(keep.sum())
-    # ASSUMPTION (Claude, ticket 16; for the director to confirm): a selection that leaves no
-    # site can only be a config mistake, so it stops the run instead of reporting "no sites".
+    # DECISION (director, 2026-11-23): a selection that leaves no site can only be a config
+    # mistake, so it stops the run instead of reporting "no sites".
     if n_selected == 0:
         raise QcInputError(
             "chromosome selection leaves no sites: check the include and exclude lists in "
