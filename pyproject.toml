@@ -20,7 +20,7 @@ dependencies = [
 sciagent = "sciagent.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-xdist>=3.8", "ruff>=0.6"]
+dev = ["pytest>=8", "pytest-xdist>=3.8", "pytest-timeout>=2.3", "ruff>=0.6"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/sciagent"]
@@ -32,6 +32,9 @@ addopts = "-rs"
 # "slow" = full-size simulations (10-30 s each). While iterating: pytest -m "not slow".
 markers = ["slow: full-size simulation tests (10-30 s each)"]
 # tskit 1.0.4 sets array shapes in a way numpy 2.5 deprecates; harmless, not our code.
+# A test that runs longer than this fails and is named (pytest-timeout), so a hang in
+# the hooks is visible instead of silent (retro, 2026-11-23). The slowest test takes about 1 min.
+timeout = 300
 filterwarnings = ["ignore:Setting the shape on a NumPy array:DeprecationWarning:tskit"]
 
 [tool.ruff]
