@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 import pytest
-from conftest import DEFAULT_CONFIG
+from conftest import QC_TEST_CONFIG
 from test_simulate import _small_config
 
 from sciagent.errors import QcInputError
@@ -20,7 +20,7 @@ from sciagent.evaluate import run_eval
 pytestmark = pytest.mark.slow
 
 
-def eval_config(tmp_path, qc_config=DEFAULT_CONFIG, cases=None, seeds=(1, 2)):
+def eval_config(tmp_path, qc_config=QC_TEST_CONFIG, cases=None, seeds=(1, 2)):
     """Write a mini eval config (small datasets) and return its path."""
     sim = _small_config(tmp_path)
     cases = cases or [
@@ -54,7 +54,7 @@ def test_a_missed_duplicate_is_scored_as_a_miss(tmp_path, plink2):
     # Planted error for the scorer: raise the duplicate bound above every duplicate's
     # kinship (about 0.48), so QC cannot report the duplicate. The eval must say "missed".
     qc = tmp_path / "qc_blind.toml"
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8")
     qc.write_text(
         text.replace("king_duplicate_min = 0.354", "king_duplicate_min = 0.499"), encoding="utf-8"
     )
@@ -118,7 +118,7 @@ def test_eval_command_smoke(tmp_path, plink2):
 
 def _qc_with(tmp_path, old, new, name="qc_changed.toml"):
     path = tmp_path / name
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8")
     assert old in text
     path.write_text(text.replace(old, new), encoding="utf-8")
     return path
@@ -218,7 +218,7 @@ ALL_CASES = [
 def test_every_planted_error_type_is_scored(tmp_path, plink2):
     qc = tmp_path / "qc_groups.toml"
     qc.write_text(
-        DEFAULT_CONFIG.read_text(encoding="utf-8")
+        QC_TEST_CONFIG.read_text(encoding="utf-8")
         + '\n[sample_sheet]\nexpected_sampling_groups = ["group1", "group2", "group3"]\n',
         encoding="utf-8",
     )

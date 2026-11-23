@@ -270,6 +270,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T10 | Replicate concordance: share of identical non-missing genotypes | ≥ 0.95 counts as the same individual | ASSUMPTION; used together with KING |
 | T11 | Extreme kinship pattern: median kinship to the site-statistic samples of the same sampling group (declared replicates left out; DECISION, director, 2026-11-21) | < −0.05 | ASSUMPTION; weakest value, no published basis |
 | T12 | Minimum sampling group size for HWE and heterozygosity checks, in individuals (replicates count once) | 5 | ASSUMPTION for the value; counting individuals is a DECISION (director, 2026-11-21) |
+| T13 | Minimum retained sites for the sample and pair checks; below it they report "too few sites to assess" and raise no flags (ticket 14) | 1,000, one value for all checks, counted over the whole dataset | PARAMETER (DECISION, director, 2026-11-22); counting over the whole dataset is an ASSUMPTION; a data-based value (thinning clean datasets) is planned |
 
 The cited sources were given from memory and are accepted as correct for now
 (ASSUMPTION, director, spec review 2026-11-20). Verify each reference and the exact value it
@@ -292,7 +293,10 @@ any catch rate or in the false-positive share (DECISION, director, 2026-11-22).
 - **Needs review** (DECISION, G-Q9): a first- or second-degree pair spanning different
   sampling groups; a sample with an extreme kinship pattern (T11).
 - **Listed, not flagged:** first- and second-degree pairs within a sampling group.
-- **Could not be assessed:** checks skipped for groups smaller than T12.
+- **Could not be assessed:** checks skipped for groups smaller than T12; all sample and pair
+  checks when fewer sites than T13 are retained ("too few sites to assess", with the number
+  retained; 0 sites reads "no retained sites"). Sample-sheet validation and variant QC still
+  run (DECISION, director, 2026-11-22).
 
 ### QC result (contract of the main function)
 
@@ -368,6 +372,10 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
   had a replicate or a first- or second-degree relative in its true group, and catch rates
   are reported separately for both cases (ASSUMPTION: without such links, a swap is
   expected to be much harder to detect).
+- Not assessed (DECISION, director, 2026-11-22): a planted error whose sample or pair check
+  could not run (fewer sites than T13) is its own verdict, counted in the catch rate's
+  denominator and shown in its own column. Clean samples in such datasets are counted and
+  stated in the summary.
 - False-positive rate: flags raised on clean datasets (same seeds, no planted errors).
   Flags that the truth explains (for example a within-group first-degree pair that is only
   listed) are not false positives.

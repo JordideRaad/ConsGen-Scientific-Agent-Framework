@@ -215,8 +215,10 @@ def rank_thresholds(baseline: Scores, variants: list[VariantResult]) -> list[Ran
 
     Left out of the ranking (they stay in the tables): the within-group swap control rows,
     whose change says nothing about a threshold's cost (DECISION, director, 2026-11-22), and
-    rows without a baseline catch rate (nothing scored). Ties keep the config order (a
-    display choice, not an analytical one).
+    rows without a baseline catch rate (nothing scored), and the false-positive share of a
+    variant that left clean samples unassessed (T13), whose drop only means they could not be
+    flagged (DECISION, director, 2026-11-22; its lower catch rates stay in). Ties keep the
+    config order (a display choice, not an analytical one).
     """
     base = {row: r for row, r in _rates(baseline).items() if CONTROL_SUFFIX not in row}
     per_threshold: dict[str, dict[str, RowChange]] = {}
@@ -225,6 +227,8 @@ def rank_thresholds(baseline: Scores, variants: list[VariantResult]) -> list[Ran
         for row, rate in _rates(variant).items():
             if row not in base:
                 continue
+            if row == FALSE_POSITIVE_ROW and variant.clean.not_assessed_samples:
+                continue  # unassessed samples cannot be flagged: the drop is an artefact
             change = rate - base[row]
             if row not in rows or abs(change) > abs(rows[row].change):
                 rows[row] = RowChange(row, variant.value, change)
@@ -266,7 +270,8 @@ def _summary_md(
         "Per threshold, the largest absolute change against the baseline in any catch rate or in "
         f"the false-positive share, with the {TOP_ROWS} rows that changed most (DECISION, "
         "director, 2026-11-22). The within-group swap control is left out of the ranking (it "
-        "stays in the tables). These are measurements: choosing a threshold is the director's "
+        "stays in the tables), and so is the false-positive share of a variant that left clean "
+        "samples unassessed (T13). These are measurements: choosing a threshold is the director's "
         "decision.",
         "",
         "| Rank | Threshold | Largest change | Rows that changed most (change, at value) |",
@@ -291,15 +296,31 @@ def _summary_md(
             "|---|---|" + "---|" * len(group),
         ]
         for name, base_rate in base_rows.items():
+            base_case = next(c for c in baseline.cases if c.name == name)
+            base_cell = _cell(base_rate)
+            if base_case.not_assessed:
+                base_cell += f", {base_case.not_assessed} not assessed"
             cells = []
             for v in group:
-                rate = next((c.catch_rate for c in v.cases if c.name == name), None)
-                cells.append(_cell(rate, base_rate) if base_rate is not None else _cell(rate))
-            lines.append(f"| {name} | {_cell(base_rate)} | " + " | ".join(cells) + " |")
+                case = next((c for c in v.cases if c.name == name), None)
+                rate = case.catch_rate if case else None
+                cell = _cell(rate, base_rate) if base_rate is not None else _cell(rate)
+                if case and case.not_assessed:  # the checks could not run (T13)
+                    cell += f", {case.not_assessed} not assessed"
+                cells.append(cell)
+            lines.append(f"| {name} | {base_cell} | " + " | ".join(cells) + " |")
         fp = baseline.false_positive_share
         lines.append(
             f"| {FALSE_POSITIVE_ROW} | {_cell(fp)} | "
-            + " | ".join(_cell(v.false_positive_share, fp) for v in group)
+            + " | ".join(
+                _cell(v.false_positive_share, fp)
+                + (
+                    f", not ranked: {v.clean.not_assessed_samples} clean samples not assessed"
+                    if v.clean.not_assessed_samples
+                    else ""
+                )
+                for v in group
+            )
             + " |"
         )
         flagged = baseline.clean.flagged_samples
@@ -308,6 +329,11 @@ def _summary_md(
             + " | ".join(
                 f"{v.clean.flagged_samples} ({v.clean.flagged_samples - flagged:+d})" for v in group
             )
+            + " |"
+        )
+        lines.append(
+            f"| Clean samples not assessed | {baseline.clean.not_assessed_samples} | "
+            + " | ".join(str(v.clean.not_assessed_samples) for v in group)
             + " |"
         )
         lines.append(

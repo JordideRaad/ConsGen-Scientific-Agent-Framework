@@ -9,7 +9,7 @@ at every site (no linkage), so its expected kinship with each parent is 0.25.
 import json
 
 import numpy as np
-from conftest import DEFAULT_CONFIG, write_dataset
+from conftest import QC_TEST_CONFIG, write_dataset
 
 from sciagent.qc import run_qc
 
@@ -44,7 +44,7 @@ def set_individual(sheet, sample, individual):
 
 
 def run(folder, vcf, sheet):
-    return run_qc(vcf, sheet, DEFAULT_CONFIG, folder / "out")
+    return run_qc(vcf, sheet, QC_TEST_CONFIG, folder / "out")
 
 
 def pair(result, a, b):
@@ -315,7 +315,7 @@ def test_a_kinship_exactly_at_the_duplicate_bound_is_not_duplicate(tmp_path, pli
     set_individual(sheet, "g22", "g1")
     kinship = pair(run(tmp_path, vcf, sheet), "g1", "g22").kinship
     config = tmp_path / "bound.toml"
-    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8")
     config.write_text(
         text.replace("king_duplicate_min = 0.354", f"king_duplicate_min = {kinship}"),
         encoding="utf-8",

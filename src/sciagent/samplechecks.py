@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from sciagent.guards import too_few_sites
 from sciagent.plink import plink_number, read_plink_table, run_plink2, write_keep_file
 from sciagent.samplesheet import SampleRecord
 from sciagent.vcf import MISSING
@@ -26,7 +27,6 @@ ASSESSED = "assessed"
 NO_GROUP = "no sampling group"
 TOO_SMALL = "too small to assess"
 NO_SPREAD = "no spread in F: cannot assess"
-NO_SITES = "no retained sites"
 
 
 @dataclass
@@ -189,9 +189,10 @@ def run_sample_checks(
         (min_group_size, counted in site-statistic individuals, as for heterozygote excess).
     """
     group_of = {s: (rows[s].sampling_group if s in rows else "") for s in samples}
-    if len(depths) == 0:
-        # Nothing to check: every sample gets no values, and the report says why.
-        table = [SampleRow(s, group_of[s], math.nan, math.nan, None, NO_SITES) for s in samples]
+    cannot_run = too_few_sites(len(depths), thresholds)
+    if cannot_run:
+        # Nothing to check, or too few sites (T13): no values, no flags; the report says why.
+        table = [SampleRow(s, group_of[s], math.nan, math.nan, None, cannot_run) for s in samples]
         return SampleChecksResult(table, [], [], [])
 
     missingness = _missingness(plink_vcf, work_dir)

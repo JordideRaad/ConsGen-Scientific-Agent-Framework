@@ -7,6 +7,7 @@ the details with provenance (`.json`: configs with checksums, software versions,
 |---|---|
 | [`config_20261122T124834`](config_20261122T124834.md) | **Current.** Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Notes below. |
 | [`config_20261122T110027`](config_20261122T110027.md) | Ticket 05 tracer run (undeclared duplicate only). Kept for history. |
+| [`sensitivity_20261122T192709`](sensitivity_20261122T192709.md) | **Current sensitivity run.** Ticket 14 re-run with the too-few-sites guard (T13 = 1,000), git commit `a2424a3`, clean tree. Same variants and datasets as ticket 13. Awaiting director approval. Notes at the end of this file. |
 | [`sensitivity_20261122T151308`](sensitivity_20261122T151308.md) | Ticket 13: sensitivity analysis (T1, T4, T5, T8, T11 halved and doubled; T8 floor), git commit `fec7f71`, clean tree. Approved by the director, 2026-11-22. Notes at the end of this file. |
 
 Run the eval with `sciagent eval --config evals/config.toml` and the sensitivity analysis with
@@ -136,7 +137,17 @@ so the two runs score the same data in the same way. **Checked.**
   - This is also an interaction: T1 doubled is really T1 together with T3. A one-at-a-time
     analysis cannot separate them.
   - The QC report gave the number of retained sites, but it did not warn that 0 to 2 sites
-    are too few to check anything. See "Needs your decision" in the status report.
+    are too few to check anything. This led to ticket 14.
+  - **Re-run after ticket 14** (`sensitivity_20261122T192709`): with T13 = 1,000, every
+    dataset at T1 = 10 is below the minimum, so the sample and pair checks are "not
+    assessed". Every planted-error case except sheet errors and paralog sites is now
+    "not assessed" (catch rate 0, counted in the denominator), and 0 of 790 clean samples
+    are flagged (was 592), all 790 unassessed. The false-positive share of this variant is
+    left out of the ranking (DECISION, director, 2026-11-22). Sheet errors (1.00) and
+    paralog sites (0.94) are unchanged, because sheet validation and variant QC still run.
+    The baseline and all other variants are identical to the ticket 13 run. **Checked.**
+  - T1 still ranks first (-1.00), now through the "not assessed" catch rates. That is a
+    real cost of T1 = 10 (the QC cannot check anything), not an artefact.
 - **T1 halved (3):** low depth 8 drops from 10/10 to 0/10. Low depth is only detected
   through T1: genotypes with DP below T1 become missing, which raises sample missingness
   above T7. At depth 8, DP < 3 is rare. So the low-depth catch rate is a property of T1, not
@@ -166,5 +177,5 @@ so the two runs score the same data in the same way. **Checked.**
   The ranking is likely to change with other depth or structure.
 - One at a time: interactions (T1 with T3, T8 with its floor) are not tested.
 - The ranking orders thresholds by their single largest change, so a collapse (T1 = 10)
-  ranks first even though it is an artefact. Read the per-threshold tables, not only the
-  ranking.
+  ranks first. Since ticket 14 that collapse shows as "not assessed", not as artefactual
+  flags. Read the per-threshold tables, not only the ranking.

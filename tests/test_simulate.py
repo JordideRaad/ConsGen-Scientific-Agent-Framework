@@ -6,7 +6,7 @@ import json
 
 import numpy as np
 import pytest
-from conftest import REPO_ROOT
+from conftest import QC_TEST_CONFIG, REPO_ROOT
 
 from sciagent.errors import SimConfigError
 from sciagent.plink import run_plink2
@@ -15,7 +15,7 @@ from sciagent.simulate import simulate
 from sciagent.vcf import MISSING, read_vcf
 
 SIM_CONFIG = REPO_ROOT / "config" / "sim_default.toml"
-QC_CONFIG = REPO_ROOT / "config" / "qc_default.toml"
+QC_CONFIG = QC_TEST_CONFIG
 
 
 def _changed_config(tmp_path, name="sim_changed.toml", **changes):

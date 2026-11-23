@@ -16,8 +16,9 @@ import numpy as np
 matplotlib.use("Agg")  # draw to files only, no window
 import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the backend)
 
+from sciagent.guards import NO_SITES, TOO_FEW_SITES  # noqa: E402
 from sciagent.pairchecks import PairFlag, PairRow  # noqa: E402
-from sciagent.samplechecks import NO_SITES, SampleFlag, SampleRow  # noqa: E402
+from sciagent.samplechecks import SampleFlag, SampleRow  # noqa: E402
 
 SURFACE = "#fcfcfb"
 SERIES = "#2a78d6"
@@ -90,9 +91,12 @@ def heterozygosity_figure(
         len(groups), "Excess homozygosity (F_HOM) against missingness, per sampling group"
     )
     if not groups:
-        no_sites = any(r.het_status == NO_SITES for r in rows)
+        site_status = next(
+            (r.het_status for r in rows if r.het_status.startswith((TOO_FEW_SITES, NO_SITES))), None
+        )
         _message(
-            axes[0], "No retained sites" if no_sites else "No sampling group could be assessed"
+            axes[0],
+            site_status.capitalize() if site_status else "No sampling group could be assessed",
         )
     for ax, group in zip(axes, groups, strict=False):
         mine = [r for r in rows if r.group == group and r.het_f is not None]
@@ -106,16 +110,22 @@ def heterozygosity_figure(
     return _save(fig, path)
 
 
-def depth_figure(rows: list[SampleRow], flags: list[SampleFlag], path: Path) -> Path:
+def depth_figure(
+    rows: list[SampleRow], flags: list[SampleFlag], path: Path, not_run: str | None = None
+) -> Path:
     """Mean depth per sample, one panel per group, samples sorted by depth. Samples without
-    depth are left out of the panels (their table row shows a dash). Rings: missingness flags."""
+    depth are left out of the panels (their table row shows a dash). Rings: missingness flags.
+    not_run: why the sample checks did not run (too few sites, T13), shown in an empty figure."""
     with_depth = [r for r in rows if not math.isnan(r.mean_depth)]
     groups = sorted({r.group or NO_GROUP for r in with_depth})
     ringed = {f.sample for f in flags if f.check == "missingness"}
     title = "Mean read depth per sample (retained sites), per sampling group"
     fig, axes = _panels(len(groups), title)
     if not groups:
-        _message(axes[0], "No depth values (no retained sites or no DP)")
+        _message(
+            axes[0],
+            not_run.capitalize() if not_run else "No depth values (no retained sites or no DP)",
+        )
     for ax, group in zip(axes, groups, strict=False):
         in_group = [r for r in with_depth if (r.group or NO_GROUP) == group]
         mine = sorted(in_group, key=lambda r: r.mean_depth)
@@ -130,16 +140,21 @@ def depth_figure(rows: list[SampleRow], flags: list[SampleFlag], path: Path) -> 
 
 
 def kinship_figure(
-    pairs: list[PairRow], flags: list[PairFlag], path: Path, bin_edges: dict[str, float]
+    pairs: list[PairRow],
+    flags: list[PairFlag],
+    path: Path,
+    bin_edges: dict[str, float],
+    status: str = "assessed",
 ) -> Path:
     """KING kinship of every pair as a dot (spread vertically so dots do not overlap), with
-    the degree-bin boundaries (T9). Rings and names: pairs with a pair flag."""
+    the degree-bin boundaries (T9). Rings and names: pairs with a pair flag.
+    status: the pair checks' status; when not "assessed", an empty figure shows why."""
     fig, axes = _panels(1, "KING-robust kinship of every pair of samples, with degree bins (T9)")
     ax = axes[0]
     fig.set_size_inches(9.0, 3.6)
     values = [p for p in pairs if not math.isnan(p.kinship)]
     if not values:
-        _message(ax, "No retained sites")
+        _message(ax, status.capitalize() if status != "assessed" else "No kinship values")
         return _save(fig, path)
     _style(ax)
     ax.grid(axis="y", visible=False)

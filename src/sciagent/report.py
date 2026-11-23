@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
 from sciagent.samplechecks import SampleChecksResult
 from sciagent.samplesheet import SheetValidation
@@ -48,8 +49,24 @@ def _summary(r: ReportInputs) -> list[str]:
         + (
             "Checks not run: " + "; ".join(r.checks_not_run) + "."
             if r.checks_not_run
+            else ""
+            if too_few_sites(r.variant_qc.n_retained, r.thresholds)
             else "All checks in the spec ran."
         ),
+    ] + _too_few_sites_line(r)
+
+
+def _too_few_sites_line(r: ReportInputs) -> list[str]:
+    """A summary line when variant QC left fewer sites than T13 (ticket 14)."""
+    n, minimum = r.variant_qc.n_retained, r.thresholds["min_retained_sites"]
+    if too_few_sites(n, r.thresholds) is None:
+        return []
+    sites = "site" if n == 1 else "sites"
+    return [
+        "",
+        f"**Sample checks and pair checks not assessed: {n} {sites} retained, fewer than T13 "
+        f"min_retained_sites = {minimum}** (PARAMETER, DECISION, director, 2026-11-22). No "
+        "sample or pair flags are raised from so few sites.",
     ]
 
 
@@ -210,6 +227,8 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             f"{_cell(f.evidence)} |"
             for f in s.flags
         ]
+    elif site_status := too_few_sites(r.variant_qc.n_retained, r.thresholds):
+        lines.append(f"Not assessed: {site_status}.")  # no flags because nothing was checked
     else:
         lines.append("No sample was flagged.")
     flagged = {f.sample for f in s.flags}
@@ -401,7 +420,7 @@ def _choices(r: ReportInputs) -> list[str]:
         "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics.",
         "- DECISION (director, 2026-11-21): sampling-group size (T12) counts "
         "individuals, so declared replicates count once.",
-        "- Thresholds from the config. This version uses T1 to T12; "
+        "- Thresholds from the config. This version uses T1 to T13; "
         "their labels "
         "are in the spec's threshold table:",
         "",

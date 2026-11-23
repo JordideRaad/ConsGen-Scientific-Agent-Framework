@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
+from sciagent.guards import too_few_sites
 from sciagent.plink import plink_number, read_plink_table, run_plink2
 from sciagent.samplesheet import SampleRecord
 
@@ -310,8 +311,9 @@ def run_pair_checks(
     empty_counts = dict.fromkeys(DEGREES, 0)
     if len(samples) < 2:
         return PairChecksResult([], [], [], empty_counts, status="fewer than two samples")
-    if len(genotypes) == 0:
-        return PairChecksResult([], [], [], empty_counts, status="no retained sites")
+    cannot_run = too_few_sites(len(genotypes), thresholds)
+    if cannot_run:  # no sites, or fewer than T13: no kinship or concordance from noise
+        return PairChecksResult([], [], [], empty_counts, status=cannot_run)
     t = thresholds
     king = _king_table(plink_vcf, work_dir)
     position = {s: i for i, s in enumerate(samples)}
