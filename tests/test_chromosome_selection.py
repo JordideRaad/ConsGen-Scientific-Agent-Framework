@@ -236,3 +236,27 @@ def test_a_backtick_in_a_name_does_not_break_the_report(tmp_path, plink2):
 
     text = result.report_path.read_text(encoding="utf-8")
     assert "| `` chr`Z `` | exclude, name | 1 | 10 |" in text
+
+
+# --- Director decisions of 2026-11-23 (review of ticket 16) -----------------------------
+
+DECISION_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 16 decision: not implemented yet")
+
+
+@DECISION_XFAIL
+def test_the_include_row_names_up_to_ten_dropped_chromosomes(tmp_path, plink2):
+    # DECISION (director, 2026-11-23): include removals stay one row, followed by the names
+    # of up to 10 dropped chromosomes and "and K more".
+    rng = np.random.default_rng(19)
+    chroms = ["CM059454.1"] * 10 + [f"JASCYN{k:09d}" for k in range(1, 13)]
+    vcf, sheet = write_dataset(
+        tmp_path, [("g", 20)], hwe_genotypes(rng, 20, len(chroms), 0.3, 0.7), chroms=chroms
+    )
+    config = config_with(tmp_path, '[chromosomes]\ninclude = ["CM*"]\n')
+
+    result = run_qc(vcf, sheet, config, tmp_path / "out")
+
+    text = result.report_path.read_text(encoding="utf-8")
+    assert "| not in the include list | include | 12 | 12 |" in text
+    names = ", ".join(f"`JASCYN{k:09d}`" for k in range(1, 11))
+    assert f"Not in the include list: {names} and 2 more." in text
