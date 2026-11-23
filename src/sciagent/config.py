@@ -83,7 +83,7 @@ THRESHOLD_RANGES = {
     "pca_ld_window": (2, None),  # SNPs; a window holds at least one pair
     "pca_ld_step": (1, None),  # SNPs
     "pca_ld_max_r2": (0, 1),  # an r² is between 0 and 1
-    "pca_min_individuals": (2, None),  # a PCA needs at least 2 individuals for 1 PC
+    "pca_min_individuals": (4, None),  # PC1 to PC3 are drawn, so at least 4 individuals
 }
 
 

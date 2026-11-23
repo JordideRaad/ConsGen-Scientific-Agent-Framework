@@ -485,8 +485,10 @@ def _choices(r: ReportInputs) -> list[str]:
         "retained sites after LD pruning (T14, STANDARD method: Anderson et al. 2010; PARAMETER "
         "values), one sample per individual, with allele frequencies from those samples; "
         "relatives are kept.",
-        "- ASSUMPTION (director, 2026-11-23): with fewer than 50 individuals the PCA still runs "
-        "(LD pruning with PLINK 2's --bad-ld) and the report warns; below T15 it is not assessed.",
+        "- DECISION (director, 2026-11-23, Q19): with fewer than 50 individuals the PCA still "
+        "runs (allele frequencies from the PCA samples, LD pruning with PLINK 2's --bad-ld) and "
+        "the report warns; below T15 (PARAMETER) it is not assessed. ASSUMPTION: the PCs are "
+        "then less certain.",
         "- Thresholds from the config. This version uses T1 to T15; "
         "their labels "
         "are in the spec's threshold table:",

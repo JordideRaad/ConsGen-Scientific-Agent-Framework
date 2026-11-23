@@ -18,7 +18,9 @@ import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the back
 
 from sciagent.guards import NO_SITES, TOO_FEW_SITES  # noqa: E402
 from sciagent.pairchecks import PairFlag, PairRow  # noqa: E402
+from sciagent.pca import PcaResult  # noqa: E402
 from sciagent.samplechecks import SampleFlag, SampleRow  # noqa: E402
+from sciagent.samplesheet import SampleRecord  # noqa: E402
 
 SURFACE = "#fcfcfb"
 SERIES = "#2a78d6"
@@ -176,7 +178,8 @@ def kinship_figure(
 
 
 # Categorical colours for sampling groups, in fixed order (dataviz reference palette, light
-# mode, validated 2026-11-23: all checks pass; contrast relief is the report's PC table).
+# mode, validated 2026-11-23). Three colours are below 3:1 contrast with the background, so
+# the same information is also in the report as a table (PC1 to PC4 per sample).
 GROUP_COLOURS = [
     "#2a78d6",
     "#eb6834",
@@ -192,7 +195,9 @@ SEX_MARKERS = {"M": "^", "F": "o"}  # anything else (unknown, empty): a square
 UNKNOWN_SEX_MARKER = "s"
 
 
-def pca_figure(pca, rows: dict, path: Path, pcs: tuple[int, int]) -> Path:
+def pca_figure(
+    pca: PcaResult, rows: dict[str, SampleRecord], path: Path, pcs: tuple[int, int]
+) -> Path:
     """PC x against PC y: colour = sampling group, marker shape = sex (when the sheet has it).
 
     pca: the PcaResult; rows: sample -> sheet row (sampling_group, sex); pcs: 1-based PCs.
@@ -204,7 +209,8 @@ def pca_figure(pca, rows: dict, path: Path, pcs: tuple[int, int]) -> Path:
         g: (GROUP_COLOURS[k] if k < len(GROUP_COLOURS) else OTHER_GROUPS)
         for k, g in enumerate(groups)
     }
-    has_sex = any(rows[s].sex in SEX_MARKERS for s in pca.samples)
+    # The sheet has a sex column when any row has a sex value (empty = no column).
+    has_sex = any(rows[s].sex for s in pca.samples)
     x, y = pca.coordinates[:, pcs[0] - 1], pca.coordinates[:, pcs[1] - 1]
     for k, sample in enumerate(pca.samples):
         row = rows[sample]
@@ -231,9 +237,11 @@ def pca_figure(pca, rows: dict, path: Path, pcs: tuple[int, int]) -> Path:
             )
         )
     if has_sex:
+        present = {SEX_MARKERS.get(rows[s].sex, UNKNOWN_SEX_MARKER) for s in pca.samples}
         handles += [
             plt.Line2D([], [], marker=m, linestyle="", color=TEXT_SECONDARY, label=label)
             for m, label in (("^", "male"), ("o", "female"), ("s", "sex unknown"))
+            if m in present
         ]
     ax.legend(handles=handles, fontsize=7, frameon=False, loc="best")
     fig.set_size_inches(6.4, 4.8)

@@ -7,7 +7,8 @@ the samples of the site statistics: one per individual, the replicate with the l
 missingness. Relatives are kept. Allele frequencies come from those samples (`--freq`, then
 `--read-freq`): with 50 or more individuals these are the frequencies PLINK 2 would compute
 itself. PLINK 2 refuses LD pruning and the PCA with fewer than 50 samples, so below 50 the
-pruning runs with `--bad-ld` and the report warns (Q19, ASSUMPTION). Below T15 individuals,
+pruning runs with `--bad-ld` and the report warns (DECISION, director, 2026-11-23, Q19;
+that the PCs are then less certain is an ASSUMPTION). Below T15 individuals,
 or below T13 sites after pruning, the PCA is not assessed.
 """
 
@@ -82,7 +83,7 @@ def run_pca(
     not in it. Returns a PcaResult; nothing is flagged. If PLINK 2 cannot compute the PCA
     (for example a sample missing at every PCA site), the PCA is "not assessed" with PLINK
     2's reason, and the rest of the QC run goes on: a descriptive step never stops the checks."""
-    base = PcaResult(
+    result = PcaResult(
         status="assessed",
         n_individuals=len(samples),
         n_sites_before=n_retained,
@@ -91,21 +92,24 @@ def run_pca(
     )
     minimum = thresholds["pca_min_individuals"]
     if len(samples) < minimum:
-        base.status = f"not assessed: {len(samples)} individuals, minimum {minimum} (T15)"
-        base.samples = []
-        return base
-    if too_few_sites(n_retained, thresholds):
-        base.status = "not assessed: " + too_few_sites(n_retained, thresholds)
-        base.samples = []
-        return base
-
+        return _not_assessed(result, f"{len(samples)} individuals, minimum {minimum} (T15)")
+    too_few = too_few_sites(n_retained, thresholds)
+    if too_few:
+        return _not_assessed(result, too_few)
     try:
-        return _compute(plink_vcf, samples, n_retained, thresholds, work_dir, base)
+        _compute(plink_vcf, samples, thresholds, work_dir, result)
     except PlinkError as error:
-        base.status = f"not assessed: PLINK 2 could not compute the PCA ({_plink_reason(error)})"
-        base.samples, base.eigenvalues, base.variance_share = [], [], []
-        base.coordinates = np.zeros((0, 0))
-        return base
+        return _not_assessed(result, f"PLINK 2 could not compute the PCA ({_plink_reason(error)})")
+    return result
+
+
+def _not_assessed(result: PcaResult, reason: str) -> PcaResult:
+    """Mark the PCA as not assessed, keeping only what explains why (counts, commands)."""
+    result.status = f"not assessed: {reason}"
+    result.warning = None
+    result.samples, result.eigenvalues, result.variance_share = [], [], []
+    result.coordinates = np.zeros((0, 0))
+    return result
 
 
 def _plink_reason(error: PlinkError) -> str:
@@ -117,17 +121,27 @@ def _plink_reason(error: PlinkError) -> str:
     return " ".join(reason.split())
 
 
+def _small_sample_warning(n: int) -> str:
+    return (
+        f"the PCA uses {n} individuals, fewer than {PLINK_MIN_LD_SAMPLES}: allele frequencies "
+        "and LD (r²) are poorly estimated from so few individuals, so LD pruning ran with "
+        "PLINK 2's --bad-ld (DECISION, director, 2026-11-23) and the PCs are less certain "
+        "(ASSUMPTION)"
+    )
+
+
 def _compute(
-    plink_vcf: Path, samples: list[str], n_retained: int, thresholds: dict, work_dir: Path,
-    base: PcaResult,
-) -> PcaResult:  # fmt: skip
-    """The PLINK 2 steps of the PCA (frequencies, LD pruning, PCA, relationship matrix)."""
+    plink_vcf: Path, samples: list[str], thresholds: dict, work_dir: Path, result: PcaResult
+) -> None:
+    """The PLINK 2 steps of the PCA (frequencies, LD pruning, PCA, relationship matrix),
+    filling in `result`. Raises PlinkError when PLINK 2 fails."""
     work_dir.mkdir(parents=True, exist_ok=True)
     keep = write_keep_file(work_dir / "pca_samples.txt", samples)
     common = ["--vcf", str(plink_vcf), "--allow-extra-chr", "--keep", str(keep)]
 
     def plink(step: str, args: list[str]) -> Path:
-        base.commands.append(args)
+        """Run one PLINK 2 step, record its arguments, return its output prefix."""
+        result.commands.append(args)
         run_plink2(args, work_dir / step)
         return work_dir / step
 
@@ -136,24 +150,21 @@ def _compute(
     with_freq = [*common, "--read-freq", str(freq)]
 
     # 2. LD pruning (T14). Below 50 individuals PLINK 2 needs --bad-ld (Q19).
-    ld = [str(thresholds["pca_ld_window"]), str(thresholds["pca_ld_step"])]
-    ld.append(str(thresholds["pca_ld_max_r2"]))
     small = len(samples) < PLINK_MIN_LD_SAMPLES
     if small:
-        base.warning = (
-            f"the PCA uses {len(samples)} individuals, fewer than 50: allele frequencies and "
-            "LD (r²) are poorly estimated from so few individuals, so LD pruning ran with "
-            "PLINK 2's --bad-ld and the PCs are less certain (ASSUMPTION, director, 2026-11-23)"
-        )
+        result.warning = _small_sample_warning(len(samples))
+    ld = [str(thresholds[k]) for k in ("pca_ld_window", "pca_ld_step", "pca_ld_max_r2")]
     prune_args = [*with_freq, "--indep-pairwise", *ld] + (["--bad-ld"] if small else [])
     pruned = plink("pca_prune", prune_args).with_suffix(".prune.in")
-    kept_ids = [x for x in pruned.read_text(encoding="utf-8").split() if x]
-    base.n_sites_pruned = len(kept_ids)
-    after = too_few_sites(len(kept_ids), thresholds)
-    if after:
-        base.status = "not assessed: " + after.replace("retained", "retained after LD pruning")
-        base.samples = []
-        return base
+    n_kept = len(pruned.read_text(encoding="utf-8").split())
+    result.n_sites_pruned = n_kept
+    minimum = thresholds["min_retained_sites"]
+    if n_kept < minimum:
+        _not_assessed(
+            result,
+            f"too few sites to assess after LD pruning ({n_kept} kept, minimum {minimum}, T13)",
+        )
+        return
 
     # 3. The PCA, and the relationship matrix for its trace (the total variance).
     n_pcs = min(MAX_PCS, len(samples) - 1)
@@ -161,14 +172,11 @@ def _compute(
     pca_out = plink("pca", [*with_freq, *extract, "--pca", str(n_pcs)])
     rel_out = plink("pca_rel", [*with_freq, *extract, "--make-rel", "square"])
 
-    order, coordinates = _read_eigenvec(pca_out.with_suffix(".eigenvec"))
-    eigenvalues = [float(x) for x in pca_out.with_suffix(".eigenval").read_text().split()]
+    result.samples, result.coordinates = _read_eigenvec(pca_out.with_suffix(".eigenvec"))
+    eigenval = pca_out.with_suffix(".eigenval").read_text(encoding="utf-8")
+    result.eigenvalues = [float(x) for x in eigenval.split()]
     trace = float(np.trace(np.loadtxt(rel_out.with_suffix(".rel"))))
-    base.samples = order
-    base.coordinates = coordinates
-    base.eigenvalues = eigenvalues
-    base.variance_share = [value / trace for value in eigenvalues]
-    return base
+    result.variance_share = [value / trace for value in result.eigenvalues]
 
 
 def _read_eigenvec(path: Path) -> tuple[list[str], np.ndarray]:

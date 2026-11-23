@@ -12,7 +12,7 @@ descriptive and raises no flags. Spec: Slice 1 extension, PCA (DECISION, directo
 
 - [ ] LD pruning for the PCA only with T14 (PLINK 2 `--indep-pairwise 50 5 0.2`), added to the
   QC config and checked like the other thresholds; the report gives the sites kept
-- [ ] PLINK 2 `--pca` (standard computation), up to 10 PCs (at most samples minus 1), on the
+- [ ] PLINK 2 `--pca` (standard computation), up to 10 PCs (at most individuals minus 1), on the
   samples in the site statistics, one per individual (the replicate with the lowest
   missingness); left-out samples listed by name
 - [ ] Per PC its eigenvalue and its share of the trace of PLINK 2's relationship matrix,
@@ -23,8 +23,10 @@ descriptive and raises no flags. Spec: Slice 1 extension, PCA (DECISION, directo
   computation on the variance-standardized genotype matrix, up to sign
 - [ ] Known-answer test (simulated): the 3 sampling groups form separate clusters on PC1–PC2
 - [ ] Planted-error test: a sample swapped between groups sits in its true group's cluster
-- [ ] Not assessed when fewer than T13 sites remain after pruning or fewer than 3 samples,
-  with the reason in the report
+- [ ] Below 50 individuals: frequencies from the PCA samples, LD pruning with `--bad-ld`, and a
+  warning in the report; not assessed below T15 individuals (Q19, DECISION, director, 2026-11-23)
+- [ ] Not assessed when fewer than T13 sites remain after pruning or fewer than T15
+  individuals, with the reason in the report
 - [ ] Off in the eval and the sensitivity analysis (internal option); a test checks that
   `sciagent qc` includes it
 - [ ] The spec, the glossary and `docs/decisions.md` match the code

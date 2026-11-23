@@ -168,6 +168,7 @@ def run_qc(
         )
         # The PCA (ticket 17), descriptive only; uses the working VCF, so it runs here.
         pca_result = None
+        pca_figures: dict[str, Path] = {}
         if pca:
             pca_result = run_pca(
                 variant_qc.plink_vcf,
@@ -177,14 +178,13 @@ def run_qc(
                 thresholds=thresholds,
                 work_dir=work_dir,
             )
-            pca_result.groups = {s: row.sampling_group for s, row in first_rows(sheet).items()}
+            rows = first_rows(sheet)
+            pca_result.groups = {s: row.sampling_group for s, row in rows.items()}
             if pca_result.status == "assessed":
-                pca_result.figures = [
-                    pca_figure(
-                        pca_result, first_rows(sheet), out_dir / f"{stem}_pca_{a}_{b}.png", (a, b)
-                    )
-                    for a, b in ((1, 2), (1, 3))
-                ]
+                for a, b in ((1, 2), (1, 3)):
+                    path = out_dir / f"{stem}_pca_{a}_{b}.png"
+                    pca_figures[f"figure_pca_{a}_{b}"] = pca_figure(pca_result, rows, path, (a, b))
+                pca_result.figures = list(pca_figures.values())
     finally:
         # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs
         # (large; they can be regenerated from the input and the config), also after an error.
@@ -222,11 +222,7 @@ def run_qc(
             "figure_heterozygosity": sample_checks.figures[0],
             "figure_depth": sample_checks.figures[1],
             "figure_kinship": pair_checks.figure,
-            **(
-                {f"figure_pca_{f.stem.split('_pca_')[1]}": f for f in pca_result.figures}
-                if pca_result
-                else {}
-            ),
+            **pca_figures,
         },
         pca=pca_result.record() if pca_result else None,
     )

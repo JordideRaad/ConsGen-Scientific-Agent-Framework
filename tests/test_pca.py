@@ -17,8 +17,6 @@ from sciagent.config import load_config
 from sciagent.errors import QcInputError
 from sciagent.qc import run_qc
 
-REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 17 review: not implemented yet")
-
 
 def unlinked_dataset(tmp_path, n_individuals, n_sites=300, seed=17):
     """HWE genotypes, no missing calls, every site on its own chromosome: LD pruning (which
@@ -49,11 +47,7 @@ def config_with(tmp_path, **settings):
         ("pca_ld_window", 1),
         ("pca_ld_step", 0),
         ("pca_ld_max_r2", 1.5),
-        pytest.param(
-            "pca_min_individuals",
-            3,
-            marks=pytest.mark.xfail(strict=True, reason="ticket 17 review"),
-        ),  # PC1 to PC3 are drawn: at least 4 individuals
+        ("pca_min_individuals", 3),  # PC1 to PC3 are drawn: at least 4 individuals
     ],
 )
 def test_an_impossible_pca_setting_is_refused(tmp_path, key, value):
@@ -124,7 +118,6 @@ def test_fewer_than_t15_individuals_are_not_assessed(tmp_path, plink2):
     assert "Not assessed: 8 individuals, minimum 10 (T15)." in section
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 17 review: not implemented yet")
 def test_too_few_sites_after_pruning_are_not_assessed(tmp_path, plink2):
     # Planted error: 30 sites on one chromosome, but only 5 distinct genotype patterns, each
     # repeated 6 times (r^2 = 1 within a repeat). The checks (T13 = 25) run on 30 sites; LD
@@ -318,7 +311,6 @@ def test_the_qc_command_writes_the_pca_figures(tmp_path, plink2):
     assert len(list(out.glob("*_pca_1_2.png"))) == 1 and len(list(out.glob("*_pca_1_3.png"))) == 1
 
 
-@REVIEW_XFAIL
 def test_a_failed_pca_carries_no_small_sample_warning(tmp_path, plink2):
     from test_variant_qc import HET, make_dataset, mixed
 
