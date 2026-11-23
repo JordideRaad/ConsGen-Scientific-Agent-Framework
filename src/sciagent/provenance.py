@@ -12,7 +12,7 @@ from pathlib import Path
 from sciagent.textfiles import write_text_lf
 
 # Python packages whose versions can change a result (external tools are passed in).
-PACKAGES = ["sciagent", "numpy", "msprime", "tskit", "matplotlib"]
+PACKAGES = ["sciagent", "numpy", "msprime", "tskit", "matplotlib", "fpdf2"]
 
 
 def now() -> str:

@@ -9,9 +9,10 @@ from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
 from sciagent.pca import PcaResult, not_assessed, run_pca
+from sciagent.pdfreport import write_pdf
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
-from sciagent.report import ReportInputs, write_report
+from sciagent.report import ReportInputs, report_lines, write_report
 from sciagent.samplechecks import SampleChecksResult, run_sample_checks
 from sciagent.samplesheet import (
     SheetValidation,
@@ -42,6 +43,7 @@ class QcResult:
         sites, with flags and figures.
     pair_checks: KING kinship, concordance and pair flags on the retained sites.
     pca: the PCA (ticket 17), or None when it was switched off for this run.
+    pdf_path: the PDF report (ticket 18), or None when it was switched off.
     """
 
     sample_missingness: dict[str, float]
@@ -53,6 +55,7 @@ class QcResult:
     sample_checks: SampleChecksResult
     pair_checks: PairChecksResult
     pca: PcaResult | None = None  # None when switched off (eval, sensitivity analysis)
+    pdf_path: Path | None = None  # None when switched off (eval, sensitivity analysis)
 
 
 def dataset_name(vcf: Path) -> str:
@@ -80,12 +83,18 @@ def _new_report_path(out_dir: Path, name: str, started: str) -> Path:
 
 
 def run_qc(
-    vcf: Path, sample_sheet: Path, config: Path, out_dir: Path, pca: bool = True
+    vcf: Path,
+    sample_sheet: Path,
+    config: Path,
+    out_dir: Path,
+    pca: bool = True,
+    pdf: bool = True,
 ) -> QcResult:
     """Run QC on a VCF and its sample sheet, using the thresholds in the config file.
 
     Inputs are only read. All output is written into `out_dir`, which is created if needed.
-    pca=False skips the PCA (descriptive, not scored): the eval and the sensitivity analysis
+    pca=False skips the PCA and pdf=False the PDF report (neither is scored): the eval and
+    the sensitivity analysis
     switch it off to save time (DECISION, director, 2026-11-23).
     """
     started = now()
@@ -203,25 +212,29 @@ def run_qc(
         for working_vcf in work_dir.glob("*.vcf"):
             working_vcf.unlink()
     sample_missingness = variant_qc.sample_missingness
-    report_path = write_report(
-        ReportInputs(
-            dataset=name,
-            vcf=vcf,
-            sample_sheet=sample_sheet,
-            config=config,
-            n_sites=chromosome_selection.n_input,
-            chromosome_selection=chromosome_selection,
-            sample_missingness=sample_missingness,
-            thresholds=thresholds,
-            checks_not_run=CHECKS_NOT_RUN,
-            sheet_check=sheet_check,
-            variant_qc=variant_qc,
-            sample_checks=sample_checks,
-            pair_checks=pair_checks,
-            pca=pca_result,
-        ),
-        report_path,
+    report_inputs = ReportInputs(
+        dataset=name,
+        vcf=vcf,
+        sample_sheet=sample_sheet,
+        config=config,
+        n_sites=chromosome_selection.n_input,
+        chromosome_selection=chromosome_selection,
+        sample_missingness=sample_missingness,
+        thresholds=thresholds,
+        checks_not_run=CHECKS_NOT_RUN,
+        sheet_check=sheet_check,
+        variant_qc=variant_qc,
+        sample_checks=sample_checks,
+        pair_checks=pair_checks,
+        pca=pca_result,
     )
+    report_path = write_report(report_inputs, report_path)
+    # The PDF report (ticket 18): the same report lines, rendered as a PDF.
+    pdf_path = None
+    if pdf:
+        pdf_path = write_pdf(
+            report_lines(report_inputs), report_path.with_suffix(".pdf"), figure_dir=out_dir
+        )
     provenance_path = write_provenance(
         report_path.with_name(report_path.stem + ".provenance.json"),
         inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
@@ -230,6 +243,8 @@ def run_qc(
         started=started,
         chromosome_selection=chromosome_selection.record(),
         outputs={
+            "report_markdown": report_path,
+            **({"report_pdf": pdf_path} if pdf_path else {}),
             "filtered_vcf": variant_qc.filtered_vcf,
             "figure_heterozygosity": sample_checks.figures[0],
             "figure_depth": sample_checks.figures[1],
@@ -241,6 +256,7 @@ def run_qc(
     return QcResult(
         sample_missingness=sample_missingness,
         report_path=report_path,
+        pdf_path=pdf_path,
         provenance_path=provenance_path,
         checks_not_run=list(CHECKS_NOT_RUN),
         sample_sheet=sheet_check,

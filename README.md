@@ -176,7 +176,7 @@ PLINK 2 only (no R).
    .venv/Scripts/sciagent simulate --seed 1 --out data/raw/sim_seed1
    ```
 
-4. **Run QC** (about 10 s). The report (`.md`), its figures and a provenance record
+4. **Run QC** (about 10 s). The report (`.md` and the same report as `.pdf`), its figures and a provenance record
    (`.provenance.json`) are written into the `--out` folder:
 
    ```bash

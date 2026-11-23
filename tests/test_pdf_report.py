@@ -19,8 +19,6 @@ from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 from sciagent.qc import run_qc
 
-XFAIL = pytest.mark.xfail(strict=True, reason="ticket 18: not implemented yet")
-
 
 def flagged_dataset(tmp_path):
     """20 individuals at 300 unlinked sites, with flags to render: g2 is an undeclared
@@ -55,7 +53,11 @@ def missing_from_pdf(markdown, pdf_text):
         if line.startswith("#"):
             wanted = line.lstrip("#").strip()
         elif line.startswith("|") and not set(line) <= set("|-: "):
-            wanted = re.split(r"(?<!\\)\|", line)[1].strip()
+            # A row by its first cell and the start of its second: a sample can appear in
+            # several tables, so the first cell alone would not show a dropped row. Only
+            # the start of the second cell, because a long cell wraps onto more lines.
+            cells = re.split(r"(?<!\\)\|", line)[1:-1]
+            wanted = cells[0].strip() + (_plain(cells[1])[:8] if len(cells) > 1 else "")
         else:
             continue
         if wanted and _plain(wanted) not in flat:
@@ -66,7 +68,6 @@ def missing_from_pdf(markdown, pdf_text):
 # --- The PDF from a QC run --------------------------------------------------------------
 
 
-@XFAIL
 def test_the_pdf_has_every_heading_and_table_row_of_the_markdown(tmp_path, plink2):
     vcf, sheet = flagged_dataset(tmp_path)
 
@@ -78,7 +79,6 @@ def test_the_pdf_has_every_heading_and_table_row_of_the_markdown(tmp_path, plink
     assert missing_from_pdf(markdown, "\n".join(pdf_pages(result.pdf_path))) == []
 
 
-@XFAIL
 def test_the_pdf_is_a4_with_its_figures_and_the_approval_on_its_own_page(tmp_path, plink2):
     from pypdf import PdfReader
 
@@ -98,7 +98,6 @@ def test_the_pdf_is_a4_with_its_figures_and_the_approval_on_its_own_page(tmp_pat
     assert "r²" in "".join(pages)  # non-ASCII text survives (a Unicode font)
 
 
-@XFAIL
 def test_both_reports_are_in_the_provenance_with_checksums(tmp_path, plink2):
     vcf, sheet = flagged_dataset(tmp_path)
 
@@ -114,7 +113,6 @@ def test_both_reports_are_in_the_provenance_with_checksums(tmp_path, plink2):
 # --- Planted error: a dropped row is caught ---------------------------------------------
 
 
-@XFAIL
 def test_a_dropped_flag_row_is_caught_by_the_check(tmp_path, plink2):
     # Planted error: render the report with one flag row left out. The heading-and-row
     # check must name it, so the check itself is shown to work.
@@ -135,7 +133,6 @@ def test_a_dropped_flag_row_is_caught_by_the_check(tmp_path, plink2):
 # --- Switched off ------------------------------------------------------------------------
 
 
-@XFAIL
 def test_the_pdf_can_be_switched_off(tmp_path, plink2):
     vcf, sheet = flagged_dataset(tmp_path)
 
