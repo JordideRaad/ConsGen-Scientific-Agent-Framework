@@ -7,8 +7,8 @@
 This project focuses on designing and implementing AI-powered decision-support systems for biological management, with a particular focus on **conservation genetics, population management, kinship and breeding strategies**.
 
 **Status:** early development. The first working example (Slice 1: a genomics QC assistant) is done:
-its QC workflow and eval suite were approved by the director on 2026-11-23. Next is a Slice 1 extension
-(chromosome selection, PCA, a PDF report), then its MCP server and agent.
+its QC workflow and eval suite were approved by the director on 2026-11-23. Its extension
+(chromosome selection, PCA, a PDF report) is done too; its MCP server and agent come next.
 
 ---
 
@@ -59,9 +59,11 @@ A QC assistant for population-genomic (e.g. ddRAD/WGS) variant data.
 - An eval suite: simulated data with planted problems (public data after 28 November), each case run several times, catch rates reported
 - **Done when:** one command runs QC on a dataset and produces a report, and the eval results are published in this README
 
-#### Slice 1 extension (next; before the MCP server and agent)
+#### Slice 1 extension (done; before the MCP server and agent)
 Prioritised by the director on 2026-11-23, to make the QC usable on real data. Each step is
 decided in a grilling round and specified before it is built.
+Done on 2026-11-23 (tickets 16 to 18, approved by the director):
+
 1. **Chromosome selection:** choose which chromosomes or scaffolds to include or exclude (for
    example the sex chromosomes of a ZW bird), with the removed sites reported.
 2. **PCA:** a principal component analysis of the retained sites, as a first look at the

@@ -240,13 +240,13 @@ def run_qc(
     report_path = write_report(lines, report_path)
     pdf_path, pdf_error = None, None
     if pdf:
-        # ASSUMPTION (Claude, ticket 18, like the director's PCA decision; to confirm): the
+        # DECISION (director, 2026-11-23, after the ticket 18 review): the
         # PDF is a second view of the
         # same report, so if it cannot be written the Markdown report and its provenance are
         # still written, and the provenance and the command line say why there is no PDF.
         try:
             pdf_path = write_pdf(lines, report_path.with_suffix(".pdf"), figure_dir=out_dir)
-        except Exception as error:  # noqa: BLE001 (see the ASSUMPTION above)
+        except Exception as error:  # noqa: BLE001 (see the DECISION above)
             report_path.with_suffix(".pdf").unlink(missing_ok=True)
             pdf_error = f"{type(error).__name__}: {error}"
     outputs_extra = {}

@@ -6,7 +6,7 @@ Markdown report. Spec: Slice 1 extension, PDF report (DECISION, director, 2026-1
 
 **Blocked by:** 17
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-23)
 
 - [x] fpdf2 added as a dependency (approved by the director, 2026-11-23), its version in the
   provenance
@@ -22,6 +22,6 @@ Markdown report. Spec: Slice 1 extension, PDF report (DECISION, director, 2026-1
   table row) is caught by the section and flag check
 - [x] The README's Getting started mentions the PDF
 
-Open for the director (2026-11-23): (1) a failed PDF leaves the Markdown report and its
-provenance, with the reason (ASSUMPTION, like the PCA decision); (2) pypdf as a test-only
-dependency; (3) pypdf in the CLAUDE.md install line.
+Decided by the director after the review (2026-11-23): (1) a failed PDF leaves the Markdown
+report and its provenance, with the reason; (2) pypdf as a test-only dependency; (3) pypdf
+in the CLAUDE.md install line.
