@@ -16,6 +16,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, field
@@ -178,7 +179,7 @@ def _write_sim_config(base: Path, planted: dict, path: Path) -> Path:
     lines = ["[simulation]"] + [f"{k} = {toml_value(v)}" for k, v in simulation.items()]
     lines += ["", "[planted_errors]"] + [f"{k} = {toml_value(v)}" for k, v in planted.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -197,8 +198,16 @@ def _explained_by_truth(flag: dict, truth: dict) -> bool:
 
 
 def simulate_dataset(task: dict) -> SimResult:
-    """Simulate one dataset with the task's planted errors into the task's folder."""
+    """Simulate one dataset with the task's planted errors into the task's folder.
+
+    The folder (`<work_dir>/<case>/seed<N>`) is removed first, with the QC runs of the last
+    eval in it: `run_qc` never overwrites a report, so without this the work folder grows
+    with every run (DECISION, director, 2026-11-23). Only this dataset's own folder is
+    removed, never `work_dir` itself or anything else in it.
+    """
     folder = Path(task["folder"])
+    if folder.exists():
+        shutil.rmtree(folder)
     sim_config = _write_sim_config(Path(task["sim_config"]), task["planted"], folder / "sim.toml")
     return simulate(sim_config, task["seed"], folder / "data")
 
@@ -639,11 +648,13 @@ def run_eval(eval_config: Path) -> EvalResult:
     results_dir.mkdir(parents=True, exist_ok=True)
     stem = new_summary_stem(results_dir, config["path"].stem, started)
     summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
-    summary_md.write_text(_summary_md(cases, clean, provenance), encoding="utf-8")
+    summary_md.write_text(_summary_md(cases, clean, provenance), encoding="utf-8", newline="\n")
     record = {
         "cases": [{**asdict(c), "catch_rate": c.catch_rate} for c in cases],
         "clean": asdict(clean),
         "provenance": provenance,
     }
-    summary_json.write_text(json.dumps(record, indent=2, allow_nan=False), encoding="utf-8")
+    summary_json.write_text(
+        json.dumps(record, indent=2, allow_nan=False), encoding="utf-8", newline="\n"
+    )
     return EvalResult(cases, clean, summary_md, summary_json)

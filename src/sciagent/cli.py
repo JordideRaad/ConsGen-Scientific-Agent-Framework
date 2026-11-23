@@ -1,5 +1,6 @@
 """Command line (DECISION G-Q22): `sciagent qc --vcf ... --samples ... --config ... --out ...`
-`sciagent eval --config ...` and `sciagent sensitivity --config ...`."""
+`sciagent eval --config ...`, `sciagent sensitivity --config ...` and
+`sciagent simulate --seed ... --out ...`."""
 
 import argparse
 import sys
@@ -9,6 +10,7 @@ from sciagent.errors import QcInputError, SimConfigError, ToolNotFoundError, Too
 from sciagent.evaluate import run_eval
 from sciagent.qc import run_qc
 from sciagent.sensitivity import run_sensitivity
+from sciagent.simulate import simulate
 
 EXIT_INPUT_ERROR = 2
 EXIT_TOOL_ERROR = 3
@@ -32,6 +34,19 @@ def build_parser() -> argparse.ArgumentParser:
         "sensitivity", help="re-run the eval with one threshold changed at a time"
     )
     sensitivity.add_argument("--config", type=Path, required=True, help="sensitivity config (TOML)")
+
+    # A clean dataset for a first `sciagent qc` run (DECISION, director, 2026-11-23).
+    simulate_cmd = commands.add_parser(
+        "simulate", help="simulate one clean dataset (VCF, sample sheet, truth file)"
+    )
+    simulate_cmd.add_argument("--seed", type=int, required=True, help="random seed")
+    simulate_cmd.add_argument("--out", type=Path, required=True, help="output folder")
+    simulate_cmd.add_argument(
+        "--config",
+        type=Path,
+        default=Path("config/sim_default.toml"),
+        help="simulation config (TOML); default: the eval's, config/sim_default.toml",
+    )
     return parser
 
 
@@ -52,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
             analysis = run_sensitivity(args.config)
             print(f"summary: {analysis.summary_md}")
             print(f"details: {analysis.summary_json}")
+        elif args.command == "simulate":
+            dataset = simulate(args.config, args.seed, args.out)
+            print(f"vcf: {dataset.vcf}")
+            print(f"samples: {dataset.sample_sheet}")
+            print(f"truth: {dataset.truth}")
     except (QcInputError, SimConfigError) as error:
         # Input problems are expected: show the message, not a Python traceback.
         print(f"error: {error}", file=sys.stderr)

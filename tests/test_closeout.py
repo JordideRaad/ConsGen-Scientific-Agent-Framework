@@ -14,13 +14,9 @@ from test_simulate import _small_config
 
 from sciagent.cli import main
 
-XFAIL = pytest.mark.xfail(strict=True, reason="ticket 15: not implemented yet")
-
-
 # --- Q1: sciagent simulate --------------------------------------------------------------
 
 
-@XFAIL
 def test_simulate_writes_one_clean_dataset(tmp_path, capsys):
     out = tmp_path / "dataset"
 
@@ -38,7 +34,6 @@ def test_simulate_writes_one_clean_dataset(tmp_path, capsys):
     assert record["planted_errors"] == []  # clean: nothing planted
 
 
-@XFAIL
 def test_simulate_with_the_same_seed_gives_the_same_vcf(tmp_path):
     config = str(_small_config(tmp_path))
     for name in ("a", "b"):
@@ -51,7 +46,6 @@ def test_simulate_with_the_same_seed_gives_the_same_vcf(tmp_path):
     assert first == (tmp_path / "b" / "sim_seed5.vcf").read_bytes()
 
 
-@XFAIL
 def test_a_simulated_dataset_runs_through_sciagent_qc(tmp_path, plink2):
     out = tmp_path / "dataset"
     main(["simulate", "--seed", "1", "--out", str(out), "--config", str(_small_config(tmp_path))])
@@ -70,7 +64,6 @@ def test_a_simulated_dataset_runs_through_sciagent_qc(tmp_path, plink2):
     assert len(list((tmp_path / "qc").glob("qc_*.md"))) == 1
 
 
-@XFAIL
 def test_simulate_reports_a_bad_config_as_an_input_error(tmp_path, capsys):
     bad = tmp_path / "bad.toml"
     bad.write_text("[simulation]\nn_sites = -1\n", encoding="utf-8")
@@ -84,7 +77,6 @@ def test_simulate_reports_a_bad_config_as_an_input_error(tmp_path, capsys):
 # --- Q2 and line endings: the eval -----------------------------------------------------
 
 
-@XFAIL
 @pytest.mark.slow
 def test_a_second_eval_run_replaces_the_first_and_leaves_other_files_alone(tmp_path, plink2):
     from test_eval import eval_config
@@ -109,7 +101,6 @@ def test_a_second_eval_run_replaces_the_first_and_leaves_other_files_alone(tmp_p
 # --- Q2 and line endings: the sensitivity analysis ---------------------------------------
 
 
-@XFAIL
 @pytest.mark.slow
 def test_a_second_sensitivity_run_replaces_the_first(tmp_path, plink2):
     from test_sensitivity import sensitivity_config
