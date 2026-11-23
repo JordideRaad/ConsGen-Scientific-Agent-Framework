@@ -22,3 +22,10 @@ min_replicate_concordance = 0.95  # T10: share of identical non-missing genotype
 extreme_kinship_median = -0.05    # T11: flag samples whose median kinship to all others is below this
 min_group_size = 5                # T12: sampling groups with fewer individuals are "too small to assess"
 min_retained_sites = 1000        # T13: fewer retained sites -> sample and pair checks "too few sites to assess" (PARAMETER, director, 2026-11-22)
+
+# Optional chromosome selection (ticket 16; DECISION per dataset). Remove the '#' to use it.
+# Exact names or wildcard patterns (* any text, ? one character), case-sensitive. Include is
+# applied first, then exclude; an entry that matches no chromosome in the VCF stops the run.
+# [chromosomes]
+# include = ["CM*"]               # for example: only the assembled chromosomes
+# exclude = ["CM000000.1"]        # for example: the Z or W accession of a ZW bird

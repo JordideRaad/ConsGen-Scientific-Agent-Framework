@@ -2,4 +2,4 @@
 # Before every push: the full test suite, including the slow simulation tests.
 . .githooks/_common.sh
 set -e
-"$PY" -m pytest -q -n auto --durations=5
+run_tests pre-push

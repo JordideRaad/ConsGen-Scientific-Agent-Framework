@@ -15,8 +15,6 @@ from sciagent.config import load_config
 from sciagent.errors import QcInputError
 from sciagent.qc import run_qc
 
-XFAIL = pytest.mark.xfail(strict=True, reason="ticket 16: not implemented yet")
-
 # A bird-like layout (simulated data): two chromosomes named by GenBank accession, and two
 # unplaced scaffolds. 10 + 10 + 5 + 5 = 30 sites.
 CHROMS = (
@@ -43,7 +41,6 @@ def config_with(tmp_path, table, minimum=1):
 # --- The config table -------------------------------------------------------------------
 
 
-@XFAIL
 @pytest.mark.parametrize(
     ("table", "message"),
     [
@@ -61,7 +58,6 @@ def test_a_badly_written_selection_is_refused(tmp_path, table, message):
 # --- Known answers ----------------------------------------------------------------------
 
 
-@XFAIL
 def test_an_excluded_name_and_pattern_leave_only_the_other_chromosome(tmp_path, plink2):
     # Known answer: exclude one chromosome by name and the scaffolds by pattern; only the
     # 10 sites of CM059454.1 enter variant QC.
@@ -78,7 +74,6 @@ def test_an_excluded_name_and_pattern_leave_only_the_other_chromosome(tmp_path, 
     assert "| `JASCYN*` | exclude, pattern | 2 | 10 |" in text
 
 
-@XFAIL
 def test_include_first_then_exclude(tmp_path, plink2):
     # Known answer: include the CM chromosomes (20 sites), then exclude one (10 left).
     vcf, sheet = bird_dataset(tmp_path)
@@ -92,7 +87,6 @@ def test_include_first_then_exclude(tmp_path, plink2):
     assert "| `CM059455.1` | exclude, name | 1 | 10 |" in text
 
 
-@XFAIL
 def test_without_a_selection_every_chromosome_is_kept(tmp_path, plink2):
     vcf, sheet = bird_dataset(tmp_path)
 
@@ -103,7 +97,6 @@ def test_without_a_selection_every_chromosome_is_kept(tmp_path, plink2):
     assert "Chromosome selection: none (every chromosome is kept)." in text
 
 
-@XFAIL
 def test_the_minimum_retained_sites_counts_only_selected_sites(tmp_path, plink2):
     # T13 = 15: all 30 sites would be enough, the 10 selected are not.
     vcf, sheet = bird_dataset(tmp_path)
@@ -117,7 +110,6 @@ def test_the_minimum_retained_sites_counts_only_selected_sites(tmp_path, plink2)
 # --- Planted errors ---------------------------------------------------------------------
 
 
-@XFAIL
 @pytest.mark.parametrize(
     "table",
     [
@@ -137,7 +129,6 @@ def test_an_entry_that_matches_no_chromosome_stops_the_run(tmp_path, table):
     assert not (tmp_path / "out").exists()
 
 
-@XFAIL
 def test_a_selection_that_leaves_no_sites_stops_the_run(tmp_path):
     vcf, sheet = bird_dataset(tmp_path)
     table = '[chromosomes]\ninclude = ["JASCYN*"]\nexclude = ["JASCYN00000000?"]\n'

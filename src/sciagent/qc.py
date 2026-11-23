@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from sciagent.chromosomes import load_chromosome_selection, select_chromosomes
 from sciagent.config import load_config, load_expected_groups
 from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure
 from sciagent.guards import too_few_sites
@@ -84,7 +85,10 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
     vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
     thresholds = load_config(config)
     sheet = read_sample_sheet(sample_sheet)
-    data = read_vcf(vcf)
+    # Chromosome selection first (ticket 16): every later step sees the selected sites only.
+    data, chromosome_selection = select_chromosomes(
+        read_vcf(vcf), load_chromosome_selection(config)
+    )
     sheet_check = validate_sample_sheet(
         sheet, data.samples, thresholds["min_group_size"], load_expected_groups(config)
     )
@@ -167,7 +171,8 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             vcf=vcf,
             sample_sheet=sample_sheet,
             config=config,
-            n_sites=len(data.pos),
+            n_sites=chromosome_selection.n_input,
+            chromosome_selection=chromosome_selection,
             sample_missingness=sample_missingness,
             thresholds=thresholds,
             checks_not_run=CHECKS_NOT_RUN,

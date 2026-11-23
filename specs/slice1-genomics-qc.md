@@ -440,7 +440,9 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
 - Entries are exact names or wildcard patterns (`*` any text, `?` one character), matched
   case-sensitively against the VCF CHROM values.
 - A name or pattern that matches no chromosome in the VCF stops the run with an input error
-  that names it (a misspelled exclusion must not pass silently).
+  that names it (a misspelled exclusion must not pass silently). A selection that leaves no
+  site at all is also an input error (it can only be a config mistake; Claude, ticket 16,
+  for the director to confirm).
 - Applied before variant QC: every later count, including T13, uses the selected sites only.
   The report states the lists used, the sites removed per chromosome (per pattern for
   patterns) and the sites left for variant QC.

@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from sciagent.chromosomes import ChromosomeSelection
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
 from sciagent.samplechecks import SampleChecksResult
@@ -26,6 +27,7 @@ class ReportInputs:
     sample_sheet: Path
     config: Path
     n_sites: int
+    chromosome_selection: ChromosomeSelection
     sample_missingness: dict[str, float]
     thresholds: dict[str, float | int]
     checks_not_run: list[str]
@@ -43,7 +45,12 @@ def _cell(text: object) -> str:
 def _summary(r: ReportInputs) -> list[str]:
     return [
         f"Dataset `{r.dataset}`: {len(r.sample_missingness)} samples, "
-        f"{r.n_sites} sites in the input VCF.",
+        f"{r.n_sites} sites in the input VCF"
+        + (
+            f"; {r.chromosome_selection.n_selected} after chromosome selection."
+            if r.chromosome_selection.applied
+            else "."
+        ),
         "",
         "This version validates the sample sheet, runs variant QC, the sample checks "
         "(missingness, depth, F_HOM) and the pair checks (KING kinship, concordance). "
@@ -144,15 +151,41 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
     return lines
 
 
+def _chromosome_selection(r: ReportInputs) -> list[str]:
+    """The chromosome selection (ticket 16): the lists from the QC config and the sites each
+    entry removed, before variant QC."""
+    s = r.chromosome_selection
+    if not s.applied:
+        return ["Chromosome selection: none (every chromosome is kept).", ""]
+    listed = "; ".join(
+        f"{key} " + ", ".join(f"`{_cell(e)}`" for e in entries)
+        for key, entries in (("include", s.include), ("exclude", s.exclude))
+        if entries
+    )
+    lines = [
+        f"Chromosome selection (DECISION per dataset, QC config [chromosomes]): {listed}. "
+        "Applied before variant QC; each site is counted under the first entry that removes it.",
+        "",
+        "| Entry | Rule | Chromosomes | Sites removed |",
+        "|---|---|---|---|",
+    ]
+    for row in s.rows:
+        entry = row.entry if row.rule == "include" else f"`{_cell(row.entry)}`"
+        lines.append(f"| {entry} | {row.rule} | {row.chromosomes} | {row.removed} |")
+    lines += ["", f"{s.n_selected} of {s.n_input} sites go on to variant QC.", ""]
+    return lines
+
+
 def _variant_qc(r: ReportInputs) -> list[str]:
     v = r.variant_qc
-    lines = [
+    lines = _chromosome_selection(r) + [
         "Filters in the order applied; each removed site is counted under the first filter "
         "it fails. Genotypes with depth below T1 (or without depth) were set to missing first.",
         "",
         "| Step | Threshold | Sites removed | Sites remaining |",
         "|---|---|---|---|",
-        f"| input VCF | | | {v.n_input} |",
+        f"| {'after chromosome selection' if r.chromosome_selection.applied else 'input VCF'}"
+        f" | | | {v.n_input} |",
     ]
     remaining = v.n_input
     for step in v.steps:
