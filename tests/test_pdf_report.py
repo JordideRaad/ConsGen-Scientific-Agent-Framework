@@ -39,29 +39,43 @@ def pdf_pages(path):
 
 
 def _plain(text):
-    """Markdown cell or heading text without markup and without any whitespace."""
+    """Markdown text without markup and without any whitespace."""
     text = text.replace("\\|", "|").replace("**", "").replace("`", "")
     return re.sub(r"\s+", "", text)
 
 
+def _expected(line):
+    """What a Markdown line must leave in the PDF text (whitespace removed), or None for a
+    line with no text of its own (blank, a table separator, a figure)."""
+    if not line.strip() or line.startswith("![") or set(line) <= set("|-: "):
+        return None
+    if line.startswith("|"):
+        # A row by its first cell and the start of its second (a long cell wraps).
+        cells = re.split(r"(?<!\\)\|", line)[1:-1]
+        return _plain(cells[0]) + (_plain(cells[1])[:8] if len(cells) > 1 else "")
+    text = line.lstrip("#").strip()
+    for prefix in ("- [ ] ", "- [x] ", "- "):
+        if text.startswith(prefix):
+            text = text[len(prefix) :]
+    return _plain(text)[:30]  # the start of a line: the rest may wrap anywhere
+
+
 def missing_from_pdf(markdown, pdf_text):
-    """The headings and table rows (by their first cell) of the Markdown that the PDF text
-    does not contain. Whitespace is ignored, because the PDF wraps long cells."""
-    flat = re.sub(r"\s+", "", pdf_text)
-    missing = []
+    """The Markdown lines (headings, paragraphs, bullets, checkboxes, table rows) that the
+    PDF text does not contain in the same order. Each line is searched for after the place
+    where the line before it was found, so a dropped line, or sections in another order,
+    are caught even when the same words appear elsewhere in the report."""
+    flat = re.sub(r"\s+", "", pdf_text.replace("•", "").replace("☐", "").replace("☒", ""))
+    missing, position = [], 0
     for line in markdown.splitlines():
-        if line.startswith("#"):
-            wanted = line.lstrip("#").strip()
-        elif line.startswith("|") and not set(line) <= set("|-: "):
-            # A row by its first cell and the start of its second: a sample can appear in
-            # several tables, so the first cell alone would not show a dropped row. Only
-            # the start of the second cell, because a long cell wraps onto more lines.
-            cells = re.split(r"(?<!\\)\|", line)[1:-1]
-            wanted = cells[0].strip() + (_plain(cells[1])[:8] if len(cells) > 1 else "")
-        else:
+        wanted = _expected(line)
+        if not wanted:
             continue
-        if wanted and _plain(wanted) not in flat:
-            missing.append(wanted)
+        found = flat.find(wanted, position)
+        if found < 0:
+            missing.append(line)
+        else:
+            position = found + len(wanted)
     return missing
 
 
@@ -127,7 +141,26 @@ def test_a_dropped_flag_row_is_caught_by_the_check(tmp_path, plink2):
     broken = write_pdf(lines, tmp_path / "broken.pdf", figure_dir=result.report_path.parent)
 
     missing = missing_from_pdf(markdown, "\n".join(pdf_pages(broken)))
-    assert any(m.startswith("g3") for m in missing), missing
+    assert missing == [flag_row]
+
+
+def test_a_dropped_choice_or_checkbox_is_caught_by_the_check(tmp_path, plink2):
+    # Planted error: the lines the director most relies on (CLAUDE.md rules 2 and 4).
+    from sciagent.pdfreport import write_pdf
+
+    vcf, sheet = flagged_dataset(tmp_path)
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+    markdown = result.report_path.read_text(encoding="utf-8")
+    choice = next(
+        x for x in markdown.splitlines() if x.startswith("- DECISION (director, 2026-11-23, Q19)")
+    )
+    checkbox = next(x for x in markdown.splitlines() if x.startswith("- [ ] "))
+    lines = [x for x in markdown.splitlines() if x not in (choice, checkbox)]
+
+    broken = write_pdf(lines, tmp_path / "broken.pdf", figure_dir=result.report_path.parent)
+
+    missing = missing_from_pdf(markdown, "\n".join(pdf_pages(broken)))
+    assert choice in missing and checkbox in missing
 
 
 # --- Switched off ------------------------------------------------------------------------
@@ -151,3 +184,65 @@ def test_the_eval_writes_no_pdf(tmp_path, plink2):
     run_eval(eval_config(tmp_path, seeds=(1,)))
 
     assert not list((tmp_path / "work").rglob("*.pdf"))
+
+
+# --- Review findings (ticket 18) --------------------------------------------------------
+
+REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 18 review: not implemented yet")
+
+
+@REVIEW_XFAIL
+def test_the_qc_command_writes_the_pdf_and_says_where(tmp_path, plink2, capsys):
+    from sciagent.cli import main
+
+    vcf, sheet = flagged_dataset(tmp_path)
+    out = tmp_path / "out"
+
+    code = main(
+        [
+            "qc",
+            "--vcf",
+            str(vcf),
+            "--samples",
+            str(sheet),
+            "--config",
+            str(QC_TEST_CONFIG),
+            "--out",
+            str(out),
+        ]
+    )
+
+    assert code == 0
+    (pdf,) = out.glob("*.pdf")
+    assert f"pdf: {pdf}" in capsys.readouterr().out
+
+
+def test_an_earlier_pdf_is_never_overwritten(tmp_path, plink2):
+    # The report name is new when neither its .md nor its .pdf exists yet.
+    vcf, sheet = flagged_dataset(tmp_path)
+    first = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+    first.report_path.unlink()  # only the PDF of the first run is left
+
+    second = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert second.pdf_path != first.pdf_path and first.pdf_path.is_file()
+
+
+def test_a_missing_figure_gives_an_error_that_names_it(tmp_path):
+    from sciagent.pdfreport import write_pdf
+
+    lines = ["# QC report: x", "", "## 1. Summary", "", "![fig](no_such_figure.png)"]
+
+    with pytest.raises(FileNotFoundError, match="no_such_figure.png"):
+        write_pdf(lines, tmp_path / "x.pdf", figure_dir=tmp_path)
+
+
+@pytest.mark.slow
+def test_the_sensitivity_analysis_writes_no_pdf(tmp_path, plink2):
+    from test_sensitivity import sensitivity_config
+
+    from sciagent.sensitivity import run_sensitivity
+
+    run_sensitivity(sensitivity_config(tmp_path, [("min_maf", 0.04)]))
+
+    assert not list((tmp_path / "sens_work").rglob("*.pdf"))
