@@ -17,8 +17,6 @@ from sciagent.config import load_config
 from sciagent.errors import QcInputError
 from sciagent.qc import run_qc
 
-XFAIL = pytest.mark.xfail(strict=True, reason="ticket 17: not implemented yet")
-
 
 def unlinked_dataset(tmp_path, n_individuals, n_sites=300, seed=17):
     """HWE genotypes, no missing calls, every site on its own chromosome: LD pruning (which
@@ -62,7 +60,6 @@ def test_the_default_pca_settings_are_the_decided_values():
 # --- Known answer: PLINK 2 against an independent numpy computation ---------------------
 
 
-@XFAIL
 def test_the_pca_matches_an_independent_computation(tmp_path, plink2):
     # Known answer: the variance-standardized relationship matrix computed with numpy,
     # GRM = X X^T / M with X[i, j] = (g_ij - 2 p_j) / sqrt(2 p_j (1 - p_j)), p_j from the PCA
@@ -74,7 +71,9 @@ def test_the_pca_matches_an_independent_computation(tmp_path, plink2):
     pca = result.pca
     assert pca.status == "assessed" and pca.warning is None  # 60 individuals: no warning
     assert pca.n_sites_pruned == result.variant_qc.n_retained  # unlinked: nothing pruned
-    columns = [result.variant_qc.site_stat_samples.index(s) for s in pca.samples]
+    header = next(x for x in vcf.read_text(encoding="utf-8").splitlines() if x.startswith("#CHROM"))
+    vcf_samples = header.split("\t")[9:]  # retained_genotypes is in VCF sample order
+    columns = [vcf_samples.index(s) for s in pca.samples]
     g = result.variant_qc.retained_genotypes.astype(float)[:, columns]
     p = g.mean(axis=1) / 2
     x = ((g - 2 * p[:, None]) / np.sqrt(2 * p * (1 - p))[:, None]).T
@@ -92,7 +91,6 @@ def test_the_pca_matches_an_independent_computation(tmp_path, plink2):
 # --- Small samples (Q19) and not assessed -----------------------------------------------
 
 
-@XFAIL
 def test_fewer_than_50_individuals_run_with_a_warning(tmp_path, plink2):
     vcf, sheet = unlinked_dataset(tmp_path, 20)
 
@@ -104,7 +102,6 @@ def test_fewer_than_50_individuals_run_with_a_warning(tmp_path, plink2):
     assert "**Warning:" in section and "20 individuals" in section
 
 
-@XFAIL
 def test_fewer_than_t15_individuals_are_not_assessed(tmp_path, plink2):
     vcf, sheet = unlinked_dataset(tmp_path, 8)
 
@@ -114,7 +111,6 @@ def test_fewer_than_t15_individuals_are_not_assessed(tmp_path, plink2):
     assert result.pca.figures == []
 
 
-@XFAIL
 def test_too_few_sites_after_pruning_are_not_assessed(tmp_path, plink2):
     # Planted error: 30 sites on one chromosome, but only 5 distinct genotype patterns, each
     # repeated 6 times (r^2 = 1 within a repeat). The checks (T13 = 25) run on 30 sites; LD
@@ -131,7 +127,6 @@ def test_too_few_sites_after_pruning_are_not_assessed(tmp_path, plink2):
     assert "minimum 25" in result.pca.status
 
 
-@XFAIL
 def test_a_replicate_is_left_out_and_listed(tmp_path, plink2):
     vcf, sheet = unlinked_dataset(tmp_path, 20)
     text = sheet.read_text(encoding="utf-8").replace("g2,g2,g,", "g2,g1,g,")  # g2: g1 again
@@ -149,7 +144,6 @@ def test_a_replicate_is_left_out_and_listed(tmp_path, plink2):
 # --- Report, figures, provenance, and the eval switch -----------------------------------
 
 
-@XFAIL
 def test_the_report_figures_and_provenance_show_the_pca(tmp_path, plink2):
     vcf, sheet = unlinked_dataset(tmp_path, 60)
 
@@ -168,7 +162,6 @@ def test_the_report_figures_and_provenance_show_the_pca(tmp_path, plink2):
     assert any("--pca" in c for c in record["pca"]["commands"])
 
 
-@XFAIL
 def test_the_pca_can_be_switched_off(tmp_path, plink2):
     vcf, sheet = unlinked_dataset(tmp_path, 20)
 
@@ -214,7 +207,6 @@ def _groups(sheet_path):
         return {r["sample_id"]: r["sampling_group"] for r in csv.DictReader(handle)}
 
 
-@XFAIL
 @pytest.mark.slow
 def test_the_simulated_sampling_groups_form_separate_clusters(tmp_path, plink2):
     # Known answer: 3 simulated groups (Hudson's F_ST about 0.05 to 0.10). On PC1-PC2 every
@@ -231,7 +223,6 @@ def test_the_simulated_sampling_groups_form_separate_clusters(tmp_path, plink2):
         assert _nearest_group(position, centroids) == group_of[sample], sample
 
 
-@XFAIL
 @pytest.mark.slow
 def test_a_sample_swapped_between_groups_sits_with_its_true_group(tmp_path, plink2):
     # Planted error: a swap between groups. The swapped sample's DNA comes from another
@@ -257,3 +248,23 @@ def test_a_sample_swapped_between_groups_sits_with_its_true_group(tmp_path, plin
         if sample in result.pca.samples:
             position = result.pca.coordinates[result.pca.samples.index(sample), :2]
             assert _nearest_group(position, centroids) == group_of[dna_from], sample
+
+
+def test_a_pca_that_plink_cannot_compute_does_not_stop_the_qc(tmp_path, plink2):
+    # Planted error: 10 samples, 4 sites; g1 has DP below T1 at site 1 and no DP at site 2
+    # (missingness 0.5, so it stays in the site statistics). After variant QC one site is
+    # left, where g1 is missing, so PLINK 2's relationship matrix has a NaN and --pca stops.
+    # The PCA is then not assessed, with PLINK 2's reason; every other check still runs.
+    from test_variant_qc import HET, make_dataset, mixed
+
+    g1 = ["0/1:4", "0/1:.", HET, HET]
+    sites = [("A", "G", [g1[i]] + mixed(10)[1:]) for i in range(4)]
+    vcf, sheet, _ = make_dataset(tmp_path, sites, [("g", 10)])
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.pca.status.startswith("not assessed: PLINK 2 could not compute the PCA")
+    assert "NaN" in result.pca.status
+    assert result.pair_checks.status == "assessed"
+    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    assert "Not assessed: PLINK 2 could not compute the PCA" in section

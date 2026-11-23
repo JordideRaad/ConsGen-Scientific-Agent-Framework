@@ -120,9 +120,10 @@ REPORT_SECTIONS = [
     "4. Variant QC",
     "5. Sample flags",
     "6. Relatedness",
-    "7. Analytical choices",
-    "8. Limitations",
-    "9. Needs director approval",
+    "7. Population structure (PCA)",  # ticket 17
+    "8. Analytical choices",
+    "9. Limitations",
+    "10. Needs director approval",
 ]
 
 
@@ -138,7 +139,7 @@ def _sections(report_text):
     return sections
 
 
-def test_report_has_the_nine_sections_in_order(tiny_inputs, plink2):
+def test_report_has_the_ten_sections_in_order(tiny_inputs, plink2):
     result = run_qc(
         tiny_inputs["vcf"], tiny_inputs["sheet"], tiny_inputs["config"], tiny_inputs["out"]
     )
@@ -180,7 +181,7 @@ def test_report_ends_with_an_approval_section(tiny_inputs, plink2):
     )
 
     section = _sections(result.report_path.read_text(encoding="utf-8"))[
-        "9. Needs director approval"
+        "10. Needs director approval"
     ]
     assert "Approved by:" in section
     assert "Date:" in section

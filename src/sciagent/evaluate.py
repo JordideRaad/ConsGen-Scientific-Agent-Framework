@@ -251,7 +251,8 @@ def simulate_dataset(task: dict) -> SimResult:
 def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path) -> dict:
     """Run the QC on a simulated dataset. Returns the planted errors (read fresh from the
     truth file), the number of samples and every flag the QC raised, in a compact form."""
-    qc = run_qc(sim.vcf, sim.sample_sheet, qc_config, out_dir)
+    # The PCA is descriptive and not scored: off in the eval (DECISION, director, 2026-11-23).
+    qc = run_qc(sim.vcf, sim.sample_sheet, qc_config, out_dir, pca=False)
     checks_assessed = too_few_sites(qc.variant_qc.n_retained, load_config(qc_config)) is None
     truth = json.loads(sim.truth.read_text(encoding="utf-8"))
     flags = [

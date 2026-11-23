@@ -10,6 +10,7 @@ from pathlib import Path
 from sciagent.chromosomes import ChromosomeSelection
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
+from sciagent.pca import PcaResult
 from sciagent.samplechecks import SampleChecksResult
 from sciagent.samplesheet import SheetValidation
 from sciagent.textfiles import write_text_lf
@@ -35,6 +36,7 @@ class ReportInputs:
     variant_qc: VariantQcResult
     sample_checks: SampleChecksResult
     pair_checks: PairChecksResult
+    pca: PcaResult | None = None
 
 
 MAX_LISTED_CHROMOSOMES = 10  # names shown for the include row (DECISION, director, 2026-11-23)
@@ -516,6 +518,58 @@ def _approval(r: ReportInputs) -> list[str]:
     ]
 
 
+def _pca(r: ReportInputs) -> list[str]:
+    """The PCA (ticket 17): descriptive only, it raises no flags."""
+    p = r.pca
+    if p is None:
+        return ["Not run: switched off for this run (eval or sensitivity analysis)."]
+    t = r.thresholds
+    lines = [
+        "A first look at the genetic structure: descriptive only, no flags (DECISION, director, "
+        "2026-11-23). PLINK 2 `--pca` (standard computation) on the retained sites after LD "
+        f"pruning (T14: window {t['pca_ld_window']} SNPs, step {t['pca_ld_step']}, "
+        f"r² > {t['pca_ld_max_r2']}), with allele frequencies from the PCA samples.",
+        "",
+    ]
+    if p.left_out:
+        lines += [
+            "Not in the PCA (one sample per individual, as in the site statistics): "
+            + "; ".join(f"{_code(s)} ({_cell(why)})" for s, why in sorted(p.left_out.items()))
+            + ".",
+            "",
+        ]
+    if p.status != "assessed":
+        return lines + [f"Not assessed: {p.status.removeprefix('not assessed: ')}."]
+    if p.warning:
+        lines += [f"**Warning: {p.warning}.**", ""]
+    lines += [
+        f"PCA on {p.n_individuals} individuals and {p.n_sites_pruned} sites "
+        f"({p.n_sites_pruned} of {p.n_sites_before} retained sites kept after LD pruning). "
+        "Close relatives are kept and can pull a PC towards their family.",
+        "",
+        "| PC | Eigenvalue | Share of total variance |",
+        "|---|---|---|",
+    ]
+    for k, (value, share) in enumerate(zip(p.eigenvalues, p.variance_share, strict=True), start=1):
+        lines.append(f"| PC{k} | {value:.3f} | {share:.1%} |")
+    lines += [
+        "",
+        "Share of total variance: the eigenvalue divided by the trace of PLINK 2's "
+        "variance-standardized relationship matrix (computed in code).",
+        "",
+    ]
+    for figure in p.figures:
+        lines += [f"![{figure.stem}]({figure.name})", ""]
+    n_shown = min(4, p.coordinates.shape[1])
+    heads = " | ".join(f"PC{k}" for k in range(1, n_shown + 1))
+    lines += [f"| Sample | Sampling group | {heads} |", "|---|---|" + "---|" * n_shown]
+    groups = p.groups
+    for sample, scores in zip(p.samples, p.coordinates, strict=True):
+        values = " | ".join(f"{v:.3f}" for v in scores[:n_shown])
+        lines.append(f"| {_cell(sample)} | {_cell(groups.get(sample, ''))} | {values} |")
+    return lines
+
+
 SECTIONS = [
     ("1. Summary", _summary),
     ("2. Inputs and provenance", _inputs),
@@ -523,9 +577,10 @@ SECTIONS = [
     ("4. Variant QC", _variant_qc),
     ("5. Sample flags", _sample_flags),
     ("6. Relatedness", _relatedness),
-    ("7. Analytical choices", _choices),
-    ("8. Limitations", _limitations),
-    ("9. Needs director approval", _approval),
+    ("7. Population structure (PCA)", _pca),
+    ("8. Analytical choices", _choices),
+    ("9. Limitations", _limitations),
+    ("10. Needs director approval", _approval),
 ]
 
 

@@ -70,6 +70,7 @@ def write_provenance(
     started: str,
     outputs: dict[str, Path] | None = None,
     chromosome_selection: dict | None = None,
+    pca: dict | None = None,
 ) -> Path:
     """Write the provenance record as JSON and return its path.
 
@@ -78,6 +79,7 @@ def write_provenance(
     started: when the run started (from now()).
     outputs: result files written by the run (role -> path), recorded with checksums.
     chromosome_selection: the include and exclude lists and their counts (ticket 16).
+    pca: the PCA's settings, outcome and PLINK 2 commands (ticket 17), or None when off.
     """
     record = {
         "inputs": [
@@ -90,6 +92,7 @@ def write_provenance(
         ],
         "thresholds": thresholds,
         "chromosome_selection": chromosome_selection,
+        "pca": pca,
         "software": {
             "python": platform.python_version(),
             "packages": _package_versions(),
