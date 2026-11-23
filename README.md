@@ -209,7 +209,7 @@ this repository and out of any AI service.
 ### Development set-up
 
 ```bash
-py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist pytest-timeout ruff
+py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist pytest-timeout pypdf ruff
 git config core.hooksPath .githooks   # once per clone: activates the git hooks below
 ```
 
