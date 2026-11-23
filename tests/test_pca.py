@@ -333,3 +333,62 @@ def test_the_sensitivity_analysis_runs_without_the_pca(tmp_path, plink2):
     run_sensitivity(sensitivity_config(tmp_path, [("min_maf", 0.04)]))
 
     assert not list((tmp_path / "sens_work").rglob("*_pca_*"))
+
+
+# --- Bug-review findings (ticket 17) ----------------------------------------------------
+
+BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 17 bug review: not implemented yet")
+
+
+def test_the_variance_share_uses_the_matrix_the_pca_decomposes(tmp_path, plink2):
+    # Known answer with missing genotypes: the eigenvalues of PLINK 2's --make-rel matrix
+    # (whose trace is the denominator of the variance share) must equal the eigenvalues
+    # --pca reports, so both come from the same matrix, missing calls handled the same way.
+    rng = np.random.default_rng(172)
+    genotypes = hwe_genotypes(rng, 30, 200, 0.2, 0.8)
+    holes = rng.random(genotypes.shape) < 0.05  # 5% missing calls, spread over samples
+    genotypes[holes] = -1
+    chroms = [f"c{i + 1}" for i in range(200)]
+    vcf, sheet = write_dataset(tmp_path, [("g", 30)], genotypes, chroms=chroms)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    rel = next((tmp_path / "out").glob("*_work/pca_rel.rel"))
+    values = np.sort(np.linalg.eigvalsh(np.loadtxt(rel)))[::-1]
+    k = len(result.pca.eigenvalues)
+    assert np.allclose(result.pca.eigenvalues, values[:k], rtol=1e-3)
+
+
+@BUG_XFAIL
+def test_no_more_pcs_are_asked_for_than_the_sites_allow(tmp_path, plink2):
+    # 12 individuals but only 3 unlinked sites (T13 = 1): at most 2 PCs. The PC1-PC3 figure
+    # is then left out rather than drawn from a PC that does not exist.
+    rng = np.random.default_rng(173)
+    vcf, sheet = write_dataset(
+        tmp_path, [("g", 12)], hwe_genotypes(rng, 12, 3, 0.3, 0.7), chroms=["c1", "c2", "c3"]
+    )
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.pca.status == "assessed"
+    assert len(result.pca.eigenvalues) == 2
+    assert [f.name.split("_pca_")[1] for f in result.pca.figures] == ["1_2.png"]
+
+
+@BUG_XFAIL
+def test_any_failure_in_the_pca_step_leaves_the_rest_of_the_qc(tmp_path, plink2, monkeypatch):
+    # Planted error: the figure code fails. The PCA is not assessed with the reason, and the
+    # report and provenance of the other checks are still written.
+    import sciagent.qc
+
+    def broken(*args, **kwargs):
+        raise ValueError("planted figure failure")
+
+    monkeypatch.setattr(sciagent.qc, "pca_figure", broken)
+    vcf, sheet = unlinked_dataset(tmp_path, 20)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.pca.status.startswith("not assessed: the PCA step failed")
+    assert "planted figure failure" in result.pca.status
+    assert result.report_path.is_file() and result.provenance_path.is_file()
