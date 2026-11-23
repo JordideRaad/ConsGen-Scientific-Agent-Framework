@@ -22,6 +22,7 @@ from sciagent.evaluate import (
     CaseResult,
     CleanResult,
     check_dataset,
+    check_work_dir,
     dataset_tasks,
     file_record,
     load_eval_config,
@@ -142,6 +143,7 @@ def load_sensitivity_config(path: Path) -> dict:
     if not isinstance(variants, list) or not all(isinstance(v, dict) for v in variants):
         raise QcInputError(f"sensitivity config {path}: each variant must be a [[variant]] table")
 
+    check_work_dir(Path(settings["work_dir"]), Path(path))
     eval_config = load_eval_config(Path(settings["eval_config"]))
     base = _read_toml(Path(eval_config["qc_config"]), "QC config")
     baseline = load_config(Path(eval_config["qc_config"]))

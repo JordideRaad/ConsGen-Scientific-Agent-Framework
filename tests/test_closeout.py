@@ -122,10 +122,7 @@ def test_a_second_sensitivity_run_replaces_the_first(tmp_path, plink2):
 
 # --- Review findings (ticket 15) --------------------------------------------------------
 
-REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 15 review: not implemented yet")
 
-
-@REVIEW_XFAIL
 @pytest.mark.parametrize("name", ["clean", "Clean!"])
 def test_a_case_cannot_share_the_clean_datasets_folder(tmp_path, name):
     # Planted error: a case named "clean" would map to work/clean/seed<N>, the clean
@@ -143,7 +140,6 @@ def test_a_case_cannot_share_the_clean_datasets_folder(tmp_path, name):
     assert not (tmp_path / "work").exists()
 
 
-@REVIEW_XFAIL
 def test_an_eval_work_folder_in_raw_data_is_refused(tmp_path):
     # Raw data is read-only (CLAUDE.md rule 7); the eval clears folders in its work_dir.
     from test_eval import eval_config
@@ -161,7 +157,6 @@ def test_an_eval_work_folder_in_raw_data_is_refused(tmp_path):
     assert not (tmp_path / "data").exists()
 
 
-@REVIEW_XFAIL
 def test_a_sensitivity_work_folder_in_raw_data_is_refused(tmp_path):
     from test_sensitivity import sensitivity_config
 
@@ -178,7 +173,6 @@ def test_a_sensitivity_work_folder_in_raw_data_is_refused(tmp_path):
     assert not (tmp_path / "data").exists()
 
 
-@REVIEW_XFAIL
 def test_simulate_refuses_a_folder_that_is_not_empty(tmp_path, capsys):
     # A dataset in data/raw/ must not be silently replaced (rule 7).
     out = tmp_path / "dataset"

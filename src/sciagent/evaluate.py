@@ -99,6 +99,20 @@ def _folder_name(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "case"
 
 
+CLEAN_FOLDER = "clean"  # the clean datasets' folder in work_dir; no case may use it
+
+
+def check_work_dir(work_dir: Path, config_path: Path) -> None:
+    """Refuse a work folder inside `data/raw/`: each run clears its own dataset folders
+    there (DECISION, director, 2026-11-23), and raw data is read-only (CLAUDE.md rule 7)."""
+    parts = [p.lower() for p in Path(work_dir).resolve().parts]
+    if any(a == "data" and b == "raw" for a, b in zip(parts, parts[1:], strict=False)):
+        raise QcInputError(
+            f"config {config_path}: work_dir {work_dir} is inside data/raw/, which is "
+            "read-only; use a folder in data/intermediate/"
+        )
+
+
 def load_eval_config(path: Path) -> dict:
     """Read and check the eval config before any work starts: an [eval] section and one
     [[case]] per case, with existing simulation and QC configs."""
@@ -140,7 +154,13 @@ def load_eval_config(path: Path) -> dict:
                 f"eval config {path}: case '{case['name']}' plants unknown errors "
                 f"{unknown_errors}; known: {sorted(PLANTED_TYPES)}"
             )
-        names.append(_folder_name(case["name"]))
+        # Lower case: on Windows, folder names that differ only in case are the same folder.
+        names.append(_folder_name(case["name"]).lower())
+    if CLEAN_FOLDER in names:
+        raise QcInputError(
+            f"eval config {path}: a case name may not be '{CLEAN_FOLDER}' (as a folder): "
+            "that folder holds the clean datasets"
+        )
     if len(set(names)) != len(names):
         raise QcInputError(
             f"eval config {path}: a case name (or its folder) is used more than once"
@@ -156,6 +176,7 @@ def load_eval_config(path: Path) -> dict:
     if not has_simulation:
         raise QcInputError(f"simulation config {sim_config} has no [simulation] section")
     load_config(qc_config)  # raises QcInputError with the problem
+    check_work_dir(Path(settings["work_dir"]), Path(path))
     return {**settings, "cases": cases, "path": Path(path)}
 
 
@@ -589,7 +610,7 @@ def dataset_tasks(config: dict, work: Path) -> list[dict]:
     """One task per dataset: a clean dataset and one per case, for every seed."""
     tasks = []
     for seed in config["seeds"]:
-        clean_folder = work / "clean" / f"seed{seed}"
+        clean_folder = work / CLEAN_FOLDER / f"seed{seed}"
         tasks.append({"case": None, "seed": seed, "planted": {}, "folder": str(clean_folder)})
         for case in config["cases"]:
             folder = work / _folder_name(case["name"]) / f"seed{seed}"

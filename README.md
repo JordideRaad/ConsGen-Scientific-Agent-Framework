@@ -109,8 +109,10 @@ datasets (3 sampling groups, 79 samples, 10,000 SNPs, mean depth 15).
 | Planted error | Catch rate |
 |---|---|
 | Undeclared duplicate | 1.00 (10/10) |
-| Sample swap between sampling groups | 1.00 (20/20 swapped samples) |
-| Sample swap within a group (control: should not be detectable) | 0.20 (4/20; all 4 through a replicate) |
+| Sample swap between sampling groups, linked to its true group | 1.00 (7/7 swapped samples) |
+| Sample swap between sampling groups, unlinked | 1.00 (13/13) |
+| Control: swap within a group, linked (through a replicate or relatives) | 0.44 (4/9; all 4 through a replicate) |
+| Control: swap within a group, unlinked (should not be detectable) | 0.00 (0/11) |
 | Contamination 10% / 30% | 0.70 (7/10) / 1.00 (10/10) |
 | Low depth (mean 4 / 8) | 1.00 / 1.00 (10/10 each) |
 | Sample-sheet errors (5 types) | 1.00 (10/10 each) |
@@ -174,7 +176,7 @@ PLINK 2 only (no R).
      --config config/qc_default.toml --out data/processed/qc_sim_seed1
    ```
 
-5. **Run the eval** (100 datasets; about 11 minutes with 6 workers). The summary goes to
+5. **Run the eval** (100 datasets; about 10 minutes with 6 workers). The summary goes to
    `evals/results/`:
 
    ```bash

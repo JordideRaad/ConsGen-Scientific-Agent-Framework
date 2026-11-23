@@ -68,6 +68,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"summary: {analysis.summary_md}")
             print(f"details: {analysis.summary_json}")
         elif args.command == "simulate":
+            # Never replace an existing dataset (raw data is read-only, CLAUDE.md rule 7).
+            if args.out.is_dir() and any(args.out.iterdir()):
+                raise QcInputError(f"output folder {args.out} is not empty; choose a new folder")
             dataset = simulate(args.config, args.seed, args.out)
             print(f"vcf: {dataset.vcf}")
             print(f"samples: {dataset.sample_sheet}")

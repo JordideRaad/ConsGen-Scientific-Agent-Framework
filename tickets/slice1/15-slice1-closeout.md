@@ -10,19 +10,19 @@ for Slice 1 before the milestone (28 November 2026). Proposed by Claude after ti
 
 **Status:** in-progress
 
-- [ ] A fresh-clone check: a new clone in a new folder, set up and run from the README
+- [x] A fresh-clone check: a new clone in a new folder, set up and run from the README
   instructions only, with every step that needed more than the README fixed in the README
-- [ ] A dataset to run `sciagent qc` on, available from a documented command (see open
-  question Q1), and recorded in `data/README.md` (source, command, checksums)
-- [ ] The README's "Getting started" gives the full set-up (Python environment, PLINK 2,
+- [x] A dataset to run `sciagent qc` on, available from a documented command (Q1), and recorded in `data/README.md` (source, command, checksums)
+- [x] The README's "Getting started" gives the full set-up (Python environment, PLINK 2,
   the dataset) and drops "R dependencies", because Slice 1 uses no R
-- [ ] The README shows the headline eval results (see open question Q3), with a link to
-  `evals/results/`, and marks Slice 1 as done once the director approves
-- [ ] The "Run QC, run evals" line in `CLAUDE.md` filled in (the director approves changes
+- [x] The README shows the headline eval results (Q3), with a link to
+  `evals/results/`
+- [ ] The README marks Slice 1 as done (after the director approves this ticket)
+- [x] The "Run QC, run evals" line in `CLAUDE.md` filled in (the director approves changes
   to `CLAUDE.md`)
-- [ ] Eval and sensitivity output files are written with LF line endings, tested
-- [ ] The eval work folder no longer grows with every run (see open question Q2), tested
-- [ ] All tests pass; the eval re-run from the fresh clone gives the same results as
+- [x] Eval and sensitivity output files are written with LF line endings, tested
+- [x] The eval work folder no longer grows with every run (Q2), tested
+- [x] All tests pass; the eval re-run from the fresh clone gives the same results as
   `config_20261122T124834` (same seeds, same code)
 
 Decided before building (director, 2026-11-23):
@@ -34,3 +34,11 @@ Decided before building (director, 2026-11-23):
   run's QC reports stay until the next run.
 - Q3: the README shows a short table of headline catch rates and the false-positive share,
   with one line on what the results do not show, and links to `evals/results/`.
+
+Fresh-clone check (2026-11-23): a clone of `chore/slice1-closeout` into a new folder, set
+up from the README only (PLINK 2 downloaded from the link in `tools/README.md`, checksum
+matched). Every step worked without anything beyond the README. The simulated dataset's
+checksums matched `data/README.md`, and the eval (9 minutes; the published run took 11) gave the same counts and catch
+rates as `config_20261122T124834` and the same false positives (30 of 790); the only
+differences were the "Not assessed" column (all 0) from ticket 14 and the blank approval
+form. That reproduction stayed in the scratch folder and is not committed.
