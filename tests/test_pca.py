@@ -27,6 +27,18 @@ def unlinked_dataset(tmp_path, n_individuals, n_sites=300, seed=17):
     return write_dataset(tmp_path, [("g", n_individuals)], genotypes, chroms=chroms)
 
 
+def missing_at_every_pca_site(tmp_path):
+    """20 individuals, 60 unlinked sites. Sites 1-30 are monomorphic (removed by the MAF
+    filter, T4) and g1 is called there; sites 31-60 are polymorphic and g1 is missing there.
+    g1's missingness is 0.5 (not above T6), so it is in the site statistics and the PCA, but
+    missing at every site the PCA uses."""
+    rng = np.random.default_rng(174)
+    genotypes = np.vstack([np.zeros((30, 20), dtype=int), hwe_genotypes(rng, 20, 30, 0.3, 0.7)])
+    genotypes[30:, 0] = -1
+    chroms = [f"c{i + 1}" for i in range(60)]
+    return write_dataset(tmp_path, [("g", 20)], genotypes, chroms=chroms)
+
+
 def config_with(tmp_path, **settings):
     """The test config with the given thresholds changed."""
     lines = []
@@ -265,15 +277,10 @@ def test_a_sample_swapped_between_groups_sits_with_its_true_group(tmp_path, plin
 
 
 def test_a_pca_that_plink_cannot_compute_does_not_stop_the_qc(tmp_path, plink2):
-    # Planted error: 10 samples, 4 sites; g1 has DP below T1 at site 1 and no DP at site 2
-    # (missingness 0.5, so it stays in the site statistics). After variant QC one site is
-    # left, where g1 is missing, so PLINK 2's relationship matrix has a NaN and --pca stops.
-    # The PCA is then not assessed, with PLINK 2's reason; every other check still runs.
-    from test_variant_qc import HET, make_dataset, mixed
-
-    g1 = ["0/1:4", "0/1:.", HET, HET]
-    sites = [("A", "G", [g1[i]] + mixed(10)[1:]) for i in range(4)]
-    vcf, sheet, _ = make_dataset(tmp_path, sites, [("g", 10)])
+    # Planted error: g1 is missing at every site the PCA uses (see missing_at_every_pca_site),
+    # so PLINK 2's relationship matrix has a NaN and --pca stops. The PCA is then not
+    # assessed, with PLINK 2's reason; every other check still runs.
+    vcf, sheet = missing_at_every_pca_site(tmp_path)
 
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
 
@@ -312,11 +319,7 @@ def test_the_qc_command_writes_the_pca_figures(tmp_path, plink2):
 
 
 def test_a_failed_pca_carries_no_small_sample_warning(tmp_path, plink2):
-    from test_variant_qc import HET, make_dataset, mixed
-
-    g1 = ["0/1:4", "0/1:.", HET, HET]
-    sites = [("A", "G", [g1[i]] + mixed(10)[1:]) for i in range(4)]
-    vcf, sheet, _ = make_dataset(tmp_path, sites, [("g", 10)])
+    vcf, sheet = missing_at_every_pca_site(tmp_path)
 
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
 
@@ -336,8 +339,6 @@ def test_the_sensitivity_analysis_runs_without_the_pca(tmp_path, plink2):
 
 
 # --- Bug-review findings (ticket 17) ----------------------------------------------------
-
-BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 17 bug review: not implemented yet")
 
 
 def test_the_variance_share_uses_the_matrix_the_pca_decomposes(tmp_path, plink2):
@@ -359,7 +360,6 @@ def test_the_variance_share_uses_the_matrix_the_pca_decomposes(tmp_path, plink2)
     assert np.allclose(result.pca.eigenvalues, values[:k], rtol=1e-3)
 
 
-@BUG_XFAIL
 def test_no_more_pcs_are_asked_for_than_the_sites_allow(tmp_path, plink2):
     # 12 individuals but only 3 unlinked sites (T13 = 1): at most 2 PCs. The PC1-PC3 figure
     # is then left out rather than drawn from a PC that does not exist.
@@ -375,7 +375,6 @@ def test_no_more_pcs_are_asked_for_than_the_sites_allow(tmp_path, plink2):
     assert [f.name.split("_pca_")[1] for f in result.pca.figures] == ["1_2.png"]
 
 
-@BUG_XFAIL
 def test_any_failure_in_the_pca_step_leaves_the_rest_of_the_qc(tmp_path, plink2, monkeypatch):
     # Planted error: the figure code fails. The PCA is not assessed with the reason, and the
     # report and provenance of the other checks are still written.

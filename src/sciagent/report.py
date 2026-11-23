@@ -489,6 +489,9 @@ def _choices(r: ReportInputs) -> list[str]:
         "runs (allele frequencies from the PCA samples, LD pruning with PLINK 2's --bad-ld) and "
         "the report warns; below T15 (PARAMETER) it is not assessed. ASSUMPTION: the PCs are "
         "then less certain.",
+        "- ASSUMPTION (Claude, ticket 17; for the director to confirm): when PLINK 2 cannot "
+        "compute the PCA, or its step fails, the PCA is not assessed with the reason and the "
+        "other checks are still reported.",
         "- Thresholds from the config. This version uses T1 to T15; "
         "their labels "
         "are in the spec's threshold table:",
@@ -502,7 +505,8 @@ def _choices(r: ReportInputs) -> list[str]:
 
 def _limitations(r: ReportInputs) -> list[str]:
     return [
-        "- ASSUMPTION (G-Q7): no pruning for linkage disequilibrium and no thinning to one "
+        "- ASSUMPTION (G-Q7): no pruning for linkage disequilibrium (except for the PCA, T14) "
+        "and no thinning to one "
         "SNP per RAD locus. Linked SNPs remain and can bias heterozygosity and kinship.",
         "- Relatives stay in the allele-frequency and HWE calculations (ASSUMPTION, G-Q18).",
         "- Checks not run in this version: " + "; ".join(r.checks_not_run) + ".",
@@ -574,7 +578,7 @@ def _pca(r: ReportInputs) -> list[str]:
     groups = p.groups
     for sample, scores in zip(p.samples, p.coordinates, strict=True):
         values = " | ".join(f"{v:.3f}" for v in scores[:n_shown])
-        lines.append(f"| {_cell(sample)} | {_cell(groups.get(sample, ''))} | {values} |")
+        lines.append(f"| {_code(sample)} | {_cell(groups.get(sample, ''))} | {values} |")
     return lines
 
 

@@ -92,19 +92,23 @@ def run_pca(
     )
     minimum = thresholds["pca_min_individuals"]
     if len(samples) < minimum:
-        return _not_assessed(result, f"{len(samples)} individuals, minimum {minimum} (T15)")
+        return not_assessed(result, f"{len(samples)} individuals, minimum {minimum} (T15)")
     too_few = too_few_sites(n_retained, thresholds)
     if too_few:
-        return _not_assessed(result, too_few)
+        return not_assessed(result, too_few)
+    # ASSUMPTION (Claude, ticket 17; for the director to confirm): when PLINK 2 cannot
+    # compute the PCA, it is "not assessed" with PLINK 2's reason and the QC run goes on.
     try:
         _compute(plink_vcf, samples, thresholds, work_dir, result)
-    except PlinkError as error:
-        return _not_assessed(result, f"PLINK 2 could not compute the PCA ({_plink_reason(error)})")
+    except (PlinkError, OSError, ValueError, IndexError) as error:
+        reason = _plink_reason(error) if isinstance(error, PlinkError) else repr(error)
+        return not_assessed(result, f"PLINK 2 could not compute the PCA ({reason})")
     return result
 
 
-def _not_assessed(result: PcaResult, reason: str) -> PcaResult:
-    """Mark the PCA as not assessed, keeping only what explains why (counts, commands)."""
+def not_assessed(result: PcaResult, reason: str) -> PcaResult:
+    """Mark the PCA as not assessed, keeping only what explains why (counts, commands).
+    Also used by the QC run when drawing the PCA figures fails."""
     result.status = f"not assessed: {reason}"
     result.warning = None
     result.samples, result.eigenvalues, result.variance_share = [], [], []
@@ -160,14 +164,18 @@ def _compute(
     result.n_sites_pruned = n_kept
     minimum = thresholds["min_retained_sites"]
     if n_kept < minimum:
-        _not_assessed(
+        not_assessed(
             result,
             f"too few sites to assess after LD pruning ({n_kept} kept, minimum {minimum}, T13)",
         )
         return
 
-    # 3. The PCA, and the relationship matrix for its trace (the total variance).
-    n_pcs = min(MAX_PCS, len(samples) - 1)
+    # 3. The PCA, and the relationship matrix for its trace (the total variance). There are
+    # at most as many PCs as individuals minus 1, and as sites kept minus 1.
+    n_pcs = min(MAX_PCS, len(samples) - 1, n_kept - 1)
+    if n_pcs < 2:
+        not_assessed(result, f"too few sites after LD pruning for two PCs ({n_kept} kept)")
+        return
     extract = ["--extract", str(pruned)]
     pca_out = plink("pca", [*with_freq, *extract, "--pca", str(n_pcs)])
     rel_out = plink("pca_rel", [*with_freq, *extract, "--make-rel", "square"])

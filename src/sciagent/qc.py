@@ -8,7 +8,7 @@ from sciagent.config import load_config, load_expected_groups
 from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure, pca_figure
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
-from sciagent.pca import PcaResult, run_pca
+from sciagent.pca import PcaResult, not_assessed, run_pca
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
@@ -180,11 +180,23 @@ def run_qc(
             )
             rows = first_rows(sheet)
             pca_result.groups = {s: row.sampling_group for s, row in rows.items()}
-            if pca_result.status == "assessed":
-                for a, b in ((1, 2), (1, 3)):
-                    path = out_dir / f"{stem}_pca_{a}_{b}.png"
-                    pca_figures[f"figure_pca_{a}_{b}"] = pca_figure(pca_result, rows, path, (a, b))
-                pca_result.figures = list(pca_figures.values())
+            try:
+                if pca_result.status == "assessed":
+                    n_pcs = len(pca_result.eigenvalues)
+                    for a, b in ((1, 2), (1, 3)):
+                        if b > n_pcs:
+                            continue  # that PC does not exist (too few sites or individuals)
+                        path = out_dir / f"{stem}_pca_{a}_{b}.png"
+                        pca_figures[f"figure_pca_{a}_{b}"] = pca_figure(
+                            pca_result, rows, path, (a, b), "sex" in sheet.optional_columns
+                        )
+                    pca_result.figures = list(pca_figures.values())
+            except Exception as error:  # noqa: BLE001 (see the ASSUMPTION below)
+                # ASSUMPTION (Claude, ticket 17; for the director to confirm): the PCA is
+                # descriptive, so any failure in its step makes it "not assessed" with the
+                # reason, and the report of the other checks is still written.
+                pca_figures.clear()
+                not_assessed(pca_result, f"the PCA step failed ({type(error).__name__}: {error})")
     finally:
         # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs
         # (large; they can be regenerated from the input and the config), also after an error.

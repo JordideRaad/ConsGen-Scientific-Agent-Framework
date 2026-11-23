@@ -196,11 +196,19 @@ UNKNOWN_SEX_MARKER = "s"
 
 
 def pca_figure(
-    pca: PcaResult, rows: dict[str, SampleRecord], path: Path, pcs: tuple[int, int]
+    pca: PcaResult,
+    rows: dict[str, SampleRecord],
+    path: Path,
+    pcs: tuple[int, int],
+    has_sex: bool,
 ) -> Path:
     """PC x against PC y: colour = sampling group, marker shape = sex (when the sheet has it).
 
-    pca: the PcaResult; rows: sample -> sheet row (sampling_group, sex); pcs: 1-based PCs.
+    pca: the PcaResult; rows: sample -> sheet row (sampling_group, sex); pcs: 1-based PCs;
+    has_sex: does the sheet have a sex column (shapes and their legend only then). A sex value
+    outside M and F is drawn as "sex unknown" (sheet findings report invalid values).
+    DISPLAY CHOICE (Claude, ticket 17): a 9th sampling group and beyond share one grey, named
+    in the legend as "other groups (N)"; the report's table gives every sample's group.
     """
     fig, (ax,) = _panels(1, f"PCA: PC{pcs[0]} against PC{pcs[1]}")
     _style(ax)
@@ -209,8 +217,6 @@ def pca_figure(
         g: (GROUP_COLOURS[k] if k < len(GROUP_COLOURS) else OTHER_GROUPS)
         for k, g in enumerate(groups)
     }
-    # The sheet has a sex column when any row has a sex value (empty = no column).
-    has_sex = any(rows[s].sex for s in pca.samples)
     x, y = pca.coordinates[:, pcs[0] - 1], pca.coordinates[:, pcs[1] - 1]
     for k, sample in enumerate(pca.samples):
         row = rows[sample]
