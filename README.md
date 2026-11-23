@@ -7,7 +7,8 @@
 This project focuses on designing and implementing AI-powered decision-support systems for biological management, with a particular focus on **conservation genetics, population management, kinship and breeding strategies**.
 
 **Status:** early development. The first working example (Slice 1: a genomics QC assistant) is done:
-its QC workflow and eval suite were approved by the director on 2026-11-23. Its MCP server and agent come next.
+its QC workflow and eval suite were approved by the director on 2026-11-23. Next is a Slice 1 extension
+(chromosome selection, PCA, a PDF report), then its MCP server and agent.
 
 ---
 
@@ -51,12 +52,21 @@ A one-page reference of these concepts: [`docs/figures/ai-system-building-blocks
 
 The framework is built **from working systems outwards**: each slice must work end to end and be evaluated before shared parts are extracted into the reusable foundation.
 
-### Slice 1: Genomics QC assistant (done, 2026-11-23; MCP server and agent next)
+### Slice 1: Genomics QC assistant (done, 2026-11-23; extension next)
 A QC assistant for population-genomic (e.g. ddRAD/WGS) variant data.
 - Deterministic QC checks (Python, with PLINK 2; R only where it is clearly the better tool): sample missingness, depth, heterozygosity outliers, duplicate and replicate concordance, relatedness sanity checks, sample-sheet validation
-- After 28 November: the tools exposed as an MCP server, and an agent that investigates flagged samples using read-only tools and drafts a QC report
+- Later (after the extension below): the tools exposed as an MCP server, and an agent that investigates flagged samples using read-only tools and drafts a QC report
 - An eval suite: simulated data with planted problems (public data after 28 November), each case run several times, catch rates reported
 - **Done when:** one command runs QC on a dataset and produces a report, and the eval results are published in this README
+
+#### Slice 1 extension (next; before the MCP server and agent)
+Prioritised by the director on 2026-11-23, to make the QC usable on real data. Each step is
+decided in a grilling round and specified before it is built.
+1. **Chromosome selection:** choose which chromosomes or scaffolds to include or exclude (for
+   example the sex chromosomes of a ZW bird), with the removed sites reported.
+2. **PCA:** a principal component analysis of the retained sites, as a first look at the
+   variation in the dataset.
+3. **PDF report:** a ready-made PDF with all filters, statistics and figures.
 
 ### Slice 2: Kinship and pedigree consistency checker
 Compares pedigree-based and genomic relatedness, flags inconsistencies (possible sample swaps, parentage errors) and ranks hypotheses with evidence for human review.
