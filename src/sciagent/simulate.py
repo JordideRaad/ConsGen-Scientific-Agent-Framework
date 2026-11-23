@@ -30,6 +30,7 @@ import numpy as np
 from sciagent import plantederrors
 from sciagent.errors import SimConfigError
 from sciagent.provenance import git_state, now, sha256
+from sciagent.textfiles import write_text_lf
 
 # Settings every simulation config must define, with their type (see config/sim_default.toml).
 SETTING_TYPES = {
@@ -637,7 +638,7 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
             "finished": now(),
         },
     }
-    result.truth.write_text(json.dumps(truth, indent=2), encoding="utf-8")
+    write_text_lf(result.truth, json.dumps(truth, indent=2))
     np.savez_compressed(
         result.true_genotypes, alt_counts=alt_counts, chrom=np.array(chroms), pos=positions
     )

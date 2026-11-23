@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
 
+from sciagent.textfiles import write_text_lf
+
 # Python packages whose versions can change a result (external tools are passed in).
 PACKAGES = ["sciagent", "numpy", "msprime", "tskit", "matplotlib"]
 
@@ -94,5 +96,5 @@ def write_provenance(
         "started": started,
         "finished": now(),
     }
-    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    write_text_lf(path, json.dumps(record, indent=2))
     return path

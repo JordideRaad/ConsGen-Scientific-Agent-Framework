@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 from sciagent.errors import ToolNotFoundError, ToolRunError
+from sciagent.textfiles import write_text_lf
 
 # src/sciagent/plink.py -> repository root. This holds for the editable install the README
 # uses (pip install -e .); a regular install would need PLINK2 or PATH instead.
@@ -163,5 +164,5 @@ def plink_number(text: str) -> float:
 
 def write_keep_file(path: Path, samples: list[str]) -> Path:
     """Write a PLINK 2 --keep file: the sample names (IIDs) to use, one per line."""
-    path.write_text("#IID\n" + "".join(f"{s}\n" for s in samples), encoding="utf-8")
+    write_text_lf(path, "#IID\n" + "".join(f"{s}\n" for s in samples))
     return path

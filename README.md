@@ -6,8 +6,8 @@
 
 This project focuses on designing and implementing AI-powered decision-support systems for biological management, with a particular focus on **conservation genetics, population management, kinship and breeding strategies**.
 
-**Status:** early development. The first working example (Slice 1: a genomics QC assistant) has its QC
-workflow and eval suite complete (awaiting the director's approval); its MCP server and agent come next.
+**Status:** early development. The first working example (Slice 1: a genomics QC assistant) is done:
+its QC workflow and eval suite were approved by the director on 2026-11-23. Its MCP server and agent come next.
 
 ---
 
@@ -51,12 +51,11 @@ A one-page reference of these concepts: [`docs/figures/ai-system-building-blocks
 
 The framework is built **from working systems outwards**: each slice must work end to end and be evaluated before shared parts are extracted into the reusable foundation.
 
-### Slice 1: Genomics QC assistant (QC workflow and eval done; MCP server and agent next)
+### Slice 1: Genomics QC assistant (done, 2026-11-23; MCP server and agent next)
 A QC assistant for population-genomic (e.g. ddRAD/WGS) variant data.
-- Deterministic QC checks in Python and R: sample missingness, depth, heterozygosity outliers, duplicate and replicate concordance, relatedness sanity checks, sample-sheet validation
-- The tools exposed as an MCP server
-- An agent that investigates flagged samples using read-only tools and drafts a QC report
-- An eval suite: public and simulated data with planted problems, each case run several times, catch rates reported
+- Deterministic QC checks (Python, with PLINK 2; R only where it is clearly the better tool): sample missingness, depth, heterozygosity outliers, duplicate and replicate concordance, relatedness sanity checks, sample-sheet validation
+- After 28 November: the tools exposed as an MCP server, and an agent that investigates flagged samples using read-only tools and drafts a QC report
+- An eval suite: simulated data with planted problems (public data after 28 November), each case run several times, catch rates reported
 - **Done when:** one command runs QC on a dataset and produces a report, and the eval results are published in this README
 
 ### Slice 2: Kinship and pedigree consistency checker
@@ -198,7 +197,7 @@ this repository and out of any AI service.
 ### Development set-up
 
 ```bash
-py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist ruff
+py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist pytest-timeout ruff
 git config core.hooksPath .githooks   # once per clone: activates the git hooks below
 ```
 

@@ -5,4 +5,4 @@
 set -e
 "$PY" -m ruff check .
 "$PY" -m ruff format --check .
-"$PY" -m pytest -q -n auto -m "not slow"
+"$PY" -m pytest -q -n auto -m "not slow" --durations=5

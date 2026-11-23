@@ -261,22 +261,23 @@ they come after 28 November and will be measured against this baseline (DECISION
 | ID | Threshold | Start value | Basis |
 |---|---|---|---|
 | T1 | Minimum genotype depth (DP); below it the call is masked | 5 | O'Leary et al. 2018 (Mol Ecol 27:3193) discuss genotype depth filters in RAD data. ASSUMPTION for the exact value |
-| T2 | Maximum mean site depth | > 2 × the median of mean site depth | O'Leary et al. 2018 (high depth as a paralog signal). ASSUMPTION for the multiplier |
-| T3 | Minimum site call rate | 0.90 | Chaille et al. 2024 (J Hered 115:19); PLINK 2 `--geno` default 0.1 |
+| T2 | Maximum mean site depth | > 2 × the median of mean site depth | O'Leary et al. 2018 (high depth as a paralog signal; they give 2 × the mode, after Willis et al. 2017, or the 90th quantile). The median is kept (DECISION, director, 2026-11-23): ASSUMPTION for the median and the multiplier |
+| T3 | Minimum site call rate | 0.90 | PLINK 2 `--geno` default 0.1. Related: Chaille et al. 2024 (J Hered 115:19) keep loci shared by ≥ 90% of each population, a per-population locus filter |
 | T4 | Minimum minor allele frequency | 0.02 | Chaille et al. 2024 |
 | T5 | Heterozygote excess per sampling group (exact test, mid-p) | p < 0.001 in any group | ASSUMPTION. Paralog filtering via heterozygote excess: O'Leary et al. 2018; McKinney et al. 2017 (Mol Ecol Resour 17:656) |
 | T6 | Lax sample missingness: excluded from site statistics only | > 0.50 | ASSUMPTION |
-| T7 | Sample missingness flag | > 0.20 | Anderson et al. 2010 (Nat Protoc 5:1564); Marees et al. 2018 (Int J Methods Psychiatr Res 27:e1608) |
-| T8 | Heterozygosity outlier, within the sampling group | outside median ± 3 scaled MAD (MAD × 1.4826) | Robust version of the ± 3 SD rule in Anderson et al. 2010 and Marees et al. 2018; scaled MAD: Leys et al. 2013 (DECISION, director, 2026-11-21). ASSUMPTION for the value 3. Optional floor on the scaled MAD (`het_outlier_min_scaled_mad`, default 0 = no floor): PARAMETER (DECISION, director, 2026-11-22) |
+| T7 | Sample missingness flag | > 0.20 | PARAMETER. Marees et al. 2018 (Int J Methods Psychiatr Res 27:e1608): a relaxed first pass at 0.2; O'Leary et al. 2018: RAD examples allow 25% to 70% per individual. Stricter in GWAS arrays (Anderson et al. 2010: 3–7%) (DECISION, director, 2026-11-23) |
+| T8 | Heterozygosity outlier, within the sampling group | outside median ± 3 scaled MAD (MAD × 1.4826) | Robust version of the ± 3 SD rule in Anderson et al. 2010 and Marees et al. 2018; scaled MAD: Leys et al. 2013 (J Exp Soc Psychol 49:764; b = 1.4826 under normality; they suggest 2.5 by default and call 3 "very conservative") (DECISION, director, 2026-11-21). ASSUMPTION for the value 3. Optional floor on the scaled MAD (`het_outlier_min_scaled_mad`, default 0 = no floor): PARAMETER (DECISION, director, 2026-11-22) |
 | T9 | KING degree bins | 0.354 / 0.177 / 0.0884 / 0.0442 | Manichaikul et al. 2010 (Bioinformatics 26:2867). STANDARD |
 | T10 | Replicate concordance: share of identical non-missing genotypes | ≥ 0.95 counts as the same individual | ASSUMPTION; used together with KING |
 | T11 | Extreme kinship pattern: median kinship to the site-statistic samples of the same sampling group (declared replicates left out; DECISION, director, 2026-11-21) | < −0.05 | ASSUMPTION; weakest value, no published basis |
 | T12 | Minimum sampling group size for HWE and heterozygosity checks, in individuals (replicates count once) | 5 | ASSUMPTION for the value; counting individuals is a DECISION (director, 2026-11-21) |
 | T13 | Minimum retained sites for the sample and pair checks; below it they report "too few sites to assess" and raise no flags (ticket 14) | 1,000, one value for all checks, counted over the whole dataset | PARAMETER (DECISION, director, 2026-11-22); counting over the whole dataset is an ASSUMPTION; a data-based value (thinning clean datasets) is planned |
 
-The cited sources were given from memory and are accepted as correct for now
-(ASSUMPTION, director, spec review 2026-11-20). Verify each reference and the exact value it
-recommends before any results are published.
+The cited sources were verified on 2026-11-23: each reference was read and checked for
+the value it recommends. Quotes and the copies read are in `docs/threshold-sources.md`; the
+wording of T2, T3, T7 and T8 above follows the director's decisions on the findings
+(2026-11-23). No value changed.
 
 **Sensitivity analysis** (DECISION, G-Q13, G-Q17): T1, T4, T5, T8 and T11, one at a time,
 each halved and doubled; report the change in catch rates, false-positive rates and the
@@ -439,7 +440,7 @@ Progress check with the director on 24 November.
 ## Further Notes
 
 - **Spec review, 2026-11-20 (director):**
-  1. Threshold sources: assumed correct for now; still to be verified (open).
+  1. Threshold sources: assumed correct for now; verified 2026-11-23 (see Thresholds).
   2. A genotype with a missing DP field is treated as missing: agreed.
   3. Contamination is expected to be caught by the heterozygosity outlier check, and swaps
      between groups are scored separately for swapped samples with and without a replicate

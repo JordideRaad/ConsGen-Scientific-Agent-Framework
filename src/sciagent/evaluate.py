@@ -31,6 +31,7 @@ from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import git_state, now, sha256
 from sciagent.qc import run_qc
 from sciagent.simulate import SimResult, simulate
+from sciagent.textfiles import write_text_lf
 
 EVAL_KEYS = {"sim_config", "qc_config", "seeds", "work_dir", "results_dir", "workers"}
 PATH_KEYS = ("sim_config", "qc_config", "work_dir", "results_dir")
@@ -221,7 +222,7 @@ def _write_sim_config(base: Path, planted: dict, path: Path) -> Path:
     lines = ["[simulation]"] + [f"{k} = {toml_value(v)}" for k, v in simulation.items()]
     lines += ["", "[planted_errors]"] + [f"{k} = {toml_value(v)}" for k, v in planted.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    write_text_lf(path, "\n".join(lines) + "\n")
     return path
 
 
@@ -684,13 +685,11 @@ def run_eval(eval_config: Path) -> EvalResult:
     results_dir.mkdir(parents=True, exist_ok=True)
     stem = new_summary_stem(results_dir, config["path"].stem, started)
     summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
-    summary_md.write_text(_summary_md(cases, clean, provenance), encoding="utf-8", newline="\n")
+    write_text_lf(summary_md, _summary_md(cases, clean, provenance))
     record = {
         "cases": [{**asdict(c), "catch_rate": c.catch_rate} for c in cases],
         "clean": asdict(clean),
         "provenance": provenance,
     }
-    summary_json.write_text(
-        json.dumps(record, indent=2, allow_nan=False), encoding="utf-8", newline="\n"
-    )
+    write_text_lf(summary_json, json.dumps(record, indent=2, allow_nan=False))
     return EvalResult(cases, clean, summary_md, summary_json)

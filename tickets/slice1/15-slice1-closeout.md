@@ -8,7 +8,7 @@ for Slice 1 before the milestone (28 November 2026). Proposed by Claude after ti
 
 **Blocked by:** 14
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-23)
 
 - [x] A fresh-clone check: a new clone in a new folder, set up and run from the README
   instructions only, with every step that needed more than the README fixed in the README
@@ -17,7 +17,7 @@ for Slice 1 before the milestone (28 November 2026). Proposed by Claude after ti
   the dataset) and drops "R dependencies", because Slice 1 uses no R
 - [x] The README shows the headline eval results (Q3), with a link to
   `evals/results/`
-- [ ] The README marks Slice 1 as done (after the director approves this ticket)
+- [x] The README marks Slice 1 as done (after the director approves this ticket)
 - [x] The "Run QC, run evals" line in `CLAUDE.md` filled in (the director approves changes
   to `CLAUDE.md`)
 - [x] Eval and sensitivity output files are written with LF line endings, tested
