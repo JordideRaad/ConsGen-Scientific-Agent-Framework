@@ -18,7 +18,9 @@ import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the back
 
 from sciagent.guards import NO_SITES, TOO_FEW_SITES  # noqa: E402
 from sciagent.pairchecks import PairFlag, PairRow  # noqa: E402
+from sciagent.pca import PcaResult  # noqa: E402
 from sciagent.samplechecks import SampleFlag, SampleRow  # noqa: E402
+from sciagent.samplesheet import SampleRecord  # noqa: E402
 
 SURFACE = "#fcfcfb"
 SERIES = "#2a78d6"
@@ -172,4 +174,81 @@ def kinship_figure(
     ax.set_yticks([])
     ax.set_ylabel("pairs, spread vertically\n(no meaning)", color=TEXT_SECONDARY, fontsize=8)
     ax.set_xlabel("KING-robust kinship coefficient", color=TEXT_SECONDARY, fontsize=8)
+    return _save(fig, path)
+
+
+# Categorical colours for sampling groups, in fixed order (dataviz reference palette, light
+# mode, validated 2026-11-23). Three colours are below 3:1 contrast with the background, so
+# the same information is also in the report as a table (PC1 to PC4 per sample).
+GROUP_COLOURS = [
+    "#2a78d6",
+    "#eb6834",
+    "#1baf7a",
+    "#eda100",
+    "#e87ba4",
+    "#008300",
+    "#6250d6",
+    "#e34948",
+]
+OTHER_GROUPS = "#8b8a86"  # a 9th group and beyond share one neutral colour, never a new hue
+SEX_MARKERS = {"M": "^", "F": "o"}  # anything else (unknown, empty): a square
+UNKNOWN_SEX_MARKER = "s"
+
+
+def pca_figure(
+    pca: PcaResult,
+    rows: dict[str, SampleRecord],
+    path: Path,
+    pcs: tuple[int, int],
+    has_sex: bool,
+) -> Path:
+    """PC x against PC y: colour = sampling group, marker shape = sex (when the sheet has it).
+
+    pca: the PcaResult; rows: sample -> sheet row (sampling_group, sex); pcs: 1-based PCs;
+    has_sex: does the sheet have a sex column (shapes and their legend only then). A sex value
+    outside M and F is drawn as "sex unknown" (sheet findings report invalid values).
+    DISPLAY CHOICE (Claude, ticket 17): a 9th sampling group and beyond share one grey, named
+    in the legend as "other groups (N)"; the report's table gives every sample's group.
+    """
+    fig, (ax,) = _panels(1, f"PCA: PC{pcs[0]} against PC{pcs[1]}")
+    _style(ax)
+    groups = sorted({rows[s].sampling_group for s in pca.samples})
+    colour = {
+        g: (GROUP_COLOURS[k] if k < len(GROUP_COLOURS) else OTHER_GROUPS)
+        for k, g in enumerate(groups)
+    }
+    x, y = pca.coordinates[:, pcs[0] - 1], pca.coordinates[:, pcs[1] - 1]
+    for k, sample in enumerate(pca.samples):
+        row = rows[sample]
+        marker = SEX_MARKERS.get(row.sex, UNKNOWN_SEX_MARKER) if has_sex else "o"
+        ax.scatter([x[k]], [y[k]], s=36, marker=marker, color=colour[row.sampling_group],
+                   edgecolor=SURFACE, linewidth=1, zorder=3)  # fmt: skip
+    share = pca.variance_share
+    ax.set_xlabel(f"PC{pcs[0]} ({share[pcs[0] - 1]:.1%} of variance)", color=TEXT, fontsize=8)
+    ax.set_ylabel(f"PC{pcs[1]} ({share[pcs[1] - 1]:.1%} of variance)", color=TEXT, fontsize=8)
+    handles = [
+        plt.Line2D([], [], marker="o", linestyle="", color=colour[g], label=g)
+        for g in groups[: len(GROUP_COLOURS)]
+    ]
+    if len(groups) > len(GROUP_COLOURS):
+        extra = len(groups) - len(GROUP_COLOURS)
+        handles.append(
+            plt.Line2D(
+                [],
+                [],
+                marker="o",
+                linestyle="",
+                color=OTHER_GROUPS,
+                label=f"other groups ({extra})",
+            )
+        )
+    if has_sex:
+        present = {SEX_MARKERS.get(rows[s].sex, UNKNOWN_SEX_MARKER) for s in pca.samples}
+        handles += [
+            plt.Line2D([], [], marker=m, linestyle="", color=TEXT_SECONDARY, label=label)
+            for m, label in (("^", "male"), ("o", "female"), ("s", "sex unknown"))
+            if m in present
+        ]
+    ax.legend(handles=handles, fontsize=7, frameon=False, loc="best")
+    fig.set_size_inches(6.4, 4.8)
     return _save(fig, path)

@@ -5,9 +5,10 @@ from pathlib import Path
 
 from sciagent.chromosomes import load_chromosome_selection, select_chromosomes
 from sciagent.config import load_config, load_expected_groups
-from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure
+from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure, pca_figure
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
+from sciagent.pca import PcaResult, not_assessed, run_pca
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import ReportInputs, write_report
@@ -40,6 +41,7 @@ class QcResult:
     sample_checks: per-sample missingness, depth and heterozygosity on the retained
         sites, with flags and figures.
     pair_checks: KING kinship, concordance and pair flags on the retained sites.
+    pca: the PCA (ticket 17), or None when it was switched off for this run.
     """
 
     sample_missingness: dict[str, float]
@@ -50,6 +52,7 @@ class QcResult:
     variant_qc: VariantQcResult
     sample_checks: SampleChecksResult
     pair_checks: PairChecksResult
+    pca: PcaResult | None = None  # None when switched off (eval, sensitivity analysis)
 
 
 def dataset_name(vcf: Path) -> str:
@@ -76,10 +79,14 @@ def _new_report_path(out_dir: Path, name: str, started: str) -> Path:
     return path
 
 
-def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResult:
+def run_qc(
+    vcf: Path, sample_sheet: Path, config: Path, out_dir: Path, pca: bool = True
+) -> QcResult:
     """Run QC on a VCF and its sample sheet, using the thresholds in the config file.
 
     Inputs are only read. All output is written into `out_dir`, which is created if needed.
+    pca=False skips the PCA (descriptive, not scored): the eval and the sensitivity analysis
+    switch it off to save time (DECISION, director, 2026-11-23).
     """
     started = now()
     vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
@@ -159,6 +166,37 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             bin_edges(thresholds),
             status=pair_checks.status,
         )
+        # The PCA (ticket 17), descriptive only; uses the working VCF, so it runs here.
+        pca_result = None
+        pca_figures: dict[str, Path] = {}
+        if pca:
+            pca_result = run_pca(
+                variant_qc.plink_vcf,
+                samples=variant_qc.site_stat_samples,
+                left_out=variant_qc.left_out_of_site_statistics,
+                n_retained=variant_qc.n_retained,
+                thresholds=thresholds,
+                work_dir=work_dir,
+            )
+            rows = first_rows(sheet)
+            pca_result.groups = {s: row.sampling_group for s, row in rows.items()}
+            try:
+                if pca_result.status == "assessed":
+                    n_pcs = len(pca_result.eigenvalues)
+                    for a, b in ((1, 2), (1, 3)):
+                        if b > n_pcs:
+                            continue  # that PC does not exist (too few sites or individuals)
+                        path = out_dir / f"{stem}_pca_{a}_{b}.png"
+                        pca_figures[f"figure_pca_{a}_{b}"] = pca_figure(
+                            pca_result, rows, path, (a, b), "sex" in sheet.optional_columns
+                        )
+                    pca_result.figures = list(pca_figures.values())
+            except Exception as error:  # noqa: BLE001 (see the DECISION below)
+                # DECISION (director, 2026-11-23, after the ticket 17 review): the PCA is
+                # descriptive, so any failure in its step makes it "not assessed" with the
+                # reason, and the report of the other checks is still written.
+                pca_figures.clear()
+                not_assessed(pca_result, f"the PCA step failed ({type(error).__name__}: {error})")
     finally:
         # DECISION (director, 2026-11-21): keep PLINK 2's logs, delete the working VCFs
         # (large; they can be regenerated from the input and the config), also after an error.
@@ -180,6 +218,7 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             variant_qc=variant_qc,
             sample_checks=sample_checks,
             pair_checks=pair_checks,
+            pca=pca_result,
         ),
         report_path,
     )
@@ -195,7 +234,9 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
             "figure_heterozygosity": sample_checks.figures[0],
             "figure_depth": sample_checks.figures[1],
             "figure_kinship": pair_checks.figure,
+            **pca_figures,
         },
+        pca=pca_result.record() if pca_result else None,
     )
     return QcResult(
         sample_missingness=sample_missingness,
@@ -206,4 +247,5 @@ def run_qc(vcf: Path, sample_sheet: Path, config: Path, out_dir: Path) -> QcResu
         variant_qc=variant_qc,
         sample_checks=sample_checks,
         pair_checks=pair_checks,
+        pca=pca_result,
     )

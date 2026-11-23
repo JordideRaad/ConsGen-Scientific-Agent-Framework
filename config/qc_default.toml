@@ -22,6 +22,10 @@ min_replicate_concordance = 0.95  # T10: share of identical non-missing genotype
 extreme_kinship_median = -0.05    # T11: flag samples whose median kinship to all others is below this
 min_group_size = 5                # T12: sampling groups with fewer individuals are "too small to assess"
 min_retained_sites = 1000        # T13: fewer retained sites -> sample and pair checks "too few sites to assess" (PARAMETER, director, 2026-11-22)
+pca_ld_window = 50                # T14: LD pruning for the PCA only, window in SNPs (STANDARD method, Anderson et al. 2010; PARAMETER)
+pca_ld_step = 5                   # T14: step in SNPs
+pca_ld_max_r2 = 0.2               # T14: one site of each pair with r^2 above this is removed
+pca_min_individuals = 10          # T15: fewer individuals -> PCA not assessed (PARAMETER, director, 2026-11-23)
 
 # Optional chromosome selection (ticket 16; DECISION per dataset). Remove the '#' to use it.
 # Exact names or wildcard patterns (* any text, ? one character), case-sensitive. Include is

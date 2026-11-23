@@ -174,4 +174,4 @@ def test_the_report_does_not_say_all_checks_ran_when_too_few_sites(tmp_path, pli
     section_5 = text.split("## 5.")[1].split("## 6.")[0]
     assert "No sample was flagged" not in section_5
     assert "Not assessed: too few sites to assess (30 retained, minimum 31)." in section_5
-    assert "T1 to T13" in text
+    assert "T1 to T15" in text
