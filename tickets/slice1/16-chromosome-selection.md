@@ -10,16 +10,20 @@ director, 2026-11-23).
 
 **Status:** in-progress
 
-- [ ] An optional `[chromosomes]` table with optional `include` and `exclude` lists, checked
+- [x] An optional `[chromosomes]` table with optional `include` and `exclude` lists, checked
   like the rest of the config (lists of text); without it every chromosome is kept
-- [ ] Exact names and wildcard patterns (`*`, `?`), case-sensitive; include first, then exclude
-- [ ] Known-answer test: a dataset on 3 chromosomes, with one excluded by name and one
+- [x] Exact names and wildcard patterns (`*`, `?`), case-sensitive; include first, then exclude
+- [x] Known-answer test: a dataset on 3 chromosomes, with one excluded by name and one
   scaffold group excluded by pattern, keeps exactly the sites of the remaining chromosome
-- [ ] Planted-error test: an entry that matches no chromosome (a misspelled accession) stops
+- [x] Planted-error test: an entry that matches no chromosome (a misspelled accession) stops
   the run with an input error that names it
-- [ ] Applied before variant QC: T13 and every later count use the selected sites only
-- [ ] The report states the lists, the sites removed per chromosome or pattern, and the sites
-  left for variant QC; the QC config (with the selection) is in the provenance
-- [ ] The git hooks keep their test output in a log file (not committed), so an intermittent
+- [x] Applied before variant QC: T13 and every later count use the selected sites only
+- [x] The report states the lists, the sites removed per exclude entry (name or pattern), and
+  the sites left for variant QC; include removals in one row, pending the director (see below); the QC config (with the selection) is in the provenance
+- [x] The git hooks keep their test output in a log file (not committed), so an intermittent
   failure can be diagnosed
-- [ ] The spec, the glossary and `docs/decisions.md` match the code
+- [x] The spec, the glossary and `docs/decisions.md` match the code
+
+Open for the director (2026-11-23): (1) include removals are one row, "not in the include
+list", rather than one row per dropped chromosome; (2) a selection that leaves no site is an
+input error (ASSUMPTION, Claude).
