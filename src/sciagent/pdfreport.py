@@ -37,24 +37,36 @@ def _fonts(pdf: FPDF) -> None:
     pdf.add_font("DejaVu", "B", bold)
 
 
-def _plain(text: str) -> str:
-    """Cell or line text without Markdown markup: no backticks, escaped pipes restored."""
-    return text.replace("`", "").replace("\\|", "|")
+CODE_FENCE = re.compile(r"``\s(.+?)\s``|`([^`]+)`")  # `x`, or `` x `` around a value with `
+BOLD = re.compile(r"\*\*(.+?)\*\*")  # paired only: a lone ** in a value stays as it is
+
+
+def plain_text(text: str) -> str:
+    """Text without the report's own markup: code fences and paired bold markers removed,
+    escaped pipes restored. Backticks or stars inside a value are kept."""
+    text = CODE_FENCE.sub(lambda m: m.group(1) or m.group(2), text)
+    return BOLD.sub(r"\1", text).replace("\\|", "|")
 
 
 def _write_rich(pdf: FPDF, text: str, size: float) -> None:
-    """Write a line of text where **...** is bold (fpdf2's own markdown mode is not used:
-    it reads "--" as underline, which would mangle PLINK options such as --pca)."""
-    for k, part in enumerate(_plain(text).split("**")):
-        if part:
-            pdf.set_font("DejaVu", "B" if k % 2 else "", size)
-            pdf.write(LINE, part)
+    """Write a line of text where paired **...** is bold (fpdf2's own markdown mode is not
+    used: it reads "--" as underline, which would mangle PLINK options such as --pca)."""
+    text = CODE_FENCE.sub(lambda m: m.group(1) or m.group(2), text).replace("\\|", "|")
+    position = 0
+    for match in BOLD.finditer(text):
+        pdf.set_font("DejaVu", "", size)
+        pdf.write(LINE, text[position : match.start()])
+        pdf.set_font("DejaVu", "B", size)
+        pdf.write(LINE, match.group(1))
+        position = match.end()
+    pdf.set_font("DejaVu", "", size)
+    pdf.write(LINE, text[position:])
     pdf.ln(LINE)
 
 
 def _table(pdf: FPDF, rows: list[str]) -> None:
     """One Markdown table: the first row is the header; the separator row is skipped."""
-    cells = [[_plain(c).replace("**", "").strip() for c in CELL_SPLIT.split(r)[1:-1]] for r in rows]
+    cells = [[plain_text(c).strip() for c in CELL_SPLIT.split(r)[1:-1]] for r in rows]
     cells = [cells[0]] + cells[2:]  # leave out the |---|---| separator
     n = max(len(r) for r in cells)
     cells = [r + [""] * (n - len(r)) for r in cells]
@@ -97,17 +109,17 @@ def write_pdf(lines: list[str], path: Path, figure_dir: Path) -> Path:
             continue
         if line.startswith("# "):
             pdf.set_font("DejaVu", "B", TITLE)
-            pdf.multi_cell(0, 8, _plain(line[2:]), new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 8, plain_text(line[2:]), new_x="LMARGIN", new_y="NEXT")
         elif line.startswith("## "):
             if APPROVAL_HEADING in line:
                 pdf.add_page()  # the approval section, on a page of its own
             pdf.ln(2)
             pdf.set_font("DejaVu", "B", HEADING)
-            pdf.multi_cell(0, 7, _plain(line[3:]), new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 7, plain_text(line[3:]), new_x="LMARGIN", new_y="NEXT")
             pdf.ln(1)
         elif line.startswith("### "):
             pdf.set_font("DejaVu", "B", BODY + 1)
-            pdf.multi_cell(0, 5.5, _plain(line[4:]), new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 5.5, plain_text(line[4:]), new_x="LMARGIN", new_y="NEXT")
         elif image := IMAGE.match(line):
             figure = figure_dir / image.group(1)
             if not figure.is_file():
@@ -126,8 +138,10 @@ def write_pdf(lines: list[str], path: Path, figure_dir: Path) -> Path:
                     stripped = symbol + stripped[len(markdown_box) :]
             if stripped.startswith("- "):
                 stripped = "• " + stripped[2:]
+            pdf.set_left_margin(MARGIN + indent)  # wrapped lines keep the indent too
             pdf.set_x(MARGIN + indent)
             _write_rich(pdf, stripped, BODY)
+            pdf.set_left_margin(MARGIN)
         k += 1
     pdf.output(str(path))
     return path

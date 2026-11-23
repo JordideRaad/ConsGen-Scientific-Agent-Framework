@@ -71,6 +71,7 @@ def write_provenance(
     outputs: dict[str, Path] | None = None,
     chromosome_selection: dict | None = None,
     pca: dict | None = None,
+    pdf_error: str | None = None,
 ) -> Path:
     """Write the provenance record as JSON and return its path.
 
@@ -80,6 +81,7 @@ def write_provenance(
     outputs: result files written by the run (role -> path), recorded with checksums.
     chromosome_selection: the include and exclude lists and their counts (ticket 16).
     pca: the PCA's settings, outcome and PLINK 2 commands (ticket 17), or None when off.
+    pdf_error: why the PDF report could not be written (ticket 18), or None.
     """
     record = {
         "inputs": [
@@ -93,6 +95,7 @@ def write_provenance(
         "thresholds": thresholds,
         "chromosome_selection": chromosome_selection,
         "pca": pca,
+        "pdf_error": pdf_error,
         "software": {
             "python": platform.python_version(),
             "packages": _package_versions(),

@@ -43,7 +43,8 @@ class QcResult:
         sites, with flags and figures.
     pair_checks: KING kinship, concordance and pair flags on the retained sites.
     pca: the PCA (ticket 17), or None when it was switched off for this run.
-    pdf_path: the PDF report (ticket 18), or None when it was switched off.
+    pdf_path: the PDF report (ticket 18), or None when it was switched off or failed.
+    pdf_error: why the PDF could not be written, or None.
     """
 
     sample_missingness: dict[str, float]
@@ -56,6 +57,7 @@ class QcResult:
     pair_checks: PairChecksResult
     pca: PcaResult | None = None  # None when switched off (eval, sensitivity analysis)
     pdf_path: Path | None = None  # None when switched off (eval, sensitivity analysis)
+    pdf_error: str | None = None  # why there is no PDF, when writing it failed
 
 
 def dataset_name(vcf: Path) -> str:
@@ -70,13 +72,18 @@ def dataset_name(vcf: Path) -> str:
 def _new_report_path(out_dir: Path, name: str, started: str) -> Path:
     """A report path that does not exist yet, so an earlier run is never overwritten.
 
-    qc_<dataset>_<date>.md, then _2, _3, ... for later runs on the same day. The date comes
+    qc_<dataset>_<date>.md (and .pdf), then _2, _3, ... for later runs on the same day, so
+    no earlier report, PDF or provenance record is replaced. The date comes
     from the same UTC clock as the provenance times.
     """
     base = f"qc_{name}_{started[:10]}"
     path = out_dir / f"{base}.md"
     run = 2
-    while path.exists() or path.with_name(path.stem + ".provenance.json").exists():
+    while (
+        path.exists()
+        or path.with_suffix(".pdf").exists()
+        or path.with_name(path.stem + ".provenance.json").exists()
+    ):
         path = out_dir / f"{base}_{run}.md"
         run += 1
     return path
@@ -231,9 +238,16 @@ def run_qc(
     # made from them, so the two cannot disagree.
     lines = report_lines(report_inputs)
     report_path = write_report(lines, report_path)
-    pdf_path = None
+    pdf_path, pdf_error = None, None
     if pdf:
-        pdf_path = write_pdf(lines, report_path.with_suffix(".pdf"), figure_dir=out_dir)
+        # DECISION (director, 2026-11-23, as for the PCA): the PDF is a second view of the
+        # same report, so if it cannot be written the Markdown report and its provenance are
+        # still written, and the provenance and the command line say why there is no PDF.
+        try:
+            pdf_path = write_pdf(lines, report_path.with_suffix(".pdf"), figure_dir=out_dir)
+        except Exception as error:  # noqa: BLE001 (see the DECISION above)
+            report_path.with_suffix(".pdf").unlink(missing_ok=True)
+            pdf_error = f"{type(error).__name__}: {error}"
     outputs_extra = {}
     if pdf_path:
         outputs_extra["report_pdf"] = pdf_path
@@ -254,11 +268,13 @@ def run_qc(
             **outputs_extra,
         },
         pca=pca_result.record() if pca_result else None,
+        pdf_error=pdf_error,
     )
     return QcResult(
         sample_missingness=sample_missingness,
         report_path=report_path,
         pdf_path=pdf_path,
+        pdf_error=pdf_error,
         provenance_path=provenance_path,
         checks_not_run=list(CHECKS_NOT_RUN),
         sample_sheet=sheet_check,

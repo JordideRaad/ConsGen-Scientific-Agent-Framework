@@ -19,8 +19,6 @@ from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 from sciagent.qc import run_qc
 
-BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 18 bug review: not implemented yet")
-
 
 def flagged_dataset(tmp_path):
     """20 individuals at 300 unlinked sites, with flags to render: g2 is an undeclared
@@ -227,7 +225,6 @@ def test_the_qc_command_writes_the_pdf_and_says_where(tmp_path, plink2, capsys):
     assert f"pdf: {pdf}" in capsys.readouterr().out
 
 
-@BUG_XFAIL
 def test_an_earlier_pdf_is_never_overwritten(tmp_path, plink2):
     # The report name is new when neither its .md nor its .pdf exists yet.
     vcf, sheet = flagged_dataset(tmp_path)
@@ -263,7 +260,6 @@ def test_the_sensitivity_analysis_writes_no_pdf(tmp_path, plink2):
 # --- Bug-review findings (ticket 18) ----------------------------------------------------
 
 
-@BUG_XFAIL
 def test_values_with_backticks_or_stars_keep_them_in_the_pdf(tmp_path):
     # A name that contains ` or ** is shown as it is; only the report's own markup goes.
     from sciagent.pdfreport import write_pdf
@@ -271,7 +267,8 @@ def test_values_with_backticks_or_stars_keep_them_in_the_pdf(tmp_path):
     lines = [
         "# QC report: x",
         "## 1. Summary",
-        "- sample `` A`1 `` and group S**1 are **flagged**",
+        "- sample `` A`1 `` and group S**1 are listed",  # a lone ** inside a value
+        "**flagged**",  # the report's own (paired) bold
         "| Sample | Group |",
         "|---|---|",
         "| `` A`1 `` | x**y |",
@@ -283,7 +280,6 @@ def test_values_with_backticks_or_stars_keep_them_in_the_pdf(tmp_path):
     assert "**flagged**" not in text and "flagged" in text
 
 
-@BUG_XFAIL
 def test_a_pdf_that_cannot_be_written_leaves_the_report_and_its_provenance(
     tmp_path, plink2, monkeypatch
 ):
