@@ -29,12 +29,14 @@ packages = ["src/sciagent"]
 testpaths = ["tests"]
 # -rs lists every skipped test with its reason, so a missing tool is never hidden.
 addopts = "-rs"
-# "slow" = full-size simulations (10-30 s each). While iterating: pytest -m "not slow".
-markers = ["slow: full-size simulation tests (10-30 s each)"]
-# tskit 1.0.4 sets array shapes in a way numpy 2.5 deprecates; harmless, not our code.
+# "slow" = full-size simulations and mini evals (10 s to 2 min each, longer under load).
+# While iterating: pytest -m "not slow".
+markers = ["slow: full-size simulation tests and mini evals (10 s to 2 min each)"]
 # A test that runs longer than this fails and is named (pytest-timeout), so a hang in
-# the hooks is visible instead of silent (retro, 2026-11-23). The slowest test takes about 1 min.
+# the hooks is visible instead of silent (retro, 2026-11-23). The slowest test took
+# 2 min in a parallel full run (--durations).
 timeout = 300
+# tskit 1.0.4 sets array shapes in a way numpy 2.5 deprecates; harmless, not our code.
 filterwarnings = ["ignore:Setting the shape on a NumPy array:DeprecationWarning:tskit"]
 
 [tool.ruff]

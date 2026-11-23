@@ -2,8 +2,11 @@
 
 `Path.write_text` turns each "\\n" into "\\r\\n" on Windows unless told otherwise, so reports,
 configs and records would differ byte for byte between platforms (and their checksums with
-them). Every text file in this package is written through `write_text_lf`; a test checks
-that `Path.write_text` is used nowhere else (retro, 2026-11-23, approved by the director).
+them). Whole text files are written through `write_text_lf`; files written line by line use
+`open(..., newline="\\n")`. One exception: the sample sheet CSV keeps the csv module's CRLF
+row ending (STANDARD: RFC 4180), opened with `newline=""`. A test checks that `src/` uses
+`Path.write_text` nowhere else and opens no text file for writing without an explicit
+`newline=` (retro, 2026-11-23, approved by the director).
 """
 
 from pathlib import Path

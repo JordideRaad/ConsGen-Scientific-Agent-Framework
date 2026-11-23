@@ -1,9 +1,10 @@
 """Mechanical repository rules, checked by tests instead of by a reviewer (retro,
 2026-11-23, approved by the director).
 
-1. Text output uses LF line endings on every platform. Python's `Path.write_text` writes
-   CRLF on Windows unless told otherwise, so every text file is written through one helper,
-   `sciagent.textfiles.write_text_lf`.
+1. Text output uses LF line endings on every platform. Python writes CRLF on Windows
+   unless told otherwise, so whole files are written through one helper,
+   `sciagent.textfiles.write_text_lf`, and any text file opened for writing states its
+   `newline=` (LF; or "" for the sample sheet CSV, whose CRLF rows follow RFC 4180).
 2. Every ticket's status line uses one of the agreed values (tickets/slice1/README.md).
 """
 
@@ -27,6 +28,19 @@ def test_text_files_are_written_only_through_the_lf_helper():
     ]
     assert helper.is_file()
     assert offenders == [], "use write_text_lf instead of Path.write_text: " + ", ".join(offenders)
+
+
+OPEN_FOR_WRITING = re.compile(r"""open\([^)]*["'][wa]t?["']""")
+
+
+def test_every_text_file_opened_for_writing_states_its_line_ending():
+    offenders = [
+        f"{path.relative_to(REPO)}:{number}"
+        for path in sorted((REPO / "src").rglob("*.py"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if OPEN_FOR_WRITING.search(line) and "newline=" not in line
+    ]
+    assert offenders == [], "open(..., 'w') needs newline='\\n': " + ", ".join(offenders)
 
 
 def test_a_qc_run_writes_its_report_and_provenance_with_lf(tmp_path, plink2):
