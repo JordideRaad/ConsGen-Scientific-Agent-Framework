@@ -84,7 +84,9 @@ Never report something as working without having run it. If tests fail or someth
   - Test: `.venv/Scripts/python -m pytest`
   - Lint and format: `.venv/Scripts/ruff check . && .venv/Scripts/ruff format --check .`
   - R: 4.6.2 at `C:\Program Files\R\R-4.6.2`, on the Windows PATH (`Rscript --version`). Shells opened before PATH was changed may not see it; restart them.
-  - Run QC, run evals: _[to be filled once built]_
+  - Simulate a dataset: `.venv/Scripts/sciagent simulate --seed 1 --out data/raw/sim_seed1`
+  - Run QC: `.venv/Scripts/sciagent qc --vcf <vcf> --samples <csv> --config config/qc_default.toml --out <folder>`
+  - Run evals: `.venv/Scripts/sciagent eval --config evals/config.toml` (about 11 min); sensitivity: `.venv/Scripts/sciagent sensitivity --config evals/sensitivity.toml` (about 1 h)
 
 ## Repository map
 

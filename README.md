@@ -6,7 +6,8 @@
 
 This project focuses on designing and implementing AI-powered decision-support systems for biological management, with a particular focus on **conservation genetics, population management, kinship and breeding strategies**.
 
-**Status:** early development. The first working example (Slice 1: a genomics QC assistant) is in progress.
+**Status:** early development. The first working example (Slice 1: a genomics QC assistant) has its QC
+workflow and eval suite complete (awaiting the director's approval); its MCP server and agent come next.
 
 ---
 
@@ -50,7 +51,7 @@ A one-page reference of these concepts: [`docs/figures/ai-system-building-blocks
 
 The framework is built **from working systems outwards**: each slice must work end to end and be evaluated before shared parts are extracted into the reusable foundation.
 
-### Slice 1: Genomics QC assistant (in progress)
+### Slice 1: Genomics QC assistant (QC workflow and eval done; MCP server and agent next)
 A QC assistant for population-genomic (e.g. ddRAD/WGS) variant data.
 - Deterministic QC checks in Python and R: sample missingness, depth, heterozygosity outliers, duplicate and replicate concordance, relatedness sanity checks, sample-sheet validation
 - The tools exposed as an MCP server
@@ -99,6 +100,27 @@ provenance) are in [`evals/results/`](evals/results/README.md), with notes on th
 current run; run them with
 `sciagent eval --config evals/config.toml`.
 
+### Slice 1 results
+
+From run [`config_20261122T124834`](evals/results/config_20261122T124834.md) (approved by the
+director, 2026-11-22): 9 planted-error cases, 10 simulated datasets each, plus 10 clean
+datasets (3 sampling groups, 79 samples, 10,000 SNPs, mean depth 15).
+
+| Planted error | Catch rate |
+|---|---|
+| Undeclared duplicate | 1.00 (10/10) |
+| Sample swap between sampling groups | 1.00 (20/20 swapped samples) |
+| Sample swap within a group (control: should not be detectable) | 0.20 (4/20; all 4 through a replicate) |
+| Contamination 10% / 30% | 0.70 (7/10) / 1.00 (10/10) |
+| Low depth (mean 4 / 8) | 1.00 / 1.00 (10/10 each) |
+| Sample-sheet errors (5 types) | 1.00 (10/10 each) |
+| Paralog sites | 0.96 (1,913/2,000 sites) |
+| **Clean data: samples with a false-positive flag** | **3.8% (30 of 790)** |
+
+What these results do not show: performance on real data, or on populations with weaker
+structure between groups than the simulation. A sensitivity analysis of the thresholds is in
+[`evals/results/`](evals/results/README.md) as well.
+
 | Level | Question | Method |
 |---|---|---|
 | Computational | Does the code run correctly? | Unit tests |
@@ -123,7 +145,53 @@ The workflow uses selected skills from [mattpocock/skills](https://github.com/ma
 
 ## Getting started
 
-Full setup instructions follow when Slice 1 is complete (Python environment, R dependencies, data download).
+These steps are for Windows with Git Bash, from the repository root. Slice 1 uses Python and
+PLINK 2 only (no R).
+
+1. **Python environment** (Python 3.11 or later; 3.13 is what the project is tested with):
+
+   ```bash
+   py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e .
+   ```
+
+2. **PLINK 2:** download it and unzip it into `tools/plink2/`, so that
+   `tools/plink2/plink2.exe` exists. The exact build, download link and checksum are in
+   [`tools/README.md`](tools/README.md).
+
+3. **A dataset:** simulate one clean dataset (3 sampling groups, 79 samples, 10,000 SNPs;
+   about 15 s):
+
+   ```bash
+   .venv/Scripts/sciagent simulate --seed 1 --out data/raw/sim_seed1
+   ```
+
+4. **Run QC** (about 10 s). The report (`.md`), its figures and a provenance record
+   (`.provenance.json`) are written into the `--out` folder:
+
+   ```bash
+   .venv/Scripts/sciagent qc --vcf data/raw/sim_seed1/sim_seed1.vcf \
+     --samples data/raw/sim_seed1/sim_seed1_samples.csv \
+     --config config/qc_default.toml --out data/processed/qc_sim_seed1
+   ```
+
+5. **Run the eval** (100 datasets; about 11 minutes with 6 workers). The summary goes to
+   `evals/results/`:
+
+   ```bash
+   .venv/Scripts/sciagent eval --config evals/config.toml
+   ```
+
+The sensitivity analysis runs with
+`.venv/Scripts/sciagent sensitivity --config evals/sensitivity.toml` (about an hour).
+
+### Running QC on your own data
+
+`sciagent qc` takes a VCF (plain or gzipped) and a sample sheet (CSV with the columns `sample_id`, `individual_id` and
+`sampling_group`; see [`specs/slice1-genomics-qc.md`](specs/slice1-genomics-qc.md)). The QC runs entirely on your
+own computer: no data is sent anywhere. Thresholds are in
+[`config/qc_default.toml`](config/qc_default.toml); copy that file to change them, and do not
+edit the default. If your data are private, keep the data, the reports and the figures out of
+this repository and out of any AI service.
 
 ### Development set-up
 

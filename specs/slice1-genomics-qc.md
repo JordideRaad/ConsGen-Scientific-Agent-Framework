@@ -194,7 +194,9 @@ they come after 28 November and will be measured against this baseline (DECISION
 - A fixed workflow, not an agent (DECISION, G-Q1; README principle 2).
 - Command line: `sciagent qc --vcf --samples --config --out` and
   `sciagent eval --config` (DECISION, G-Q22). Each command is a thin wrapper around one
-  Python function (see Testing Decisions, seams).
+  Python function (see Testing Decisions, seams). Added later: `sciagent sensitivity --config`
+  (ticket 13) and `sciagent simulate --seed --out [--config]`, which writes one clean
+  simulated dataset for a first QC run (DECISION, director, 2026-11-23, ticket 15).
 - Thresholds live in a TOML config file; simulation and eval settings in their own TOML
   config files (DECISION, G-Q14, G-Q22).
 
