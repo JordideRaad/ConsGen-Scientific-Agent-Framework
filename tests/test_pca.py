@@ -1,0 +1,259 @@
+"""Ticket 17: PCA (spec: Slice 1 extension, PCA; DECISION, director, 2026-11-23).
+
+Descriptive only. PLINK 2 `--pca` (standard computation) on the retained sites after LD
+pruning (T14), on the samples in the site statistics (one per individual). Allele
+frequencies come from those samples (`--freq`, `--read-freq`). Below 50 individuals the LD
+pruning uses `--bad-ld` and the report warns (Q19); below T15 individuals, or below T13
+sites after pruning, the PCA is not assessed. Seam: run_qc (result.pca and the report).
+"""
+
+import json
+
+import numpy as np
+import pytest
+from conftest import DEFAULT_QC_CONFIG, QC_TEST_CONFIG, hwe_genotypes, write_dataset
+
+from sciagent.config import load_config
+from sciagent.errors import QcInputError
+from sciagent.qc import run_qc
+
+XFAIL = pytest.mark.xfail(strict=True, reason="ticket 17: not implemented yet")
+
+
+def unlinked_dataset(tmp_path, n_individuals, n_sites=300, seed=17):
+    """HWE genotypes, no missing calls, every site on its own chromosome: LD pruning (which
+    works within a chromosome) keeps every site, so the PCA sees all retained sites."""
+    rng = np.random.default_rng(seed)
+    genotypes = hwe_genotypes(rng, n_individuals, n_sites, 0.2, 0.8)
+    chroms = [f"c{i + 1}" for i in range(n_sites)]
+    return write_dataset(tmp_path, [("g", n_individuals)], genotypes, chroms=chroms)
+
+
+def config_with(tmp_path, **settings):
+    """The test config with the given thresholds changed."""
+    lines = []
+    for line in QC_TEST_CONFIG.read_text(encoding="utf-8").splitlines():
+        key = line.split("=")[0].strip()
+        lines.append(f"{key} = {settings[key]}" if key in settings else line)
+    path = tmp_path / "pca.toml"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+# --- T14 and T15 in the config ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("pca_ld_window", 1), ("pca_ld_step", 0), ("pca_ld_max_r2", 1.5), ("pca_min_individuals", 1)],
+)
+def test_an_impossible_pca_setting_is_refused(tmp_path, key, value):
+    with pytest.raises(QcInputError, match=key):
+        load_config(config_with(tmp_path, **{key: value}))
+
+
+def test_the_default_pca_settings_are_the_decided_values():
+    thresholds = load_config(DEFAULT_QC_CONFIG)
+    assert (thresholds["pca_ld_window"], thresholds["pca_ld_step"]) == (50, 5)
+    assert thresholds["pca_ld_max_r2"] == 0.2
+    assert thresholds["pca_min_individuals"] == 10
+
+
+# --- Known answer: PLINK 2 against an independent numpy computation ---------------------
+
+
+@XFAIL
+def test_the_pca_matches_an_independent_computation(tmp_path, plink2):
+    # Known answer: the variance-standardized relationship matrix computed with numpy,
+    # GRM = X X^T / M with X[i, j] = (g_ij - 2 p_j) / sqrt(2 p_j (1 - p_j)), p_j from the PCA
+    # samples. PLINK 2's eigenvalues, PC1 (up to sign) and variance shares must match it.
+    vcf, sheet = unlinked_dataset(tmp_path, 60)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    pca = result.pca
+    assert pca.status == "assessed" and pca.warning is None  # 60 individuals: no warning
+    assert pca.n_sites_pruned == result.variant_qc.n_retained  # unlinked: nothing pruned
+    columns = [result.variant_qc.site_stat_samples.index(s) for s in pca.samples]
+    g = result.variant_qc.retained_genotypes.astype(float)[:, columns]
+    p = g.mean(axis=1) / 2
+    x = ((g - 2 * p[:, None]) / np.sqrt(2 * p * (1 - p))[:, None]).T
+    grm = x @ x.T / x.shape[1]
+    values, vectors = np.linalg.eigh(grm)
+    values, vectors = values[::-1], vectors[:, ::-1]
+
+    k = len(pca.eigenvalues)
+    assert k == 10
+    assert np.allclose(pca.eigenvalues, values[:k], rtol=1e-3)
+    assert np.allclose(pca.variance_share, values[:k] / np.trace(grm), rtol=1e-3)
+    assert abs(np.corrcoef(pca.coordinates[:, 0], vectors[:, 0])[0, 1]) > 0.999
+
+
+# --- Small samples (Q19) and not assessed -----------------------------------------------
+
+
+@XFAIL
+def test_fewer_than_50_individuals_run_with_a_warning(tmp_path, plink2):
+    vcf, sheet = unlinked_dataset(tmp_path, 20)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.pca.status == "assessed"
+    assert "20 individuals" in result.pca.warning and "fewer than 50" in result.pca.warning
+    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    assert "**Warning:" in section and "20 individuals" in section
+
+
+@XFAIL
+def test_fewer_than_t15_individuals_are_not_assessed(tmp_path, plink2):
+    vcf, sheet = unlinked_dataset(tmp_path, 8)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.pca.status == "not assessed: 8 individuals, minimum 10 (T15)"
+    assert result.pca.figures == []
+
+
+@XFAIL
+def test_too_few_sites_after_pruning_are_not_assessed(tmp_path, plink2):
+    # Planted error: 30 sites on one chromosome, but only 5 distinct genotype patterns, each
+    # repeated 6 times (r^2 = 1 within a repeat). The checks (T13 = 25) run on 30 sites; LD
+    # pruning keeps about 5, below T13, so the PCA is not assessed.
+    rng = np.random.default_rng(171)
+    patterns = hwe_genotypes(rng, 20, 5, 0.3, 0.7)
+    genotypes = np.repeat(patterns, 6, axis=0)
+    vcf, sheet = write_dataset(tmp_path, [("g", 20)], genotypes)
+
+    result = run_qc(vcf, sheet, config_with(tmp_path, min_retained_sites=25), tmp_path / "out")
+
+    assert result.pair_checks.status == "assessed"
+    assert result.pca.status.startswith("not assessed: too few sites to assess (")
+    assert "minimum 25" in result.pca.status
+
+
+@XFAIL
+def test_a_replicate_is_left_out_and_listed(tmp_path, plink2):
+    vcf, sheet = unlinked_dataset(tmp_path, 20)
+    text = sheet.read_text(encoding="utf-8").replace("g2,g2,g,", "g2,g1,g,")  # g2: g1 again
+    sheet.write_text(text, encoding="utf-8")
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert len(result.pca.samples) == 19
+    (left_out,) = set(result.pca.left_out)
+    assert left_out in {"g1", "g2"}
+    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    assert f"`{left_out}`" in section
+
+
+# --- Report, figures, provenance, and the eval switch -----------------------------------
+
+
+@XFAIL
+def test_the_report_figures_and_provenance_show_the_pca(tmp_path, plink2):
+    vcf, sheet = unlinked_dataset(tmp_path, 60)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    text = result.report_path.read_text(encoding="utf-8")
+    section = text.split("## 7. Population structure (PCA)")[1].split("## 8.")[0]
+    assert "| PC | Eigenvalue | Share of total variance |" in section
+    assert "| Sample | Sampling group | PC1 | PC2 | PC3 | PC4 |" in section
+    assert "## 10. Needs director approval" in text
+    assert [f.name.split("_pca_")[1] for f in result.pca.figures] == ["1_2.png", "1_3.png"]
+    assert all(f.is_file() for f in result.pca.figures)
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    roles = {o["role"] for o in record["outputs"]}
+    assert {"figure_pca_1_2", "figure_pca_1_3"} <= roles
+    assert any("--pca" in c for c in record["pca"]["commands"])
+
+
+@XFAIL
+def test_the_pca_can_be_switched_off(tmp_path, plink2):
+    vcf, sheet = unlinked_dataset(tmp_path, 20)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False)
+
+    assert result.pca is None
+    assert not list((tmp_path / "out").glob("*_pca_*"))
+    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    assert "Not run: switched off for this run (eval or sensitivity analysis)." in section
+
+
+@pytest.mark.slow
+def test_the_eval_runs_without_the_pca(tmp_path, plink2):
+    from test_eval import eval_config
+
+    from sciagent.evaluate import run_eval
+
+    run_eval(eval_config(tmp_path, seeds=(1,)))
+
+    assert not list((tmp_path / "work").rglob("*_pca_*"))
+
+
+# --- Simulated data: structure and a planted swap ---------------------------------------
+
+
+def _centroids(pca, group_of, leave_out=()):
+    """The mean PC1-PC2 position of each sampling group (leaving out some samples)."""
+    points = {}
+    for sample, row in zip(pca.samples, pca.coordinates[:, :2], strict=True):
+        if sample not in leave_out:
+            points.setdefault(group_of[sample], []).append(row)
+    return {g: np.mean(rows, axis=0) for g, rows in points.items()}
+
+
+def _nearest_group(position, centroids):
+    return min(centroids, key=lambda g: np.linalg.norm(position - centroids[g]))
+
+
+def _groups(sheet_path):
+    import csv
+
+    with open(sheet_path, encoding="utf-8") as handle:
+        return {r["sample_id"]: r["sampling_group"] for r in csv.DictReader(handle)}
+
+
+@XFAIL
+@pytest.mark.slow
+def test_the_simulated_sampling_groups_form_separate_clusters(tmp_path, plink2):
+    # Known answer: 3 simulated groups (Hudson's F_ST about 0.05 to 0.10). On PC1-PC2 every
+    # sample is closer to its own group's centre than to any other group's.
+    from sciagent.simulate import simulate
+
+    sim = simulate("config/sim_default.toml", 1, tmp_path / "data")
+
+    result = run_qc(sim.vcf, sim.sample_sheet, DEFAULT_QC_CONFIG, tmp_path / "out")
+
+    group_of = _groups(sim.sample_sheet)
+    centroids = _centroids(result.pca, group_of)
+    for sample, position in zip(result.pca.samples, result.pca.coordinates[:, :2], strict=True):
+        assert _nearest_group(position, centroids) == group_of[sample], sample
+
+
+@XFAIL
+@pytest.mark.slow
+def test_a_sample_swapped_between_groups_sits_with_its_true_group(tmp_path, plink2):
+    # Planted error: a swap between groups. The swapped sample's DNA comes from another
+    # group; on PC1-PC2 it sits nearest that group's centre, not its label's.
+    from sciagent.evaluate import simulate_dataset
+
+    task = {
+        "folder": str(tmp_path / "swap"),
+        "sim_config": "config/sim_default.toml",
+        "planted": {"swap_between_groups": True},
+        "seed": 3,
+    }
+    sim = simulate_dataset(task)
+    truth = json.loads(sim.truth.read_text(encoding="utf-8"))
+    (swap,) = [e for e in truth["planted_errors"] if e["type"] == "swap between groups"]
+
+    result = run_qc(sim.vcf, sim.sample_sheet, DEFAULT_QC_CONFIG, tmp_path / "out")
+
+    group_of = _groups(sim.sample_sheet)
+    centroids = _centroids(result.pca, group_of, leave_out=swap["samples"])
+    a, b = swap["samples"]
+    for sample, dna_from in ((a, b), (b, a)):
+        if sample in result.pca.samples:
+            position = result.pca.coordinates[result.pca.samples.index(sample), :2]
+            assert _nearest_group(position, centroids) == group_of[dna_from], sample

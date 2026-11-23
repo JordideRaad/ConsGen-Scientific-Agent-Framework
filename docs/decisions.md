@@ -58,4 +58,5 @@ recorded here.
 | 2026-11-23 | A chromosome selection that leaves no site is an input error; the include removals are one report row with up to 10 chromosome names | spec: Slice 1 extension; `chromosomes.py`; `report.py` |
 | 2026-11-23 | The git hooks keep their test output in `.git/sciagent-hooks/` (last and previous run) | ticket 16; `.githooks/_common.sh` |
 | 2026-11-23 | PCA: descriptive only; PLINK 2 `--pca` on LD-pruned retained sites (T14 = 50 5 0.2), one sample per individual, relatives kept; variance share from the trace; PC1–PC2 and PC1–PC3 figures; not assessed below T13 or 3 samples | spec: Slice 1 extension, Thresholds; ticket 17 |
+| 2026-11-23 | PCA below 50 individuals (Q19, option B): frequencies from the PCA samples, LD pruning with `--bad-ld`, a warning in the report; not assessed below T15 = 10 individuals (PARAMETER) | spec: Slice 1 extension, Thresholds; ticket 17 |
 | 2026-11-23 | PDF report with fpdf2, from the same content as the Markdown, on every QC run, off in the eval and sensitivity analysis | spec: Slice 1 extension; ticket 18 |

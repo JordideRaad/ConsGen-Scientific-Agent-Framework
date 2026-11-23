@@ -275,6 +275,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T12 | Minimum sampling group size for HWE and heterozygosity checks, in individuals (replicates count once) | 5 | ASSUMPTION for the value; counting individuals is a DECISION (director, 2026-11-21) |
 | T13 | Minimum retained sites for the sample and pair checks; below it they report "too few sites to assess" and raise no flags (ticket 14) | 1,000, one value for all checks, counted over the whole dataset | PARAMETER (DECISION, director, 2026-11-22); counting over the whole dataset is an ASSUMPTION; a data-based value (thinning clean datasets) is planned |
 | T14 | LD pruning for the PCA only (PLINK 2 `--indep-pairwise`): window, step, r² | 50 SNPs, step 5, r² > 0.2 | STANDARD for the method (Anderson et al. 2010: `--indep-pairwise 50 5 0.2`, "typically taken as r2 > 0.2"; PLINK 2 `--pca` help); PARAMETER for the values (DECISION, director, 2026-11-23; Slice 1 extension) |
+| T15 | Minimum individuals for the PCA (one sample per individual) | 10 | PARAMETER (DECISION, director, 2026-11-23, Q19). Reason: sampling noise alone gives an expected r² of about 1/n between unlinked sites (Hudson 1985, via "Estimating linkage disequilibrium from genotypes under Hardy-Weinberg equilibrium", PMC7045472); at 10 individuals that floor nears T14's 0.2 (ASSUMPTION) |
 
 The cited sources were verified on 2026-11-23: each reference was read and checked for
 the value it recommends. Quotes and the copies read are in `docs/threshold-sources.md`; the
@@ -466,13 +467,22 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
 - Samples: those in the site statistics (T6), one per individual (of a set of replicates,
   the one with the lowest missingness). Relatives are kept; the report notes that close
   relatives can pull a PC. Left-out samples are listed by name and are not projected.
-- Output: up to 10 PCs (at most the number of samples minus 1). Per PC its eigenvalue and
+- Output: up to 10 PCs (at most the number of individuals minus 1). Per PC its eigenvalue and
   its share of the total variance, computed in code as the eigenvalue divided by the trace
   of PLINK 2's relationship matrix. Figures PC1 vs PC2 and PC1 vs PC3, colour by sampling
   group, marker shape by sex when the sheet has a `sex` column. A table of PC1 to PC4 per
   sample.
-- Not assessed (as in ticket 14): when fewer than T13 sites remain after LD pruning, or
-  fewer than 3 samples, the PCA is not run and the report says why.
+- Sample size (DECISION, director, 2026-11-23, Q19, option B with two safeguards). PLINK 2
+  refuses LD pruning and the PCA with fewer than 50 samples (tested: it stops with "less
+  than 50 samples to estimate from" and advises a reference panel). So:
+  - allele frequencies always come from the PCA samples themselves (PLINK 2 `--freq`, then
+    `--read-freq`); with 50 or more these are the frequencies PLINK 2 would compute itself;
+  - with fewer than 50 individuals, LD pruning runs with PLINK 2's `--bad-ld`, and the report
+    shows a prominent warning with the number of individuals: frequencies and r² are poorly
+    estimated, so the PCs are less certain (ASSUMPTION);
+  - with fewer than T15 individuals (10), the PCA is not assessed.
+- Not assessed (as in ticket 14): when fewer than T15 individuals, or fewer than T13 sites
+  remain after LD pruning, the PCA is not run and the report says why.
 - Tests: known answer on a tiny dataset (PLINK 2's PC1 and eigenvalues equal an independent
   numpy computation on the variance-standardized genotype matrix, up to sign); known answer
   on simulated data (the 3 sampling groups form separate clusters on PC1 and PC2); planted

@@ -28,6 +28,10 @@ THRESHOLD_TYPES = {
     "extreme_kinship_median": float,  # T11
     "min_group_size": int,  # T12
     "min_retained_sites": int,  # T13
+    "pca_ld_window": int,  # T14 (PCA only)
+    "pca_ld_step": int,  # T14
+    "pca_ld_max_r2": float,  # T14
+    "pca_min_individuals": int,  # T15
 }
 
 # The T-number of each threshold in the spec's threshold table, used in reports.
@@ -49,6 +53,10 @@ THRESHOLD_LABELS = {
     "extreme_kinship_median": "T11",
     "min_group_size": "T12",
     "min_retained_sites": "T13",
+    "pca_ld_window": "T14 window",
+    "pca_ld_step": "T14 step",
+    "pca_ld_max_r2": "T14 r²",
+    "pca_min_individuals": "T15",
 }
 
 # The range of values each threshold can possibly take (not a recommended range): a value
@@ -72,6 +80,10 @@ THRESHOLD_RANGES = {
     "extreme_kinship_median": (-1, 0.5),  # KING-robust kinship can be negative
     "min_group_size": (1, None),  # a number of individuals (replicates count once)
     "min_retained_sites": (1, None),  # a number of sites
+    "pca_ld_window": (2, None),  # SNPs; a window holds at least one pair
+    "pca_ld_step": (1, None),  # SNPs
+    "pca_ld_max_r2": (0, 1),  # an r² is between 0 and 1
+    "pca_min_individuals": (2, None),  # a PCA needs at least 2 individuals for 1 PC
 }
 
 

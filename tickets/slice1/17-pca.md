@@ -8,7 +8,7 @@ descriptive and raises no flags. Spec: Slice 1 extension, PCA (DECISION, directo
 
 **Blocked by:** 16
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] LD pruning for the PCA only with T14 (PLINK 2 `--indep-pairwise 50 5 0.2`), added to the
   QC config and checked like the other thresholds; the report gives the sites kept
