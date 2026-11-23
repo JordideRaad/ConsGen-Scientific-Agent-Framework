@@ -188,10 +188,7 @@ def test_the_eval_writes_no_pdf(tmp_path, plink2):
 
 # --- Review findings (ticket 18) --------------------------------------------------------
 
-REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 18 review: not implemented yet")
 
-
-@REVIEW_XFAIL
 def test_the_qc_command_writes_the_pdf_and_says_where(tmp_path, plink2, capsys):
     from sciagent.cli import main
 

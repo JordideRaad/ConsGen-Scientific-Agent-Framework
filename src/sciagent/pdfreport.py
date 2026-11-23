@@ -3,11 +3,13 @@
 DECISION (director, 2026-11-23): the PDF is made from the same report content as the
 Markdown report, so the two cannot disagree. `write_pdf` takes the report's Markdown lines
 (from report.report_lines) and renders the small Markdown subset the report uses: the title
-(#), section headings (##), paragraphs with **bold**, bullets (- ) and checkboxes (- [ ]),
-tables (|...|) and figures (![...](file)). Layout: A4 portrait, every table in full with page
-breaks inside long tables (the header row repeats), figures at page width, and the last
-section (the approval) on a page of its own. Library: fpdf2 (LGPL-3.0, used as a library;
-approved by the director, 2026-11-23). Font: DejaVu Sans from matplotlib, for Unicode text.
+(#), headings (## and ###), paragraphs with **bold**, bullets (- ) and checkboxes (- [ ]),
+tables (|...|) and figures (![...](file)). Inline-code backticks and bold inside table cells
+are shown as plain text: the words are the same, only the styling differs. Layout: A4
+portrait, every table in full with page breaks inside long tables (the header row repeats),
+figures at page width, and the approval section on a page of its own. Library: fpdf2
+(LGPL-3.0, used as a library; approved by the director, 2026-11-23). Font: DejaVu Sans from
+matplotlib, for Unicode text.
 """
 
 import re
@@ -23,7 +25,8 @@ LINE = 4.6  # mm per line of body text
 TABLE_LINE = 3.4  # mm per line in a table cell
 CELL_SPLIT = re.compile(r"(?<!\\)\|")  # a "|" that is not escaped as "\|"
 IMAGE = re.compile(r"^!\[[^\]]*\]\(([^)]+)\)$")
-CHECKBOXES = {"- [ ] ": "☐ ", "- [x] ": "☒ "}
+CHECKBOXES = {"- [ ] ": "☐ ", "- [x] ": "☒ ", "- [X] ": "☒ "}
+APPROVAL_HEADING = "Needs director approval"  # this section goes on a page of its own
 
 
 def _fonts(pdf: FPDF) -> None:
@@ -81,7 +84,6 @@ def write_pdf(lines: list[str], path: Path, figure_dir: Path) -> Path:
     pdf.set_auto_page_break(auto=True, margin=MARGIN)
     _fonts(pdf)
     pdf.add_page()
-    last_heading = max((k for k, line in enumerate(lines) if line.startswith("## ")), default=-1)
 
     k = 0
     while k < len(lines):
@@ -97,14 +99,22 @@ def write_pdf(lines: list[str], path: Path, figure_dir: Path) -> Path:
             pdf.set_font("DejaVu", "B", TITLE)
             pdf.multi_cell(0, 8, _plain(line[2:]), new_x="LMARGIN", new_y="NEXT")
         elif line.startswith("## "):
-            if k == last_heading:
+            if APPROVAL_HEADING in line:
                 pdf.add_page()  # the approval section, on a page of its own
             pdf.ln(2)
             pdf.set_font("DejaVu", "B", HEADING)
             pdf.multi_cell(0, 7, _plain(line[3:]), new_x="LMARGIN", new_y="NEXT")
             pdf.ln(1)
-        elif IMAGE.match(line):
-            pdf.image(str(Path(figure_dir) / IMAGE.match(line).group(1)), w=pdf.epw)
+        elif line.startswith("### "):
+            pdf.set_font("DejaVu", "B", BODY + 1)
+            pdf.multi_cell(0, 5.5, _plain(line[4:]), new_x="LMARGIN", new_y="NEXT")
+        elif image := IMAGE.match(line):
+            figure = figure_dir / image.group(1)
+            if not figure.is_file():
+                raise FileNotFoundError(
+                    f"PDF report: figure {figure} (from line: {line}) not found"
+                )
+            pdf.image(str(figure), w=pdf.epw)
             pdf.ln(2)
         elif line.strip() == "":
             pdf.ln(1.5)
@@ -120,4 +130,4 @@ def write_pdf(lines: list[str], path: Path, figure_dir: Path) -> Path:
             _write_rich(pdf, stripped, BODY)
         k += 1
     pdf.output(str(path))
-    return Path(path)
+    return path

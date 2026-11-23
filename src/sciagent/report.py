@@ -604,7 +604,7 @@ def report_lines(r: ReportInputs) -> list[str]:
     return lines
 
 
-def write_report(r: ReportInputs, path: Path) -> Path:
-    """Write the report to `path` and return the path."""
-    write_text_lf(path, "\n".join(report_lines(r)))
+def write_report(lines: list[str], path: Path) -> Path:
+    """Write the report's Markdown lines (from report_lines) to `path`; return the path."""
+    write_text_lf(path, "\n".join(lines))
     return path

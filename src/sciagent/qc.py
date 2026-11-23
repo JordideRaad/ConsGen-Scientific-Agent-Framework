@@ -94,8 +94,7 @@ def run_qc(
 
     Inputs are only read. All output is written into `out_dir`, which is created if needed.
     pca=False skips the PCA and pdf=False the PDF report (neither is scored): the eval and
-    the sensitivity analysis
-    switch it off to save time (DECISION, director, 2026-11-23).
+    the sensitivity analysis switch both off to save time (DECISION, director, 2026-11-23).
     """
     started = now()
     vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
@@ -228,13 +227,16 @@ def run_qc(
         pair_checks=pair_checks,
         pca=pca_result,
     )
-    report_path = write_report(report_inputs, report_path)
-    # The PDF report (ticket 18): the same report lines, rendered as a PDF.
+    # The report lines are built once: the Markdown and the PDF report (ticket 18) are both
+    # made from them, so the two cannot disagree.
+    lines = report_lines(report_inputs)
+    report_path = write_report(lines, report_path)
     pdf_path = None
     if pdf:
-        pdf_path = write_pdf(
-            report_lines(report_inputs), report_path.with_suffix(".pdf"), figure_dir=out_dir
-        )
+        pdf_path = write_pdf(lines, report_path.with_suffix(".pdf"), figure_dir=out_dir)
+    outputs_extra = {}
+    if pdf_path:
+        outputs_extra["report_pdf"] = pdf_path
     provenance_path = write_provenance(
         report_path.with_name(report_path.stem + ".provenance.json"),
         inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
@@ -244,12 +246,12 @@ def run_qc(
         chromosome_selection=chromosome_selection.record(),
         outputs={
             "report_markdown": report_path,
-            **({"report_pdf": pdf_path} if pdf_path else {}),
             "filtered_vcf": variant_qc.filtered_vcf,
             "figure_heterozygosity": sample_checks.figures[0],
             "figure_depth": sample_checks.figures[1],
             "figure_kinship": pair_checks.figure,
             **pca_figures,
+            **outputs_extra,
         },
         pca=pca_result.record() if pca_result else None,
     )
