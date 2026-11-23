@@ -19,6 +19,8 @@ from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 from sciagent.qc import run_qc
 
+BUG_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 18 bug review: not implemented yet")
+
 
 def flagged_dataset(tmp_path):
     """20 individuals at 300 unlinked sites, with flags to render: g2 is an undeclared
@@ -39,9 +41,13 @@ def pdf_pages(path):
 
 
 def _plain(text):
-    """Markdown text without markup and without any whitespace."""
-    text = text.replace("\\|", "|").replace("**", "").replace("`", "")
-    return re.sub(r"\s+", "", text)
+    """Markdown text without the report's own markup and without any whitespace. The
+    markup is written out here, independently of the renderer: a code fence (`x`, or
+    `` x `` for a value that contains a backtick), paired bold (**x**), escaped pipes."""
+    text = re.sub(r"``\s(.+?)\s``", r"\1", text)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    return re.sub(r"\s+", "", text.replace("\\|", "|"))
 
 
 def _expected(line):
@@ -50,9 +56,8 @@ def _expected(line):
     if not line.strip() or line.startswith("![") or set(line) <= set("|-: "):
         return None
     if line.startswith("|"):
-        # A row by its first cell and the start of its second (a long cell wraps).
-        cells = re.split(r"(?<!\\)\|", line)[1:-1]
-        return _plain(cells[0]) + (_plain(cells[1])[:8] if len(cells) > 1 else "")
+        # Every cell of the row, each by its start (a long cell wraps onto more lines).
+        return [_plain(c)[:8] for c in re.split(r"(?<!\\)\|", line)[1:-1] if _plain(c)]
     text = line.lstrip("#").strip()
     for prefix in ("- [ ] ", "- [x] ", "- "):
         if text.startswith(prefix):
@@ -60,22 +65,29 @@ def _expected(line):
     return _plain(text)[:30]  # the start of a line: the rest may wrap anywhere
 
 
+WINDOW = 600  # characters: the next line starts soon after the previous one in the PDF text
+
+
 def missing_from_pdf(markdown, pdf_text):
     """The Markdown lines (headings, paragraphs, bullets, checkboxes, table rows) that the
-    PDF text does not contain in the same order. Each line is searched for after the place
-    where the line before it was found, so a dropped line, or sections in another order,
-    are caught even when the same words appear elsewhere in the report."""
+    PDF text does not contain in the same order. Each line (each cell of a row) is searched
+    for shortly after the place where the one before it was found: lines follow each other
+    in the PDF text, and only a wrapped cell puts some text in between. So a dropped line,
+    or sections in another order, are caught even when the same words appear elsewhere."""
     flat = re.sub(r"\s+", "", pdf_text.replace("•", "").replace("☐", "").replace("☒", ""))
     missing, position = [], 0
     for line in markdown.splitlines():
         wanted = _expected(line)
         if not wanted:
             continue
-        found = flat.find(wanted, position)
-        if found < 0:
-            missing.append(line)
-        else:
-            position = found + len(wanted)
+        start = position
+        for part in [wanted] if isinstance(wanted, str) else wanted:
+            found = flat.find(part, position, position + WINDOW + len(part))
+            if found < 0:
+                missing.append(line)
+                position = start
+                break
+            position = found + len(part)
     return missing
 
 
@@ -135,7 +147,8 @@ def test_a_dropped_flag_row_is_caught_by_the_check(tmp_path, plink2):
     vcf, sheet = flagged_dataset(tmp_path)
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
     markdown = result.report_path.read_text(encoding="utf-8")
-    flag_row = next(line for line in markdown.splitlines() if line.startswith("| g3"))
+    flags = markdown.split("## 5. Sample flags")[1].split("## 6.")[0]
+    flag_row = next(line for line in flags.splitlines() if line.startswith("| g3"))
     lines = [line for line in markdown.splitlines() if line != flag_row]
 
     broken = write_pdf(lines, tmp_path / "broken.pdf", figure_dir=result.report_path.parent)
@@ -214,11 +227,13 @@ def test_the_qc_command_writes_the_pdf_and_says_where(tmp_path, plink2, capsys):
     assert f"pdf: {pdf}" in capsys.readouterr().out
 
 
+@BUG_XFAIL
 def test_an_earlier_pdf_is_never_overwritten(tmp_path, plink2):
     # The report name is new when neither its .md nor its .pdf exists yet.
     vcf, sheet = flagged_dataset(tmp_path)
     first = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
     first.report_path.unlink()  # only the PDF of the first run is left
+    first.provenance_path.unlink()
 
     second = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
 
@@ -243,3 +258,49 @@ def test_the_sensitivity_analysis_writes_no_pdf(tmp_path, plink2):
     run_sensitivity(sensitivity_config(tmp_path, [("min_maf", 0.04)]))
 
     assert not list((tmp_path / "sens_work").rglob("*.pdf"))
+
+
+# --- Bug-review findings (ticket 18) ----------------------------------------------------
+
+
+@BUG_XFAIL
+def test_values_with_backticks_or_stars_keep_them_in_the_pdf(tmp_path):
+    # A name that contains ` or ** is shown as it is; only the report's own markup goes.
+    from sciagent.pdfreport import write_pdf
+
+    lines = [
+        "# QC report: x",
+        "## 1. Summary",
+        "- sample `` A`1 `` and group S**1 are **flagged**",
+        "| Sample | Group |",
+        "|---|---|",
+        "| `` A`1 `` | x**y |",
+    ]
+
+    text = "\n".join(pdf_pages(write_pdf(lines, tmp_path / "x.pdf", figure_dir=tmp_path)))
+
+    assert "A`1" in text and "S**1" in text and "x**y" in text
+    assert "**flagged**" not in text and "flagged" in text
+
+
+@BUG_XFAIL
+def test_a_pdf_that_cannot_be_written_leaves_the_report_and_its_provenance(
+    tmp_path, plink2, monkeypatch
+):
+    # Planted error: the PDF step fails. The Markdown report and its provenance record are
+    # still written, and the provenance says why there is no PDF.
+    import sciagent.qc
+
+    def broken(*args, **kwargs):
+        raise ValueError("planted PDF failure")
+
+    monkeypatch.setattr(sciagent.qc, "write_pdf", broken)
+    vcf, sheet = flagged_dataset(tmp_path)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.pdf_path is None
+    assert result.report_path.is_file() and result.provenance_path.is_file()
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    assert "planted PDF failure" in record["pdf_error"]
+    assert "planted PDF failure" in result.pdf_error
