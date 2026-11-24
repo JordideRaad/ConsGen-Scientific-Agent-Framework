@@ -182,3 +182,85 @@ def test_a_sample_without_heterozygous_calls_makes_its_pairs_not_assessed(tmp_pa
     assert not [f for f in result.pair_checks.flags if f.sample_a == "g5" and not f.sample_b]
     text = section(result.report_path.read_text(encoding="utf-8"), 7)
     assert "19 pairs could not be estimated" in text and "`g5`" in text
+
+
+# --- Review findings (ticket 19) --------------------------------------------------------
+
+REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 19 review: not implemented yet")
+
+
+def _row(sample, group, obs_het):
+    from sciagent.samplechecks import SampleRow
+
+    return SampleRow(sample, group, 0.0, 10.0, 0.0, "assessed", obs_het)
+
+
+@REVIEW_XFAIL
+@pytest.mark.parametrize(
+    ("a_het", "b_het", "expected"),
+    [(0.2, 0.3, "a"), (0.3, 0.2, "b"), (float("nan"), 0.3, "b"), (0.3, float("nan"), "a"),
+     (None, 0.3, "b"), (float("nan"), None, None)],
+)  # fmt: skip
+def test_the_less_heterozygous_sample_does_not_depend_on_the_order(a_het, b_het, expected):
+    # Missing (None) or undefined (NaN) H_O never wins, whichever sample comes first.
+    from sciagent.samplechecks import less_heterozygous
+
+    a, b = _row("a", "g", a_het), _row("b", "g", b_het)
+
+    low = less_heterozygous(a, b)
+
+    assert (low.sample if low else None) == expected
+    assert less_heterozygous(b, a) is low
+
+
+@REVIEW_XFAIL
+@pytest.mark.parametrize(
+    ("group_a", "group_b", "expected"),
+    [("g1", "g1", "yes"), ("g1", "g2", "no"), ("", "", "unknown"), ("g1", "", "unknown")],
+)
+def test_a_pair_without_a_sampling_group_is_neither_within_nor_across(group_a, group_b, expected):
+    from sciagent.samplechecks import same_group
+
+    assert same_group(_row("a", group_a, 0.2), _row("b", group_b, 0.2)) == expected
+
+
+@REVIEW_XFAIL
+def test_only_negative_pairs_are_listed_as_most_negative(tmp_path, plink2):
+    # Known answer: 20 copies of one genotype: every pair has kinship 0.5, none is negative.
+    rng = np.random.default_rng(193)
+    one = hwe_genotypes(rng, 1, 300, 0.2, 0.8)
+    vcf, sheet = unlinked(tmp_path, np.repeat(one, 20, axis=1))
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    text = section(result.report_path.read_text(encoding="utf-8"), 7)
+    assert "No pair has a negative KING-robust kinship." in text
+    assert "| Sample A | Sample B | KING-robust |" not in text
+
+
+@REVIEW_XFAIL
+def test_the_diagnostic_says_how_many_of_the_most_negative_pairs_are_across_groups(
+    tmp_path, plink2
+):
+    from test_simulate import _small_config
+
+    from sciagent.simulate import simulate
+
+    sim = simulate(_small_config(tmp_path), 1, tmp_path / "data")
+
+    result = run_qc(sim.vcf, sim.sample_sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    text = section(result.report_path.read_text(encoding="utf-8"), 7)
+    assert "10 of the 10 most negative pairs are across sampling groups." in text
+
+
+@REVIEW_XFAIL
+def test_unestimated_pairs_are_counted_by_their_own_cause(tmp_path, plink2):
+    vcf, sheet = with_dropout(tmp_path, kept=0)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    text = section(result.report_path.read_text(encoding="utf-8"), 7)
+    assert "19 with KING-robust -inf" in text and "0 without a value" in text
+    assert "Samples without any heterozygous call: `g5`." in text
+    assert "the between-family estimator is used for all pairs" in text  # PLINK 2's documentation
