@@ -32,6 +32,8 @@ THRESHOLD_TYPES = {
     "pca_ld_step": int,  # T14
     "pca_ld_max_r2": float,  # T14
     "pca_min_individuals": int,  # T15
+    "het_flag_min_depth": int,  # T16
+    "min_shared_sites": int,  # T17
 }
 
 # The T-number of each threshold in the spec's threshold table, used in reports.
@@ -57,6 +59,8 @@ THRESHOLD_LABELS = {
     "pca_ld_step": "T14 step",
     "pca_ld_max_r2": "T14 r²",
     "pca_min_individuals": "T15",
+    "het_flag_min_depth": "T16",
+    "min_shared_sites": "T17",
 }
 
 # The range of values each threshold can possibly take (not a recommended range): a value
@@ -84,6 +88,8 @@ THRESHOLD_RANGES = {
     "pca_ld_step": (1, None),  # SNPs
     "pca_ld_max_r2": (0, 1),  # an r² is between 0 and 1
     "pca_min_individuals": (4, None),  # PC1 to PC3 are drawn, so at least 4 individuals
+    "het_flag_min_depth": (1, None),  # a read depth
+    "min_shared_sites": (1, None),  # a number of sites
 }
 
 

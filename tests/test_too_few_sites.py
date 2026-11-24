@@ -42,7 +42,7 @@ def test_the_test_config_differs_from_the_default_only_in_t13():
     differing = {
         k for k in default["thresholds"] if default["thresholds"][k] != test["thresholds"][k]
     }
-    assert differing == {"min_retained_sites"}
+    assert differing == {"min_retained_sites", "min_shared_sites"}  # T13 and T17
 
 
 def _rotate_missing(genotypes, sites):

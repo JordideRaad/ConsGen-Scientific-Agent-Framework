@@ -141,7 +141,10 @@ def test_close_relatives_within_a_group_are_listed_not_flagged(tmp_path, plink2)
 
     result = run(tmp_path, vcf, sheet)
 
-    listed = {(p.sample_a, p.sample_b) for p in result.pair_checks.listed}
+    # First- and second-degree pairs; third-degree pairs within a group are listed too since
+    # ticket 20 (Q9), and unrelated founders can fall in that bin by chance.
+    close = ("first degree", "second degree")
+    listed = {(p.sample_a, p.sample_b) for p in result.pair_checks.listed if p.degree in close}
     assert listed == {("g1", "g21"), ("g2", "g21")}
     assert result.pair_checks.flags == []
 
@@ -275,7 +278,10 @@ def test_close_relatives_of_a_sample_without_a_group_are_listed(tmp_path, plink2
 
     result = run(tmp_path, vcf, sheet)
 
-    listed = {(p.sample_a, p.sample_b) for p in result.pair_checks.listed}
+    # First- and second-degree pairs; third-degree pairs within a group are listed too since
+    # ticket 20 (Q9), and unrelated founders can fall in that bin by chance.
+    close = ("first degree", "second degree")
+    listed = {(p.sample_a, p.sample_b) for p in result.pair_checks.listed if p.degree in close}
     assert listed == {("g1", "g21"), ("g2", "g21")}
 
 

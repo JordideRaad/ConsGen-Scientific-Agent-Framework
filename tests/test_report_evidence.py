@@ -46,7 +46,6 @@ def report(result):
 # --- T16 and T17 -----------------------------------------------------------------------
 
 
-@XFAIL
 def test_t16_and_t17_are_in_the_default_config_with_the_decided_values():
     from conftest import DEFAULT_QC_CONFIG
 
@@ -98,14 +97,17 @@ def with_dropout(tmp_path):
     return unlinked(tmp_path, genotypes)
 
 
-@XFAIL
 def test_the_t11_flag_names_low_heterozygosity_first_and_shows_h_o_and_f_hom(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path)
 
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False, pdf=False)
 
-    (flag,) = [f for f in result.pair_checks.flags if f.check == "extreme kinship pattern"]
-    assert flag.sample_a == "g5"
+    # g5's flag (other samples can be flagged by chance near the threshold: ticket 24).
+    (flag,) = [
+        f
+        for f in result.pair_checks.flags
+        if f.check == "extreme kinship pattern" and f.sample_a == "g5"
+    ]
     evidence = flag.evidence
     assert evidence.index("low heterozygosity") < evidence.index("another population")
     assert "chance" in evidence and "contamination" not in evidence
@@ -174,7 +176,6 @@ def test_a_pair_with_too_few_shared_sites_is_not_assessed_and_counts_are_shown(t
 # --- Q9: third-degree pairs within a group --------------------------------------------------
 
 
-@XFAIL
 def test_a_third_degree_pair_within_a_group_is_listed(tmp_path, plink2):
     # Known answer: g2 copies g1 at 15% of the sites, so its KING-robust kinship is about
     # 0.075 (third degree); it is listed with the lower H_O, not flagged.
@@ -268,7 +269,6 @@ def test_a_small_group_gets_a_low_power_note_for_heterozygote_excess(tmp_path, p
     assert "low power" in section(text, 4)
 
 
-@XFAIL
 def test_the_default_config_describes_t11_as_within_the_group():
     from conftest import DEFAULT_QC_CONFIG
 

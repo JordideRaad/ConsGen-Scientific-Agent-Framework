@@ -180,6 +180,7 @@ def run_qc(
             site_stat_samples=variant_qc.site_stat_samples,
             thresholds=thresholds,
             work_dir=work_dir,
+            sample_stats={r.sample: (r.obs_het, r.het_f) for r in sample_checks.rows},
         )
         pair_checks.figure = kinship_figure(
             pair_checks.pairs,

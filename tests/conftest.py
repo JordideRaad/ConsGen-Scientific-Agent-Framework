@@ -23,6 +23,7 @@ def _write_test_config() -> Path:
     need them assessed. test_too_few_sites checks that T13 is the only difference."""
     text = DEFAULT_QC_CONFIG.read_text(encoding="utf-8")
     text = text.replace("min_retained_sites = 1000", "min_retained_sites = 1")
+    text = text.replace("min_shared_sites = 1000", "min_shared_sites = 1")
     folder = Path(tempfile.mkdtemp(prefix="sciagent_tests_"))
     atexit.register(shutil.rmtree, folder, ignore_errors=True)  # removed when tests end
     path = folder / "qc_test.toml"
