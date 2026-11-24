@@ -6,6 +6,7 @@ the details with provenance (`.json`: configs with checksums, software versions,
 | Run | What it is |
 |---|---|
 | [`config_20261122T124834`](config_20261122T124834.md) | **Current.** Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Notes below. |
+| [`t11_rule_20261124T185920`](t11_rule_20261124T185920.md) | Ticket 24: the T11 rule comparison (absolute against relative, k = 2, 3, 4), git commit `56ac4b9`, clean tree. Awaiting director decision. Notes at the end of this file. |
 | [`config_20261122T110027`](config_20261122T110027.md) | Ticket 05 tracer run (undeclared duplicate only). Kept for history. |
 | [`sensitivity_20261122T192709`](sensitivity_20261122T192709.md) | **Current sensitivity run.** Ticket 14 re-run with the too-few-sites guard (T13 = 1,000), git commit `a2424a3`, clean tree. Same variants and datasets as ticket 13. Awaiting director approval. Notes at the end of this file. |
 | [`sensitivity_20261122T151308`](sensitivity_20261122T151308.md) | Ticket 13: sensitivity analysis (T1, T4, T5, T8, T11 halved and doubled; T8 floor), git commit `fec7f71`, clean tree. Approved by the director, 2026-11-22. Notes at the end of this file. |
@@ -179,3 +180,68 @@ so the two runs score the same data in the same way. **Checked.**
 - The ranking orders thresholds by their single largest change, so a collapse (T1 = 10)
   ranks first. Since ticket 14 that collapse shows as "not assessed", not as artefactual
   flags. Read the per-threshold tables, not only the ranking.
+
+## Notes on the T11 rule comparison (ticket 24)
+
+Run: [`t11_rule_20261124T185920`](t11_rule_20261124T185920.md) (details and provenance in the
+`.json`), `sciagent sensitivity --config evals/t11_rule.toml`, git commit `56ac4b9`, clean
+tree; 100 simulated datasets (the eval's 10 seeds), 400 QC runs, 2026-11-24 18:59 to 19:31
+UTC. Baseline: the absolute rule (T11 = -0.05, T18 = 0). Variants: the relative rule at
+k = 2, 3 and 4 (T18). The commits after it (`b9bd3de`: refactoring and report wording) do not
+change which samples are flagged (the tests are unchanged and pass).
+
+These are measurements. **The choice of rule is the director's; T11 stays as it is until then.**
+
+### Swaps and other planted errors (from the `.md` summary)
+
+| Row | Absolute | k = 2 | k = 3 | k = 4 |
+|---|---|---|---|---|
+| Swap between groups (linked) | 1.00 | 1.00 | 1.00 | 0.86 |
+| Swap between groups (unlinked) | 1.00 | 1.00 | 1.00 | 0.85 |
+| False-positive share (all checks) | 0.04 | 0.07 | 0.03 | 0.02 |
+| Clean samples flagged (of 790) | 30 | 58 | 26 | 18 |
+
+Every other row (duplicates, contamination, low depth, sheet errors, paralogs, the within-group
+control) is the same under every rule.
+
+### False positives of the extreme kinship pattern itself
+
+Counted with `evals/results/t11_clean_flags.py` from the `.json` (flags on the 790 clean
+samples whose check is "extreme kinship pattern"; samples per simulated group):
+
+| Rule | Extreme kinship pattern flags | Per group | Other flags |
+|---|---|---|---|
+| Absolute (T11 = -0.05) | 20 | group1 9, group2 3, group3 8 | 14 |
+| Relative, k = 2 | 49 | group1 15, group2 15, group3 19 | 14 |
+| Relative, k = 3 | 16 | group1 4, group2 4, group3 8 | 14 |
+| Relative, k = 4 | 8 | group1 3, group3 5 | 14 |
+
+### What this shows, and what it cannot
+
+- **On this simulation, k = 3 matches the absolute rule on every swap and has slightly fewer
+  false positives** (16 against 20 extreme-kinship flags on 790 clean samples). k = 2 doubles
+  the false positives; k = 4 misses about 15% of the swaps between groups. **Checked** (the
+  tables above).
+- **The simulation does not contain the problem the ticket is about.** The simulated groups
+  mate at random within themselves, so their median kinships sit near 0 and the absolute rule
+  is not shifted. The director's own data had one group where 13 of 14 samples were flagged
+  (grilling Q2, Q16): a group whose baseline is shifted down as a whole, for example by
+  substructure. The known-answer test
+  `tests/test_t11_relative.py::test_a_shifted_group_the_absolute_rule_flags_all_the_relative_rule_only_the_outlier`
+  builds such a group (two subpopulations in one sampling group, median kinships -0.065 to
+  -0.129, plus one sample from a third population at about -0.33): the absolute rule flags all
+  21 samples, the relative rule at k = 3 only the outlier. **Checked** (the test passes).
+  That real groups behave like this test is an **ASSUMPTION**.
+- **What the relative rule gives up:** it compares each sample with its own group, so it
+  cannot see a group that is shifted as a whole, for example a sampling group that is
+  entirely mislabelled or mostly contaminated. The other checks (PCA, relatives across groups,
+  heterozygosity) still apply. It also needs a spread: a group whose medians have no spread is
+  not assessed. **ASSUMPTION** (reasoning, not measured).
+- Limits of the measurement: one simulation design (3 groups, 25 individuals, F_ST about 0.05
+  to 0.10, random mating within groups), 10 seeds; no group with substructure was simulated.
+
+### For the director
+
+- Choose the rule: keep the absolute T11 (-0.05); switch to the relative rule (T18 = 3 measured
+  here as equal on swaps and slightly better on false positives); or first add a simulated
+  group with substructure to the eval, to measure the case the ticket is about.
