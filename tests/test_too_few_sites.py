@@ -32,7 +32,7 @@ def clean_dataset(tmp_path, n_sites):
     return write_dataset(tmp_path, [("g", 20)], hwe_genotypes(rng, 20, n_sites, 0.3, 0.7))
 
 
-def test_the_test_config_differs_from_the_default_only_in_t13():
+def test_the_test_config_differs_from_the_default_only_in_t13_and_t17():
     with DEFAULT_QC_CONFIG.open("rb") as handle:
         default = tomllib.load(handle)
     with QC_TEST_CONFIG.open("rb") as handle:
@@ -42,7 +42,7 @@ def test_the_test_config_differs_from_the_default_only_in_t13():
     differing = {
         k for k in default["thresholds"] if default["thresholds"][k] != test["thresholds"][k]
     }
-    assert differing == {"min_retained_sites"}
+    assert differing == {"min_retained_sites", "min_shared_sites"}  # T13 and T17
 
 
 def _rotate_missing(genotypes, sites):

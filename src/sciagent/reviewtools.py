@@ -30,7 +30,7 @@ from sciagent.errors import QcInputError, ToolNotFoundError, ToolRunError
 from sciagent.plink import find_plink2, plink2_version, plink_number, read_plink_table, run_plink2
 from sciagent.provenance import sha256
 from sciagent.samplesheet import first_rows, read_sample_sheet
-from sciagent.vcf import VcfData, read_vcf
+from sciagent.vcf import VcfData, read_vcf, write_gt_vcf
 
 MISSING = -1  # a missing genotype, as in the VCF reader
 GROUP_FILE = re.compile(r"het_group(\d+)_freq\.afreq$")
@@ -168,25 +168,12 @@ def _site_ids(afreq: Path, data: VcfData) -> list[str]:
     return [row["ID"] for row in rows]
 
 
-def _write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) -> None:
-    """A GT-only VCF of the given ALT counts, with the report's PLINK 2 site IDs."""
-    code = {MISSING: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
-    header = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(data.samples)
-    with open(path, "w", encoding="utf-8", newline="\n") as out:
-        out.write('##fileformat=VCFv4.2\n##FORMAT=<ID=GT,Number=1,Type=String,Description="GT">\n')
-        out.write(header + "\n")
-        for i in range(len(data.pos)):
-            cells = "\t".join(code[int(c)] for c in counts[i])
-            site = f"{data.chrom[i]}\t{data.pos[i]}\t{ids[i]}\t{data.ref[i]}\t{data.alt[i]}"
-            out.write(f"{site}\t.\t.\t.\tGT\t{cells}\n")
-
-
 def _f_hom(folder: ReportFolder, data: VcfData, counts: np.ndarray, temp: Path, tag: str) -> dict:
     """F_HOM per sample with PLINK 2 --het, against each group's report frequencies."""
     values: dict[str, float] = {}
     for k, (samples, afreq) in enumerate(_report_groups(folder), start=1):
         vcf = temp / f"{tag}_group{k}.vcf"
-        _write_gt_vcf(vcf, data, counts, _site_ids(afreq, data))
+        write_gt_vcf(vcf, data, counts, _site_ids(afreq, data))
         prefix = temp / f"{tag}_het{k}"
         run_plink2(
             ["--vcf", str(vcf), "--allow-extra-chr", "--keep", str(samples),

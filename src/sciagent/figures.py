@@ -159,7 +159,7 @@ def kinship_figure(
     fig, axes = _panels(1, "KING-robust kinship of every pair of samples, with degree bins (T9)")
     ax = axes[0]
     fig.set_size_inches(9.0, 3.6)
-    values = [p for p in pairs if math.isfinite(p.kinship)]
+    values = [p for p in pairs if math.isfinite(p.kinship) and p.degree != "not assessed"]
     if not values:
         _message(ax, status.capitalize() if status != "assessed" else "No kinship values")
         return _save(fig, path)
@@ -276,7 +276,7 @@ def kinship_heterozygosity_figure(pairs: list[PairRow], rows: list[SampleRow], p
     }
     for p in pairs:
         a, b = by_sample.get(p.sample_a), by_sample.get(p.sample_b)
-        if a is None or b is None or not math.isfinite(p.kinship):
+        if a is None or b is None or not math.isfinite(p.kinship) or p.degree == "not assessed":
             continue
         low = less_heterozygous(a, b)
         if low is None:

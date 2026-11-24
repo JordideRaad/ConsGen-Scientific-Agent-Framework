@@ -14,7 +14,7 @@ import numpy as np
 from sciagent.guards import too_few_sites
 from sciagent.plink import plink_number, read_plink_table, run_plink2, write_keep_file
 from sciagent.samplesheet import SampleRecord
-from sciagent.vcf import MISSING
+from sciagent.vcf import MISSING, read_vcf, write_gt_vcf
 
 # STANDARD: the scaled median absolute deviation (MAD x 1.4826) equals the standard deviation
 # for normally distributed data, so "median +/- 3 scaled MAD" is the robust version of the
@@ -52,6 +52,9 @@ class SampleRow:
     obs_het: observed heterozygosity H_O (glossary): the share of the sample's called retained
         sites that are heterozygous; not compared with any group (ticket 19). None when the
         checks could not run, NaN when the sample has no called site.
+    het_f_strict: F_HOM against the same group frequencies, with genotypes below T16 (a
+        stricter depth) set to missing; computed when a heterozygosity flag was raised. If it
+        barely changes, the signal is not a depth artefact (DECISION, director, 2026-11-24).
     """
 
     sample: str
@@ -61,6 +64,7 @@ class SampleRow:
     het_f: float | None
     het_status: str
     obs_het: float | None = None
+    het_f_strict: float | None = None  # F_HOM at T16, for heterozygosity flags (ticket 20)
 
 
 @dataclass
@@ -80,6 +84,7 @@ class SampleChecksResult:
     groups_too_small: list[str]
     groups_no_spread: list[str] = field(default_factory=list)
     figures: list[Path] = field(default_factory=list)
+    group_ranges: dict[str, tuple[float, float]] = field(default_factory=dict)
 
 
 def _missingness(plink_vcf: Path, work_dir: Path) -> dict[str, float]:
@@ -129,8 +134,35 @@ def _group_f(
     return {r["IID"]: plink_number(r["F"]) for r in read_plink_table(prefix.with_suffix(".het"))}
 
 
+def _strict_f(plink_vcf: Path, n_groups: int, min_dp: int, work_dir: Path) -> dict[str, float]:
+    """F_HOM with genotypes below min_dp (T16) set to missing, against each group's own
+    allele frequencies from the main run (the same samples, the same frequency files)."""
+    data = read_vcf(plink_vcf)
+    counts = np.where(data.genotypes[:, :, 0] < 0, -1, data.genotypes.sum(axis=2))
+    counts = np.where(data.depths >= min_dp, counts, -1)
+    strict_vcf = work_dir / "het_strict.vcf"
+    write_gt_vcf(strict_vcf, data, counts, data.ids)
+    values: dict[str, float] = {}
+    for k in range(1, n_groups + 1):
+        prefix = work_dir / f"het_strict_group{k}"
+        run_plink2(
+            ["--vcf", str(strict_vcf), "--allow-extra-chr",
+             "--keep", str(work_dir / f"het_group{k}_all.txt"),
+             "--read-freq", str(work_dir / f"het_group{k}_freq.afreq"), "--het"],
+            prefix,
+        )  # fmt: skip
+        for row in read_plink_table(prefix.with_suffix(".het")):
+            values[row["IID"]] = plink_number(row["F"])
+    return values
+
+
 def _outlier_flags(
-    f_values: dict[str, float], pool: list[str], mads: float, group: str, floor: float = 0.0
+    f_values: dict[str, float],
+    pool: list[str],
+    mads: float,
+    group: str,
+    floor: float = 0.0,
+    ranges: dict[str, tuple[float, float]] | None = None,
 ) -> list[SampleFlag] | None:
     """Flag F values outside median +/- mads x scaled MAD of the pool (T8).
 
@@ -149,6 +181,8 @@ def _outlier_flags(
     if spread == 0:
         return None
     low, high = median - mads * spread, median + mads * spread
+    if ranges is not None:
+        ranges[group] = (low, high)  # shown in the report (ticket 20)
     floor_note = f" (floor {floor:g} used)" if spread > scaled_mad else ""
     flags = []
     for sample, f in f_values.items():
@@ -254,6 +288,7 @@ def run_sample_checks(
     too_small = sorted(g for g in members if g not in large_enough)
 
     f_value: dict[str, float] = {}
+    ranges: dict[str, tuple[float, float]] = {}
     flags: list[SampleFlag] = []
     assessed, no_spread = [], []
     for k, group in enumerate(large_enough, start=1):
@@ -267,6 +302,7 @@ def run_sample_checks(
             thresholds["het_outlier_mads"],
             group,
             floor=thresholds["het_outlier_min_scaled_mad"],
+            ranges=ranges,
         )
         if group_flags is None:
             no_spread.append(group)
@@ -287,6 +323,10 @@ def run_sample_checks(
                 )
             )
 
+    strict: dict[str, float] = {}
+    if any(f.check == HETEROZYGOSITY_CHECK for f in flags):
+        strict = _strict_f(plink_vcf, len(large_enough), thresholds["het_flag_min_depth"], work_dir)
+
     status_of_group = {g: ASSESSED for g in assessed} | {g: NO_SPREAD for g in no_spread}
     status_of_group |= {g: TOO_SMALL for g in too_small}
     table = []
@@ -302,8 +342,11 @@ def run_sample_checks(
                 f,
                 status,
                 obs_het.get(sample),
+                strict.get(sample) if f is not None else None,
             )
         )
     order = {s: i for i, s in enumerate(samples)}
     flags.sort(key=lambda flag: (order[flag.sample], flag.check))
-    return SampleChecksResult(table, flags, assessed, too_small, no_spread)
+    result = SampleChecksResult(table, flags, assessed, too_small, no_spread)
+    result.group_ranges = ranges
+    return result
