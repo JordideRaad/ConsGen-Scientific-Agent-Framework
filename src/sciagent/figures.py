@@ -252,3 +252,47 @@ def pca_figure(
     ax.legend(handles=handles, fontsize=7, frameon=False, loc="best")
     fig.set_size_inches(6.4, 4.8)
     return _save(fig, path)
+
+
+WITHIN, ACROSS = "#2a78d6", "#eb6834"  # categorical slots 1 and 2 (validated palette)
+
+
+def kinship_heterozygosity_figure(pairs: list[PairRow], rows: list[SampleRow], path: Path) -> Path:
+    """KING-robust kinship of every pair against the lower observed heterozygosity (H_O) of
+    its two samples, coloured by within or across sampling groups (ticket 19). A small H_O
+    is a small denominator in KING-robust, so pairs that are very negative because of it
+    sit on the left; pairs across differentiated groups sit low at any H_O."""
+    by_sample = {row.sample: row for row in rows}
+    fig, (ax,) = _panels(1, "KING-robust kinship against the lower observed heterozygosity")
+    _style(ax)
+    for label, colour, same in (
+        ("within a sampling group", WITHIN, True),
+        ("across groups", ACROSS, False),
+    ):
+        x, y = [], []
+        for p in pairs:
+            a, b = by_sample.get(p.sample_a), by_sample.get(p.sample_b)
+            if a is None or b is None or not math.isfinite(p.kinship):
+                continue
+            low = (
+                min(h for h in (a.obs_het, b.obs_het) if h is not None)
+                if (a.obs_het is not None or b.obs_het is not None)
+                else None
+            )
+            if low is None or not math.isfinite(low) or (a.group == b.group) != same:
+                continue
+            x.append(low)
+            y.append(p.kinship)
+        if x:
+            ax.scatter(
+                x, y, s=14, color=colour, edgecolor=SURFACE, linewidth=0.5, label=label, zorder=3
+            )
+    ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
+    ax.set_xlabel("lower observed heterozygosity (H_O) of the pair", color=TEXT, fontsize=8)
+    ax.set_ylabel("KING-robust kinship", color=TEXT, fontsize=8)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(fontsize=7, frameon=False, loc="best")
+    else:
+        _message(ax, "no pair with a kinship and an observed heterozygosity")
+    fig.set_size_inches(6.4, 4.4)
+    return _save(fig, path)

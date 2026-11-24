@@ -49,6 +49,9 @@ class SampleRow:
     het_f: F_HOM (glossary), PLINK 2's method-of-moments F, against the allele
         frequencies of the sample's own sampling group. Negative = more heterozygous than
         expected, positive = less. None when the check could not run (see het_status).
+    obs_het: observed heterozygosity H_O (glossary): the share of the sample's called retained
+        sites that are heterozygous; not compared with any group (ticket 19). None when the
+        checks could not run, NaN when the sample has no called site.
     """
 
     sample: str
@@ -57,6 +60,7 @@ class SampleRow:
     mean_depth: float
     het_f: float | None
     het_status: str
+    obs_het: float | None = None
 
 
 @dataclass
@@ -168,6 +172,18 @@ def _outlier_flags(
     return flags
 
 
+def _observed_heterozygosity(genotypes: np.ndarray | None, samples: list[str]) -> dict:
+    """H_O per sample: heterozygous calls / called sites, over the retained sites (ticket 19).
+    Empty when no genotypes are given."""
+    if genotypes is None:
+        return {}
+    called = (genotypes >= 0).sum(axis=0)
+    heterozygous = (genotypes == 1).sum(axis=0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        share = np.where(called > 0, heterozygous / np.maximum(called, 1), np.nan)
+    return {s: float(share[k]) for k, s in enumerate(samples)}
+
+
 def run_sample_checks(
     plink_vcf: Path,
     depths: np.ndarray,
@@ -176,11 +192,14 @@ def run_sample_checks(
     site_stat_samples: list[str],
     thresholds: dict[str, float | int],
     work_dir: Path,
+    genotypes: np.ndarray | None = None,
 ) -> SampleChecksResult:
     """Run the sample checks on the retained sites.
 
     plink_vcf: the retained sites, masked genotypes (variant QC's working copy).
     depths: raw DP of the retained sites (sites x samples, -1 = no DP); samples: VCF order.
+    genotypes: the retained sites' masked genotypes as ALT allele counts (sites x samples,
+        -1 = missing), for the observed heterozygosity H_O (ticket 19).
     rows: sample_id -> its first sample-sheet row.
     site_stat_samples: the samples used for site statistics (one per individual); their
         group's allele frequencies are the reference for F.
@@ -197,6 +216,7 @@ def run_sample_checks(
 
     missingness = _missingness(plink_vcf, work_dir)
     mean_depth = _mean_depth(depths, samples)
+    obs_het = _observed_heterozygosity(genotypes, samples)
 
     # Sampling groups: all samples of the group, and its site-statistic samples.
     members: dict[str, list[str]] = {}
@@ -253,7 +273,15 @@ def run_sample_checks(
         status = status_of_group.get(group_of[sample], NO_GROUP)
         f = f_value.get(sample) if status in (ASSESSED, NO_SPREAD) else None
         table.append(
-            SampleRow(sample, group_of[sample], missingness[sample], mean_depth[sample], f, status)
+            SampleRow(
+                sample,
+                group_of[sample],
+                missingness[sample],
+                mean_depth[sample],
+                f,
+                status,
+                obs_het.get(sample),
+            )
         )
     order = {s: i for i, s in enumerate(samples)}
     flags.sort(key=lambda flag: (order[flag.sample], flag.check))

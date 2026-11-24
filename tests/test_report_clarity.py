@@ -17,8 +17,6 @@ from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 from sciagent.qc import run_qc
 
-XFAIL = pytest.mark.xfail(strict=True, reason="ticket 19: not implemented yet")
-
 
 def unlinked(tmp_path, genotypes, groups=(("g", 20),)):
     """A dataset with every site on its own chromosome (no LD between sites)."""
@@ -26,13 +24,15 @@ def unlinked(tmp_path, genotypes, groups=(("g", 20),)):
     return write_dataset(tmp_path, list(groups), genotypes, chroms=chroms)
 
 
-def with_dropout(tmp_path):
-    """20 individuals at 300 sites; g5's heterozygous calls are all called homozygous
-    (simulated allelic dropout), so g5 has H_O = 0 and is less heterozygous than its group."""
+def with_dropout(tmp_path, kept=0.15):
+    """20 individuals at 300 sites; g5 keeps only the share `kept` of its heterozygous calls,
+    the rest are called homozygous (simulated allelic dropout), so g5 has a low H_O and is
+    less heterozygous than its group. kept=0: total dropout, H_O = 0."""
     rng = np.random.default_rng(19)
     genotypes = hwe_genotypes(rng, 20, 300, 0.2, 0.8)
     hets = np.flatnonzero(genotypes[:, 4] == 1)
-    genotypes[hets, 4] = np.where(np.arange(len(hets)) % 2 == 0, 0, 2)
+    lost = hets[int(round(kept * len(hets))) :]
+    genotypes[lost, 4] = np.where(np.arange(len(lost)) % 2 == 0, 0, 2)
     return unlinked(tmp_path, genotypes)
 
 
@@ -44,7 +44,6 @@ def section(text, number):
 # --- 1. Order ------------------------------------------------------------------------------
 
 
-@XFAIL
 def test_the_pca_comes_before_the_relatedness_section(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path)
 
@@ -57,7 +56,6 @@ def test_the_pca_comes_before_the_relatedness_section(tmp_path, plink2):
 # --- 2. Heterozygosity flags explained ----------------------------------------------------
 
 
-@XFAIL
 def test_a_heterozygosity_flag_comes_with_its_possible_causes(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path)
 
@@ -86,7 +84,6 @@ def test_without_heterozygosity_flags_no_causes_are_listed(tmp_path, plink2):
 # --- 3. Observed heterozygosity and negative kinship --------------------------------------
 
 
-@XFAIL
 def test_observed_heterozygosity_is_the_share_of_called_sites_that_are_heterozygous(
     tmp_path, plink2
 ):
@@ -105,7 +102,6 @@ def test_observed_heterozygosity_is_the_share_of_called_sites_that_are_heterozyg
     assert g1.obs_het == pytest.approx(30 / 250)
 
 
-@XFAIL
 def test_the_relatedness_section_explains_negative_kinship(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path)
 
@@ -117,10 +113,9 @@ def test_the_relatedness_section_explains_negative_kinship(tmp_path, plink2):
     assert "few heterozygous calls" in text
 
 
-@XFAIL
 def test_dropout_puts_a_sample_in_the_most_negative_pairs_with_its_high_f_hom(tmp_path, plink2):
-    # Planted error: g5 has no heterozygous call left (allelic dropout). Its pairs are the
-    # most negative, and the table names it as the less heterozygous sample, H_O 0.000.
+    # Planted error: g5 lost 85% of its heterozygous calls (allelic dropout). Its pairs are
+    # the most negative, and the table names it as the less heterozygous sample.
     vcf, sheet = with_dropout(tmp_path)
 
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
@@ -135,12 +130,13 @@ def test_dropout_puts_a_sample_in_the_most_negative_pairs_with_its_high_f_hom(tm
     assert len(rows) == 10
     cells = rows[0].split("|")
     assert "g5" in (cells[1].strip(" `"), cells[2].strip(" `"))
-    assert cells[5].strip(" `") == "g5" and cells[6].strip() == "0.000"
+    (g5_row,) = [r for r in result.sample_checks.rows if r.sample == "g5"]
+    assert cells[5].strip(" `") == "g5" and cells[6].strip() == f"{g5_row.obs_het:.3f}"
+    assert all("g5" in row for row in rows)  # every one of the 10 involves g5
     (g5,) = [r for r in result.sample_checks.rows if r.sample == "g5"]
     assert g5.het_f == max(r.het_f for r in result.sample_checks.rows)  # the highest F_HOM
 
 
-@XFAIL
 def test_across_group_pairs_are_the_most_negative_in_a_structured_simulation(tmp_path, plink2):
     # Known answer: 3 simulated sampling groups; every one of the 10 most negative pairs is
     # across groups, and the table says so.
@@ -158,7 +154,6 @@ def test_across_group_pairs_are_the_most_negative_in_a_structured_simulation(tmp
     assert all(row.split("|")[4].strip() == "no" for row in rows)
 
 
-@XFAIL
 def test_a_figure_shows_kinship_against_the_lower_observed_heterozygosity(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path)
 
@@ -169,3 +164,20 @@ def test_a_figure_shows_kinship_against_the_lower_observed_heterozygosity(tmp_pa
     assert f"]({figures[0].name})" in section(result.report_path.read_text(encoding="utf-8"), 7)
     record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
     assert "figure_kinship_heterozygosity" in {o["role"] for o in record["outputs"]}
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 19: not implemented yet")
+def test_a_sample_without_heterozygous_calls_makes_its_pairs_not_assessed(tmp_path, plink2):
+    # Planted error: total dropout. KING-robust divides by the heterozygous calls of the
+    # less heterozygous sample, so with none it is not a number (PLINK 2 gives -inf). Such a
+    # pair is "not assessed", never "unrelated", and the report names the sample.
+    vcf, sheet = with_dropout(tmp_path, kept=0)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    g5_pairs = [p for p in result.pair_checks.pairs if "g5" in (p.sample_a, p.sample_b)]
+    assert len(g5_pairs) == 19
+    assert {p.degree for p in g5_pairs} == {"not assessed"}
+    assert result.pair_checks.degree_counts["not assessed"] == 19
+    text = section(result.report_path.read_text(encoding="utf-8"), 7)
+    assert "19 pairs could not be estimated" in text and "`g5`" in text

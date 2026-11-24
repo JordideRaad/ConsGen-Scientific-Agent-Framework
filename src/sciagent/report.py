@@ -336,7 +336,85 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             "",
         ]
     lines += [f"![{figure.stem}]({figure.name})" for figure in s.figures]
+    if any("heterozygosity" in f.check for f in s.flags):
+        lines += [""] + HETEROZYGOSITY_CAUSES
     return lines
+
+
+# Candidate explanations of a heterozygosity flag, with the report columns that help tell
+# them apart (ticket 19; DECISION, director, 2026-11-24, to list them; the causes themselves
+# are ASSUMPTIONS, not a diagnosis).
+HETEROZYGOSITY_CAUSES = [
+    "**Possible causes of a heterozygosity flag (ASSUMPTION: candidate explanations, not a "
+    "diagnosis).** F_HOM is a QC measure relative to the sample's own sampling group: it is "
+    "not F_PED and not an inbreeding estimate.",
+    "",
+    "- Less heterozygous than its sampling group (high F_HOM):",
+    "  - inbreeding (offspring of related parents);",
+    "  - low depth or allelic dropout, so heterozygotes are called homozygous (check mean "
+    "depth and missingness);",
+    "  - degraded DNA (check missingness);",
+    "  - a founder from a less diverse source population;",
+    "  - in a ZW or XY species, the sex chromosomes, when they were not excluded (check sex "
+    "and the chromosome selection in section 4).",
+    "- More heterozygous than its sampling group (low F_HOM):",
+    "  - contamination: a mixture of two samples' DNA;",
+    "  - a hybrid or admixed individual (parents from different source populations);",
+    "  - paralogs left after filtering;",
+    "  - a batch or library with higher depth (check mean depth and batch).",
+]
+
+
+def _negative_kinship(r: ReportInputs) -> list[str]:
+    """Why KING-robust can be strongly negative, and the 10 most negative pairs (ticket 19)."""
+    rows = {row.sample: row for row in r.sample_checks.rows}
+    pairs = sorted(
+        (p for p in r.pair_checks.pairs if math.isfinite(p.kinship)), key=lambda p: p.kinship
+    )[:MOST_NEGATIVE_PAIRS]
+    lines = [
+        "**Negative kinship.** KING-robust is not a probability and is not bounded at 0. "
+        "Between families PLINK 2 uses the estimator of Manichaikul et al. 2010 (Eq. 11): "
+        "(N_Aa,Aa - 2 N_AA,aa) / (2 N_Aa(i)) + 1/2 - (N_Aa(i) + N_Aa(j)) / (4 N_Aa(i)), where "
+        "N_Aa,Aa counts the sites where both samples are heterozygous, N_AA,aa the sites where "
+        "they are opposite homozygotes, and N_Aa(i) the heterozygous calls of the less "
+        "heterozygous sample i. It assumes both samples come from one homogeneous population. "
+        "So two things make it strongly negative, down to -1 and beyond: many opposite "
+        "homozygotes, when the samples come from differentiated groups (Manichaikul et al. "
+        '2010: "an extreme negative value indicates the pair of individuals is drawn from two '
+        'distinct populations"); and a sample with few heterozygous calls, which makes the '
+        "denominator small (inbreeding, low depth or allelic dropout, or sex chromosomes in a "
+        'ZW or XY species). A negative value does not mean "less than unrelated".',
+        "",
+        f"The {len(pairs)} most negative pairs, with the less heterozygous sample (lower "
+        "observed heterozygosity H_O, glossary) and its sample checks from section 5. Nothing "
+        "here is a flag.",
+        "",
+        "| Sample A | Sample B | KING-robust | Same sampling group | Less heterozygous sample "
+        "| H_O | F_HOM | Missingness | Mean depth |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for p in pairs:
+        a, b = rows[p.sample_a], rows[p.sample_b]
+        low = min((a, b), key=lambda s: math.inf if s.obs_het is None else s.obs_het)
+        same = "yes" if a.group == b.group else "no"
+        lines.append(
+            f"| {_code(p.sample_a)} | {_code(p.sample_b)} | {p.kinship:.3f} | {same} | "
+            f"{_code(low.sample)} | {_number(low.obs_het)} | {_number(low.het_f)} | "
+            f"{_number(low.missingness)} | {_number(low.mean_depth, 1)} |"
+        )
+    figure = r.pair_checks.heterozygosity_figure
+    if figure:
+        lines += [
+            "",
+            "Figure: every pair, its KING-robust kinship against the lower H_O of its two "
+            "samples; colour = within or across sampling groups.",
+            "",
+            f"![{figure.stem}]({figure.name})",
+        ]
+    return lines
+
+
+MOST_NEGATIVE_PAIRS = 10  # a display choice, not a threshold (DECISION, director, 2026-11-24)
 
 
 def _relatedness(r: ReportInputs) -> list[str]:
@@ -425,7 +503,7 @@ def _relatedness(r: ReportInputs) -> list[str]:
             "",
             f"![{p.figure.stem}]({p.figure.name})",
         ]
-    return lines
+    return lines + [""] + _negative_kinship(r)
 
 
 def _choices(r: ReportInputs) -> list[str]:
@@ -588,8 +666,8 @@ SECTIONS = [
     ("3. Sample-sheet validation", _sample_sheet),
     ("4. Variant QC", _variant_qc),
     ("5. Sample flags", _sample_flags),
-    ("6. Relatedness", _relatedness),
-    ("7. Population structure (PCA)", _pca),
+    ("6. Population structure (PCA)", _pca),  # before relatedness (director, 2026-11-24)
+    ("7. Relatedness", _relatedness),
     ("8. Analytical choices", _choices),
     ("9. Limitations", _limitations),
     ("10. Needs director approval", _approval),

@@ -170,7 +170,7 @@ def test_report_section_6_figure_and_provenance(tmp_path, plink2):
     result = run(tmp_path, vcf, sheet)
 
     text = result.report_path.read_text(encoding="utf-8")
-    section = text.split("## 6. Relatedness")[1].split("## 7.")[0]
+    section = text.split("## 7. Relatedness")[1].split("## 8.")[0]
     assert "not yet implemented" not in section.lower()
     assert "g1" in section and "g21" in section and "first degree" in section
     figure = result.pair_checks.figure
@@ -353,5 +353,5 @@ def test_report_explains_the_kinship_figure_y_axis(tmp_path, plink2):
 
     result = run(tmp_path, vcf, sheet)
 
-    section = result.report_path.read_text(encoding="utf-8").split("## 6. Relatedness")[1]
-    assert "spread vertically" in section.split("## 7.")[0]
+    section = result.report_path.read_text(encoding="utf-8").split("## 7. Relatedness")[1]
+    assert "spread vertically" in section.split("## 8.")[0]

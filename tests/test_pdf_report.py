@@ -73,19 +73,25 @@ def missing_from_pdf(markdown, pdf_text):
     in the PDF text, and only a wrapped cell puts some text in between. So a dropped line,
     or sections in another order, are caught even when the same words appear elsewhere."""
     flat = re.sub(r"\s+", "", pdf_text.replace("•", "").replace("☐", "").replace("☒", ""))
-    missing, position = [], 0
+    missing, position, previous_length = [], 0, 0
     for line in markdown.splitlines():
         wanted = _expected(line)
         if not wanted:
             continue
         start = position
+        # The previous line may be a long paragraph of which only the start was matched:
+        # its remaining text comes before this line.
+        reach = WINDOW + previous_length
         for part in [wanted] if isinstance(wanted, str) else wanted:
-            found = flat.find(part, position, position + WINDOW + len(part))
+            found = flat.find(part, position, position + reach + len(part))
+            reach = WINDOW
             if found < 0:
                 missing.append(line)
                 position = start
                 break
             position = found + len(part)
+        else:
+            previous_length = len(_plain(line))
     return missing
 
 

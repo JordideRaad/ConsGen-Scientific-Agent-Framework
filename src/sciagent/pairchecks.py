@@ -100,6 +100,7 @@ class PairChecksResult:
     degree_counts: dict[str, int]
     status: str = "assessed"
     figure: Path | None = None
+    heterozygosity_figure: Path | None = None  # kinship against the lower H_O (ticket 19)
     median_kinship: dict[str, float] = field(default_factory=dict)
     kinship_pattern_too_small: list[str] = field(default_factory=list)
     not_in_a_group: list[str] = field(default_factory=list)
