@@ -163,3 +163,13 @@ Entry format:
 **Definition:** The share of a sample's called sites, among the retained sites, at which its genotype is heterozygous. A description of one sample, not compared with any group.
 **Not to be confused with:** F_HOM (excess homozygosity relative to the sample's own sampling group); expected heterozygosity (from allele frequencies).
 **Source:** STANDARD (a direct count). In this project: DECISION (director, 2026-11-24). Approved by the director, 2026-11-24.
+
+### Projected sample (PCA)
+**Definition:** A sample placed onto PCA axes computed without it, using the PCs' allele weights (PLINK 2 `--score`). Used for relatives left out of the unrelated set.
+**Not to be confused with:** a sample in the PCA, which shapes the axes.
+**Source:** DECISION (director, 2026-11-24; ticket 23). Approved by the director, 2026-11-24.
+
+### Shared sites (of a pair)
+**Definition:** The retained sites where both samples of a pair have a genotype call. KING-robust kinship and concordance rest on them (T17).
+**Not to be confused with:** retained sites (the sites kept by variant QC, T13), of which the shared sites are a subset.
+**Source:** DECISION (director, 2026-11-24; ticket 20). Approved by the director, 2026-11-24.

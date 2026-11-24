@@ -1,0 +1,34 @@
+# 23: PCA with relatives kept and on unrelated individuals, side by side
+
+**What to build:** the report shows two PCAs next to each other: the current one (every
+individual, relatives kept) and one computed on unrelated individuals with the relatives
+projected onto its axes. Both reviews of 2026-11-24 found that families drive PC2 to PC4;
+the unrelated PCA shows structure without them, and the side-by-side view shows the
+difference (DECISION, director, 2026-11-24, grilling Q6, Q7, Q12 to Q15).
+
+**Blocked by:** 20
+
+**Status:** ready-for-agent
+
+- [ ] The unrelated set (Q14): no pair with KING-robust >= 0.0884 (first or second degree)
+  within the set; from each related cluster the sample with the lowest missingness is kept
+  (ties: first in the VCF); the others are projected
+- [ ] The unrelated PCA: PLINK 2 `--pca allele-wts` on the unrelated set (same LD pruning,
+  frequencies, T15, T13 and `--bad-ld` rules as the current PCA); every other sample projected
+  with PLINK 2 `--score` (glossary: Projected sample)
+- [ ] If the unrelated set has fewer than T15 individuals, only the unrelated panel is "not
+  assessed"; the current PCA is still shown
+- [ ] Figures (Q12): PC1-PC2 and PC1-PC3, each with two panels side by side, "All individuals
+  (relatives kept)" and "Unrelated individuals; relatives projected (open markers)"; the same
+  colours (group) and shapes (sex); each panel with its own axis scales
+- [ ] Tables (Q13): eigenvalues and variance shares for both PCAs side by side; the PC1-PC4
+  table per sample with both PCAs' coordinates and a "projected" column
+- [ ] Between groups (Q6, Q15): samples nearer the centre (mean) of another sampling group's
+  unrelated samples than their own group's, on PC1-PC2 of the unrelated PCA, are listed
+  (ASSUMPTION; descriptive, not a flag)
+- [ ] Known-answer test: on a dataset of unrelated individuals the two PCAs agree (up to sign);
+  a projected sample lands where it would be if it had been in the PCA (within a tolerance)
+- [ ] Planted-error test: in a simulated dataset with a large family, the family dominates a PC
+  of the current PCA and not of the unrelated one; a swapped sample is listed as between groups
+- [ ] Off in the eval and the sensitivity analysis, as the current PCA; the spec, the glossary
+  and `docs/decisions.md` match the code
