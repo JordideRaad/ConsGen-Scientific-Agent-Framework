@@ -7,6 +7,7 @@ for the evidence of a heterozygosity flag, DP 10) and T17 (minimum shared sites 
 import re
 
 import numpy as np
+import pytest
 from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 from sciagent.config import load_config
@@ -128,7 +129,9 @@ def test_a_heterozygosity_flag_shows_f_hom_at_the_stricter_depth(tmp_path, plink
 
     (flag,) = [f for f in result.sample_checks.flags if f.sample == "g3"]
     rows = {r.sample: r for r in result.sample_checks.rows}
-    assert rows["g3"].het_f_strict is None or rows["g3"].het_f_strict != rows["g3"].het_f
+    assert rows["g3"].het_f_strict is not None
+    assert not rows["g3"].het_f_strict == rows["g3"].het_f  # NaN (no call left) or changed
+    assert rows["g4"].het_f_strict == pytest.approx(rows["g4"].het_f, abs=1e-6)
     flags = section(report(result), 5)
     assert (
         "| Sample | Check | Value | Threshold | F_HOM at DP >= 10 | Mean depth | Missingness "
@@ -269,3 +272,81 @@ def test_the_default_config_describes_t11_as_within_the_group():
         if x.startswith("extreme_kinship_median")
     )
     assert "to all others" not in line
+
+
+# --- Review findings (ticket 20) --------------------------------------------------------
+
+REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 20 review: not implemented yet")
+
+
+def mostly_missing(tmp_path, declare_g8_as_g7=False):
+    """g7 is missing at 270 of 300 sites, so its pairs rest on 30 shared sites; g8 is a copy of
+    g7's DNA (a duplicate of it), optionally declared as the same individual."""
+    rng = np.random.default_rng(206)
+    genotypes = hwe_genotypes(rng, 20, 300, 0.2, 0.8)
+    genotypes[:, 7] = genotypes[:, 6]
+    genotypes[30:, 6] = -1
+    vcf, sheet = unlinked(tmp_path, genotypes)
+    if declare_g8_as_g7:
+        sheet.write_text(sheet.read_text(encoding="utf-8").replace("g8,g8,", "g8,g7,"), "utf-8")
+    return vcf, sheet
+
+
+@REVIEW_XFAIL
+def test_declared_replicates_below_t17_are_not_comparable_not_discordant(tmp_path, plink2):
+    vcf, sheet = mostly_missing(tmp_path, declare_g8_as_g7=True)
+
+    result = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, min_shared_sites=50),
+        tmp_path / "out",
+        pca=False,
+        pdf=False,
+    )
+
+    checks = {f.check for f in result.pair_checks.flags if {f.sample_a, f.sample_b} == {"g7", "g8"}}
+    assert "replicate discordance" not in checks
+    assert "replicates not comparable" in checks
+
+
+@REVIEW_XFAIL
+def test_pairs_below_t17_are_named_and_kept_out_of_t11_and_the_negative_table(tmp_path, plink2):
+    # Planted error: g8 is an undeclared duplicate of g7, but they share only 30 sites (T17 = 50):
+    # the pair is not assessed, yet it must not disappear: section 7 names it with its kinship.
+    vcf, sheet = mostly_missing(tmp_path)
+
+    result = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, min_shared_sites=50),
+        tmp_path / "out",
+        pca=False,
+        pdf=False,
+    )
+
+    assert "g7" not in result.pair_checks.median_kinship  # every g7 pair is below T17
+    text = section(report(result), 7)
+    below = text.split("Pairs below T17")[1].split("\n\n")[1]
+    assert "| g7 | g8 |" in below or "| `g7` | `g8` |" in below
+    negative = text.split("| Mean depth |")[1] if "| Mean depth |" in text else ""
+    assert "g7" not in negative
+
+
+@REVIEW_XFAIL
+def test_review_text_fixes_in_section_7(tmp_path, plink2):
+    vcf, sheet = mostly_missing(tmp_path)
+
+    result = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, min_shared_sites=50),
+        tmp_path / "out",
+        pca=False,
+        pdf=False,
+    )
+
+    text = section(report(result), 7)
+    assert "0.02 in the simulated data" not in text
+    assert "third-degree" in text.split("listed, not flagged")[0][-300:] or "third degree" in text
+    assert "1 pairs" not in report(result)
