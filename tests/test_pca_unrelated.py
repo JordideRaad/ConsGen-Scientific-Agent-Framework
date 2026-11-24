@@ -12,6 +12,7 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
+import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -270,3 +271,60 @@ def test_a_failure_in_the_unrelated_pca_leaves_the_first_pca(tmp_path, plink2, m
     assert result.pca.status == "assessed"
     assert result.pca.unrelated.status.startswith("not assessed")
     assert "planted" in result.pca.unrelated.status
+
+
+MARK = "ticket 23 bug review"
+
+
+@pytest.mark.xfail(strict=True, reason=MARK)
+def test_a_failing_unrelated_panel_leaves_the_first_pca(tmp_path, plink2, monkeypatch):
+    # Planted error (bug review): drawing the unrelated panel fails. Only the unrelated PCA is
+    # not assessed; the first PCA and its figures are still shown.
+    import sciagent.figures
+
+    real = sciagent.figures._pca_panel
+
+    def broken(ax, pca, *args, **kwargs):
+        if pca.projected:  # only the unrelated PCA has projected relatives here
+            raise RuntimeError("planted panel failure")
+        return real(ax, pca, *args, **kwargs)
+
+    monkeypatch.setattr(sciagent.figures, "_pca_panel", broken)
+    vcf, sheet, _ = family_dataset(tmp_path, n_founders=12, n_sibs=2)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.pca.status == "assessed"
+    assert result.pca.unrelated.status.startswith("not assessed")
+    assert "planted panel failure" in result.pca.unrelated.status
+    assert result.pca.figures and all(f.is_file() for f in result.pca.figures)
+
+
+@pytest.mark.xfail(strict=True, reason=MARK)
+def test_a_failed_pca_step_records_no_unrelated_pca(tmp_path, plink2, monkeypatch):
+    # Planted error (bug review): the figure step fails as a whole, so the PCA is not assessed;
+    # the provenance must not keep an assessed unrelated PCA next to it.
+    import sciagent.qc
+
+    def broken(*args, **kwargs):
+        raise ValueError("planted figure failure")
+
+    monkeypatch.setattr(sciagent.qc, "pca_figure", broken)
+    vcf, sheet, _ = family_dataset(tmp_path, n_founders=12, n_sibs=2)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.pca.status.startswith("not assessed")
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    assert record["pca"].get("unrelated") is None
+
+
+@pytest.mark.xfail(strict=True, reason=MARK)
+def test_the_provenance_names_the_sample_kept_for_each_cluster(tmp_path, plink2):
+    vcf, sheet, family = family_dataset(tmp_path, n_founders=12, n_sibs=2)
+
+    result = run(tmp_path, vcf, sheet)
+
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    kept_for = record["pca"]["unrelated"]["projected_why"]
+    assert kept_for == result.pca.unrelated.projected_why and set(kept_for) <= set(family)
