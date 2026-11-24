@@ -119,8 +119,8 @@ REPORT_SECTIONS = [
     "3. Sample-sheet validation",
     "4. Variant QC",
     "5. Sample flags",
-    "6. Relatedness",
-    "7. Population structure (PCA)",  # ticket 17
+    "6. Population structure (PCA)",  # ticket 17; before relatedness since ticket 19
+    "7. Relatedness",
     "8. Analytical choices",
     "9. Limitations",
     "10. Needs director approval",

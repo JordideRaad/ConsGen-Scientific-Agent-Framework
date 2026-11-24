@@ -115,7 +115,7 @@ def test_fewer_than_50_individuals_run_with_a_warning(tmp_path, plink2):
 
     assert result.pca.status == "assessed"
     assert "20 individuals" in result.pca.warning and "fewer than 50" in result.pca.warning
-    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
     assert "**Warning:" in section and "20 individuals" in section
 
 
@@ -126,7 +126,7 @@ def test_fewer_than_t15_individuals_are_not_assessed(tmp_path, plink2):
 
     assert result.pca.status == "not assessed: 8 individuals, minimum 10 (T15)"
     assert result.pca.figures == []
-    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
     assert "Not assessed: 8 individuals, minimum 10 (T15)." in section
 
 
@@ -145,7 +145,7 @@ def test_too_few_sites_after_pruning_are_not_assessed(tmp_path, plink2):
     assert result.pca.status.startswith("not assessed: too few sites to assess after LD pruning (")
     assert "minimum 25" in result.pca.status
     assert result.pca.warning is None  # a not-assessed PCA carries no small-sample warning
-    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
     assert "Not assessed: too few sites to assess after LD pruning (" in section
 
 
@@ -159,7 +159,7 @@ def test_a_replicate_is_left_out_and_listed(tmp_path, plink2):
     assert len(result.pca.samples) == 19
     (left_out,) = set(result.pca.left_out)
     assert left_out in {"g1", "g2"}
-    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
     assert f"`{left_out}`" in section
 
 
@@ -172,7 +172,7 @@ def test_the_report_figures_and_provenance_show_the_pca(tmp_path, plink2):
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
 
     text = result.report_path.read_text(encoding="utf-8")
-    section = text.split("## 7. Population structure (PCA)")[1].split("## 8.")[0]
+    section = text.split("## 6. Population structure (PCA)")[1].split("## 7.")[0]
     assert "| PC | Eigenvalue | Share of total variance |" in section
     assert "| Sample | Sampling group | PC1 | PC2 | PC3 | PC4 |" in section
     assert "## 10. Needs director approval" in text
@@ -191,7 +191,7 @@ def test_the_pca_can_be_switched_off(tmp_path, plink2):
 
     assert result.pca is None
     assert not list((tmp_path / "out").glob("*_pca_*"))
-    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
     assert "Not run: switched off for this run (eval or sensitivity analysis)." in section
 
 
@@ -287,7 +287,7 @@ def test_a_pca_that_plink_cannot_compute_does_not_stop_the_qc(tmp_path, plink2):
     assert result.pca.status.startswith("not assessed: PLINK 2 could not compute the PCA")
     assert "NaN" in result.pca.status
     assert result.pair_checks.status == "assessed"
-    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
     assert "Not assessed: PLINK 2 could not compute the PCA" in section
 
 

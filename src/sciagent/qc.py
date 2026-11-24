@@ -5,7 +5,13 @@ from pathlib import Path
 
 from sciagent.chromosomes import load_chromosome_selection, select_chromosomes
 from sciagent.config import load_config, load_expected_groups
-from sciagent.figures import depth_figure, heterozygosity_figure, kinship_figure, pca_figure
+from sciagent.figures import (
+    depth_figure,
+    heterozygosity_figure,
+    kinship_figure,
+    kinship_heterozygosity_figure,
+    pca_figure,
+)
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
 from sciagent.pca import PcaResult, not_assessed, run_pca
@@ -144,6 +150,7 @@ def run_qc(
         sample_checks = run_sample_checks(
             variant_qc.plink_vcf,
             depths=data.depths[variant_qc.retained],
+            genotypes=variant_qc.retained_genotypes,
             samples=data.samples,
             rows=first_rows(sheet),
             site_stat_samples=variant_qc.site_stat_samples,
@@ -181,6 +188,12 @@ def run_qc(
             bin_edges(thresholds),
             status=pair_checks.status,
         )
+        if pair_checks.status == "assessed":
+            pair_checks.heterozygosity_figure = kinship_heterozygosity_figure(
+                pair_checks.pairs,
+                sample_checks.rows,
+                out_dir / f"{stem}_kinship_heterozygosity.png",
+            )
         # The PCA (ticket 17), descriptive only; uses the working VCF, so it runs here.
         pca_result = None
         pca_figures: dict[str, Path] = {}
@@ -265,6 +278,11 @@ def run_qc(
             "figure_heterozygosity": sample_checks.figures[0],
             "figure_depth": sample_checks.figures[1],
             "figure_kinship": pair_checks.figure,
+            **(
+                {"figure_kinship_heterozygosity": pair_checks.heterozygosity_figure}
+                if pair_checks.heterozygosity_figure
+                else {}
+            ),
             **pca_figures,
             **outputs_extra,
         },
