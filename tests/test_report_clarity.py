@@ -166,7 +166,6 @@ def test_a_figure_shows_kinship_against_the_lower_observed_heterozygosity(tmp_pa
     assert "figure_kinship_heterozygosity" in {o["role"] for o in record["outputs"]}
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 19: not implemented yet")
 def test_a_sample_without_heterozygous_calls_makes_its_pairs_not_assessed(tmp_path, plink2):
     # Planted error: total dropout. KING-robust divides by the heterozygous calls of the
     # less heterozygous sample, so with none it is not a number (PLINK 2 gives -inf). Such a
@@ -179,5 +178,7 @@ def test_a_sample_without_heterozygous_calls_makes_its_pairs_not_assessed(tmp_pa
     assert len(g5_pairs) == 19
     assert {p.degree for p in g5_pairs} == {"not assessed"}
     assert result.pair_checks.degree_counts["not assessed"] == 19
+    # Its -inf values do not enter T11's median either (no extreme kinship pattern flag).
+    assert not [f for f in result.pair_checks.flags if f.sample_a == "g5" and not f.sample_b]
     text = section(result.report_path.read_text(encoding="utf-8"), 7)
     assert "19 pairs could not be estimated" in text and "`g5`" in text

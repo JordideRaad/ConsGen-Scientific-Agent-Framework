@@ -371,6 +371,8 @@ def _negative_kinship(r: ReportInputs) -> list[str]:
     pairs = sorted(
         (p for p in r.pair_checks.pairs if math.isfinite(p.kinship)), key=lambda p: p.kinship
     )[:MOST_NEGATIVE_PAIRS]
+    unestimated = [p for p in r.pair_checks.pairs if not math.isfinite(p.kinship)]
+    no_het = sorted(s for s, row in rows.items() if row.obs_het == 0)
     lines = [
         "**Negative kinship.** KING-robust is not a probability and is not bounded at 0. "
         "Between families PLINK 2 uses the estimator of Manichaikul et al. 2010 (Eq. 11): "
@@ -385,6 +387,22 @@ def _negative_kinship(r: ReportInputs) -> list[str]:
         "denominator small (inbreeding, low depth or allelic dropout, or sex chromosomes in a "
         'ZW or XY species). A negative value does not mean "less than unrelated".',
         "",
+        *(
+            [
+                f"{len(unestimated)} pairs could not be estimated (degree 'not assessed')"
+                + (
+                    ": a sample without any heterozygous call makes the denominator 0 ("
+                    + ", ".join(_code(s) for s in no_het)
+                    + ")"
+                    if no_het
+                    else ": no shared called site"
+                )
+                + ".",
+                "",
+            ]
+            if unestimated
+            else []
+        ),
         f"The {len(pairs)} most negative pairs, with the less heterozygous sample (lower "
         "observed heterozygosity H_O, glossary) and its sample checks from section 5. Nothing "
         "here is a flag.",

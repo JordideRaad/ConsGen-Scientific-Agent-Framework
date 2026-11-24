@@ -39,7 +39,7 @@ BINS = [
     ("third degree", "king_third_degree_min"),
 ]
 UNRELATED = "unrelated"
-NOT_ASSESSED = "not assessed"  # PLINK 2 could not compute the kinship (no shared sites)
+NOT_ASSESSED = "not assessed"  # no finite kinship: no shared sites, or no heterozygous call
 DEGREES = [name for name, _ in BINS] + [UNRELATED, NOT_ASSESSED]
 CLOSE = ("first degree", "second degree")
 
@@ -107,8 +107,11 @@ class PairChecksResult:
 
 
 def degree_of(kinship: float, t: dict[str, float | int]) -> str:
-    """The degree of relationship that a KING kinship value indicates (T9 bins, BINS)."""
-    if math.isnan(kinship):
+    """The degree of relationship that a KING kinship value indicates (T9 bins, BINS).
+    A kinship that is not a finite number is "not assessed", never "unrelated": PLINK 2 gives
+    NaN without shared sites and -inf when the less heterozygous sample has no heterozygous
+    call (KING-robust divides by that count; Manichaikul et al. 2010, Eq. 11; ticket 19)."""
+    if not math.isfinite(kinship):
         return NOT_ASSESSED
     for name, key in BINS:
         above = kinship > t[key] if name == "duplicate" else kinship >= t[key]
@@ -173,7 +176,7 @@ def _pair_flags(
     matches = duplicate_level and conc is not None and conc >= min_conc
     flags = []
     if pair.declared_replicates:
-        if math.isnan(kinship) or conc is None:
+        if not math.isfinite(kinship) or conc is None:
             flags.append(
                 PairFlag(
                     a,
@@ -266,7 +269,7 @@ def _extreme_kinship_pattern(
     within: dict[str, list[float]] = {s: [] for s in samples if group[s] in large_enough}
     for p in pairs:
         same_group = group[p.sample_a] == group[p.sample_b] and group[p.sample_a] in large_enough
-        if not same_group or p.declared_replicates or math.isnan(p.kinship):
+        if not same_group or p.declared_replicates or not math.isfinite(p.kinship):
             continue
         if p.sample_b in reference:
             within[p.sample_a].append(p.kinship)
