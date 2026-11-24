@@ -169,3 +169,27 @@ def test_the_comparison_config_runs_the_relative_rule_at_k_2_3_and_4(monkeypatch
 
     variants = [(v["threshold"], v["value"]) for v in config["variants"]]
     assert variants == [("extreme_kinship_relative_mads", k) for k in (2.0, 3.0, 4.0)]
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 24 review: no-spread groups through the QC run")
+def test_a_group_without_a_relative_limit_is_reported_not_assessed(tmp_path, plink2, monkeypatch):
+    # Planted error (review finding): when a group gets no relative limit (no spread, or no
+    # median values), it is named as not assessed in section 7 and nothing is flagged.
+    import sciagent.pairchecks
+
+    monkeypatch.setattr(sciagent.pairchecks, "relative_limit", lambda medians, k: None)
+    vcf, sheet = shifted_group(tmp_path)
+
+    result = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, extreme_kinship_relative_mads=3.0),
+        tmp_path / "out",
+        pca=False,
+        pdf=False,
+    )
+
+    assert flagged(result) == []
+    assert result.pair_checks.kinship_pattern_no_spread == ["g"]
+    section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
+    assert "no spread or no values" in section
