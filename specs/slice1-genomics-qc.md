@@ -314,11 +314,19 @@ computed, flag); the list of checks that could not run; and the paths of the fil
 
 ### Report (DECISION, G-Q16)
 
-One Markdown report per run, with these sections: 1 Summary; 2 Inputs and provenance;
-3 Sample-sheet validation; 4 Variant QC (sites removed per filter, in order); 5 Sample
-flags; 6 Relatedness (flagged pairs, listed pairs); 7 Analytical choices with labels;
-8 Limitations; 9 Needs director approval. With figures: heterozygosity against
-missingness per sampling group, the kinship distribution, and depth per sample.
+One Markdown report per run, and the same report as a PDF (ticket 18), with these
+sections: 1 Summary; 2 Inputs and provenance; 3 Sample-sheet validation; 4 Variant QC
+(chromosome selection, then sites removed per filter, in order); 5 Sample flags (with the
+possible causes of a heterozygosity flag, per direction, when there is one; ticket 19);
+6 Population structure (PCA; ticket 17, moved before relatedness in ticket 19); 7
+Relatedness (flagged pairs, listed pairs; why KING-robust can be strongly negative, pairs
+that could not be estimated, and the 10 most negative pairs with the less heterozygous
+sample's H_O, F_HOM, missingness and mean depth; ticket 19); 8 Analytical choices with
+labels; 9 Limitations; 10 Needs director approval, on a page of its own in the PDF. With
+figures: heterozygosity against missingness per sampling group, depth per sample, the
+PCA (PC1 against PC2 and PC3), the kinship distribution, and KING-robust kinship against
+the lower observed heterozygosity of each pair (DECISION, director, 2026-11-23 and
+2026-11-24).
 
 ### Provenance
 

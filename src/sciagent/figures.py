@@ -19,7 +19,12 @@ import matplotlib.pyplot as plt  # noqa: E402 (must come after choosing the back
 from sciagent.guards import NO_SITES, TOO_FEW_SITES  # noqa: E402
 from sciagent.pairchecks import PairFlag, PairRow  # noqa: E402
 from sciagent.pca import PcaResult  # noqa: E402
-from sciagent.samplechecks import SampleFlag, SampleRow  # noqa: E402
+from sciagent.samplechecks import (  # noqa: E402
+    SampleFlag,
+    SampleRow,
+    less_heterozygous,
+    same_group,
+)
 from sciagent.samplesheet import SampleRecord  # noqa: E402
 
 SURFACE = "#fcfcfb"
@@ -154,7 +159,7 @@ def kinship_figure(
     fig, axes = _panels(1, "KING-robust kinship of every pair of samples, with degree bins (T9)")
     ax = axes[0]
     fig.set_size_inches(9.0, 3.6)
-    values = [p for p in pairs if not math.isnan(p.kinship)]
+    values = [p for p in pairs if math.isfinite(p.kinship)]
     if not values:
         _message(ax, status.capitalize() if status != "assessed" else "No kinship values")
         return _save(fig, path)
@@ -254,7 +259,8 @@ def pca_figure(
     return _save(fig, path)
 
 
-WITHIN, ACROSS = "#2a78d6", "#eb6834"  # categorical slots 1 and 2 (validated palette)
+WITHIN_COLOUR, ACROSS_COLOUR = "#2a78d6", "#eb6834"  # categorical slots 1 and 2 (validated)
+UNKNOWN_COLOUR = "#8b8a86"  # a pair with a sample without a sampling group
 
 
 def kinship_heterozygosity_figure(pairs: list[PairRow], rows: list[SampleRow], path: Path) -> Path:
@@ -263,29 +269,32 @@ def kinship_heterozygosity_figure(pairs: list[PairRow], rows: list[SampleRow], p
     is a small denominator in KING-robust, so pairs that are very negative because of it
     sit on the left; pairs across differentiated groups sit low at any H_O."""
     by_sample = {row.sample: row for row in rows}
+    points: dict[str, tuple[list[float], list[float]]] = {
+        "yes": ([], []),
+        "no": ([], []),
+        "unknown": ([], []),
+    }
+    for p in pairs:
+        a, b = by_sample.get(p.sample_a), by_sample.get(p.sample_b)
+        if a is None or b is None or not math.isfinite(p.kinship):
+            continue
+        low = less_heterozygous(a, b)
+        if low is None:
+            continue
+        xs, ys = points[same_group(a, b)]
+        xs.append(low.obs_het)
+        ys.append(p.kinship)
     fig, (ax,) = _panels(1, "KING-robust kinship against the lower observed heterozygosity")
     _style(ax)
-    for label, colour, same in (
-        ("within a sampling group", WITHIN, True),
-        ("across groups", ACROSS, False),
+    for key, label, colour in (
+        ("yes", "within a sampling group", WITHIN_COLOUR),
+        ("no", "across groups", ACROSS_COLOUR),
+        ("unknown", "sampling group unknown", UNKNOWN_COLOUR),
     ):
-        x, y = [], []
-        for p in pairs:
-            a, b = by_sample.get(p.sample_a), by_sample.get(p.sample_b)
-            if a is None or b is None or not math.isfinite(p.kinship):
-                continue
-            low = (
-                min(h for h in (a.obs_het, b.obs_het) if h is not None)
-                if (a.obs_het is not None or b.obs_het is not None)
-                else None
-            )
-            if low is None or not math.isfinite(low) or (a.group == b.group) != same:
-                continue
-            x.append(low)
-            y.append(p.kinship)
-        if x:
+        xs, ys = points[key]
+        if xs:
             ax.scatter(
-                x, y, s=14, color=colour, edgecolor=SURFACE, linewidth=0.5, label=label, zorder=3
+                xs, ys, s=14, color=colour, edgecolor=SURFACE, linewidth=0.5, label=label, zorder=3
             )
     ax.axhline(0, color=TEXT_SECONDARY, linewidth=0.8)
     ax.set_xlabel("lower observed heterozygosity (H_O) of the pair", color=TEXT, fontsize=8)

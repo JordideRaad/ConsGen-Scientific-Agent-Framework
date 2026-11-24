@@ -186,8 +186,6 @@ def test_a_sample_without_heterozygous_calls_makes_its_pairs_not_assessed(tmp_pa
 
 # --- Review findings (ticket 19) --------------------------------------------------------
 
-REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 19 review: not implemented yet")
-
 
 def _row(sample, group, obs_het):
     from sciagent.samplechecks import SampleRow
@@ -195,7 +193,6 @@ def _row(sample, group, obs_het):
     return SampleRow(sample, group, 0.0, 10.0, 0.0, "assessed", obs_het)
 
 
-@REVIEW_XFAIL
 @pytest.mark.parametrize(
     ("a_het", "b_het", "expected"),
     [(0.2, 0.3, "a"), (0.3, 0.2, "b"), (float("nan"), 0.3, "b"), (0.3, float("nan"), "a"),
@@ -213,7 +210,6 @@ def test_the_less_heterozygous_sample_does_not_depend_on_the_order(a_het, b_het,
     assert less_heterozygous(b, a) is low
 
 
-@REVIEW_XFAIL
 @pytest.mark.parametrize(
     ("group_a", "group_b", "expected"),
     [("g1", "g1", "yes"), ("g1", "g2", "no"), ("", "", "unknown"), ("g1", "", "unknown")],
@@ -224,21 +220,31 @@ def test_a_pair_without_a_sampling_group_is_neither_within_nor_across(group_a, g
     assert same_group(_row("a", group_a, 0.2), _row("b", group_b, 0.2)) == expected
 
 
-@REVIEW_XFAIL
-def test_only_negative_pairs_are_listed_as_most_negative(tmp_path, plink2):
-    # Known answer: 20 copies of one genotype: every pair has kinship 0.5, none is negative.
-    rng = np.random.default_rng(193)
-    one = hwe_genotypes(rng, 1, 300, 0.2, 0.8)
-    vcf, sheet = unlinked(tmp_path, np.repeat(one, 20, axis=1))
+def test_only_negative_pairs_are_listed_as_most_negative():
+    # Known answer: of these pairs only two are negative, in this order; a pair without a
+    # finite value, a positive pair and a pair with an unknown sample are left out.
+    from sciagent.pairchecks import PairRow
+    from sciagent.report import most_negative_pairs
 
-    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+    def pair(a, b, kinship):
+        return PairRow(a, b, kinship, "unrelated", None, False, [])
 
-    text = section(result.report_path.read_text(encoding="utf-8"), 7)
-    assert "No pair has a negative KING-robust kinship." in text
-    assert "| Sample A | Sample B | KING-robust |" not in text
+    rows = {s: _row(s, "g", 0.2) for s in ("a", "b", "c", "d")}
+    pairs = [
+        pair("a", "b", 0.25),
+        pair("a", "c", -0.1),
+        pair("b", "c", -0.3),
+        pair("c", "d", float("-inf")),
+        pair("a", "x", -0.9),  # x has no sample-check row
+    ]
+
+    assert [(p.sample_a, p.sample_b) for p in most_negative_pairs(pairs, rows)] == [
+        ("b", "c"),
+        ("a", "c"),
+    ]
+    assert most_negative_pairs([pair("a", "b", 0.25)], rows) == []
 
 
-@REVIEW_XFAIL
 def test_the_diagnostic_says_how_many_of_the_most_negative_pairs_are_across_groups(
     tmp_path, plink2
 ):
@@ -254,7 +260,6 @@ def test_the_diagnostic_says_how_many_of_the_most_negative_pairs_are_across_grou
     assert "10 of the 10 most negative pairs are across sampling groups." in text
 
 
-@REVIEW_XFAIL
 def test_unestimated_pairs_are_counted_by_their_own_cause(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path, kept=0)
 

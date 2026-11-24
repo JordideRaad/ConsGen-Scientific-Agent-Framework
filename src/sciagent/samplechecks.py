@@ -162,7 +162,7 @@ def _outlier_flags(
         flags.append(
             SampleFlag(
                 sample,
-                "heterozygosity",
+                HETEROZYGOSITY_CHECK,
                 f,
                 f"outside {low:.3f} to {high:.3f}",
                 f"{direction}; group {group}: median F_HOM {median:.3f}, "
@@ -172,9 +172,30 @@ def _outlier_flags(
     return flags
 
 
-def _observed_heterozygosity(genotypes: np.ndarray | None, samples: list[str]) -> dict:
-    """H_O per sample: heterozygous calls / called sites, over the retained sites (ticket 19).
-    Empty when no genotypes are given."""
+HETEROZYGOSITY_CHECK = "heterozygosity"  # the check name of a heterozygosity flag
+
+
+def less_heterozygous(a: SampleRow, b: SampleRow) -> SampleRow | None:
+    """Of two samples, the one with the lower observed heterozygosity (H_O). A missing or
+    undefined H_O never counts as lower, so the answer does not depend on which sample comes
+    first; None when neither has one (ticket 19)."""
+    known = [s for s in (a, b) if s.obs_het is not None and math.isfinite(s.obs_het)]
+    return min(known, key=lambda s: s.obs_het) if known else None
+
+
+def same_group(a: SampleRow, b: SampleRow) -> str:
+    """ "yes" or "no" when both samples have a sampling group; "unknown" when either has none
+    (a sample without a usable sheet row), so such a pair is neither within nor across."""
+    if not a.group or not b.group:
+        return "unknown"
+    return "yes" if a.group == b.group else "no"
+
+
+def _observed_heterozygosity(genotypes: np.ndarray | None, samples: list[str]) -> dict[str, float]:
+    """H_O per sample: heterozygous calls / called sites, over the retained sites (ticket 19;
+    STANDARD: a direct count, glossary "Observed heterozygosity"). A heterozygous call is an
+    ALT allele count of 1 (variant QC keeps only biallelic SNPs). Empty when no genotypes are
+    given."""
     if genotypes is None:
         return {}
     called = (genotypes >= 0).sum(axis=0)

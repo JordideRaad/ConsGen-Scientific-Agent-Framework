@@ -11,7 +11,13 @@ from sciagent.chromosomes import ChromosomeSelection
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
 from sciagent.pca import PcaResult
-from sciagent.samplechecks import SampleChecksResult
+from sciagent.samplechecks import (
+    HETEROZYGOSITY_CHECK,
+    SampleChecksResult,
+    SampleRow,
+    less_heterozygous,
+    same_group,
+)
 from sciagent.samplesheet import SheetValidation
 from sciagent.textfiles import write_text_lf
 from sciagent.variantqc import VariantQcResult
@@ -336,7 +342,7 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             "",
         ]
     lines += [f"![{figure.stem}]({figure.name})" for figure in s.figures]
-    if any("heterozygosity" in f.check for f in s.flags):
+    if any(f.check == HETEROZYGOSITY_CHECK for f in s.flags):
         lines += [""] + HETEROZYGOSITY_CAUSES
     return lines
 
@@ -365,67 +371,101 @@ HETEROZYGOSITY_CAUSES = [
 ]
 
 
+def _unestimated(r: ReportInputs, rows: dict[str, SampleRow]) -> list[str]:
+    """The pairs without a KING-robust value, counted by their own cause: -inf (a sample in
+    the pair has no heterozygous call at the sites they share: KING-robust's denominator is
+    0) or no value (NaN: no shared called site)."""
+    pairs = [p for p in r.pair_checks.pairs if not math.isfinite(p.kinship)]
+    if not pairs:
+        return []
+    minus_inf = sum(1 for p in pairs if p.kinship == -math.inf)
+    no_value = len(pairs) - minus_inf
+    no_het = sorted(s for s, row in rows.items() if row.obs_het == 0)
+    lines = [
+        f"{len(pairs)} pairs could not be estimated (degree 'not assessed'): {minus_inf} with "
+        "KING-robust -inf (a sample in the pair has no heterozygous call at the sites they "
+        f"share, so the denominator is 0) and {no_value} without a value (no shared called "
+        "site)."
+    ]
+    if no_het:
+        lines += [
+            "",
+            "Samples without any heterozygous call: " + ", ".join(_code(s) for s in no_het) + ".",
+        ]
+    return lines + [""]
+
+
+def most_negative_pairs(pairs: list, rows: dict[str, SampleRow]) -> list:
+    """The MOST_NEGATIVE_PAIRS pairs with the lowest KING-robust kinship, most negative
+    first: only pairs with a finite, negative kinship and a sample-check row for both."""
+    negative = [
+        p
+        for p in pairs
+        if math.isfinite(p.kinship) and p.kinship < 0 and p.sample_a in rows and p.sample_b in rows
+    ]
+    return sorted(negative, key=lambda p: p.kinship)[:MOST_NEGATIVE_PAIRS]
+
+
 def _negative_kinship(r: ReportInputs) -> list[str]:
     """Why KING-robust can be strongly negative, and the 10 most negative pairs (ticket 19)."""
     rows = {row.sample: row for row in r.sample_checks.rows}
-    pairs = sorted(
-        (p for p in r.pair_checks.pairs if math.isfinite(p.kinship)), key=lambda p: p.kinship
-    )[:MOST_NEGATIVE_PAIRS]
-    unestimated = [p for p in r.pair_checks.pairs if not math.isfinite(p.kinship)]
-    no_het = sorted(s for s, row in rows.items() if row.obs_het == 0)
+    pairs = most_negative_pairs(r.pair_checks.pairs, rows)
     lines = [
         "**Negative kinship.** KING-robust is not a probability and is not bounded at 0. "
-        "Between families PLINK 2 uses the estimator of Manichaikul et al. 2010 (Eq. 11): "
+        'PLINK 2 uses the between-family estimator for all pairs (PLINK 2 documentation: "the '
+        'between-family estimator is used for all pairs"), Manichaikul et al. 2010, Eq. 11: '
         "(N_Aa,Aa - 2 N_AA,aa) / (2 N_Aa(i)) + 1/2 - (N_Aa(i) + N_Aa(j)) / (4 N_Aa(i)), where "
         "N_Aa,Aa counts the sites where both samples are heterozygous, N_AA,aa the sites where "
         "they are opposite homozygotes, and N_Aa(i) the heterozygous calls of the less "
-        "heterozygous sample i. It assumes both samples come from one homogeneous population. "
-        "So two things make it strongly negative, down to -1 and beyond: many opposite "
-        "homozygotes, when the samples come from differentiated groups (Manichaikul et al. "
-        '2010: "an extreme negative value indicates the pair of individuals is drawn from two '
-        'distinct populations"); and a sample with few heterozygous calls, which makes the '
-        "denominator small (inbreeding, low depth or allelic dropout, or sex chromosomes in a "
-        'ZW or XY species). A negative value does not mean "less than unrelated".',
+        "heterozygous sample i, all over the sites both samples share. It assumes both samples "
+        "come from one homogeneous population. Two things make it strongly negative: many "
+        "opposite homozygotes, when the samples come from differentiated groups (Manichaikul "
+        'et al. 2010: "an extreme negative value indicates the pair of individuals is drawn '
+        'from two distinct populations"); and a sample with few heterozygous calls, which '
+        "makes the denominator small (inbreeding, low depth or allelic dropout, or sex "
+        'chromosomes in a ZW or XY species). A negative value does not mean "less than '
+        'unrelated".',
         "",
-        *(
-            [
-                f"{len(unestimated)} pairs could not be estimated (degree 'not assessed')"
-                + (
-                    ": a sample without any heterozygous call makes the denominator 0 ("
-                    + ", ".join(_code(s) for s in no_het)
-                    + ")"
-                    if no_het
-                    else ": no shared called site"
-                )
-                + ".",
-                "",
-            ]
-            if unestimated
-            else []
-        ),
-        f"The {len(pairs)} most negative pairs, with the less heterozygous sample (lower "
-        "observed heterozygosity H_O, glossary) and its sample checks from section 5. Nothing "
-        "here is a flag.",
-        "",
-        "| Sample A | Sample B | KING-robust | Same sampling group | Less heterozygous sample "
-        "| H_O | F_HOM | Missingness | Mean depth |",
-        "|---|---|---|---|---|---|---|---|---|",
+        *_unestimated(r, rows),
     ]
-    for p in pairs:
-        a, b = rows[p.sample_a], rows[p.sample_b]
-        low = min((a, b), key=lambda s: math.inf if s.obs_het is None else s.obs_het)
-        same = "yes" if a.group == b.group else "no"
-        lines.append(
-            f"| {_code(p.sample_a)} | {_code(p.sample_b)} | {p.kinship:.3f} | {same} | "
-            f"{_code(low.sample)} | {_number(low.obs_het)} | {_number(low.het_f)} | "
-            f"{_number(low.missingness)} | {_number(low.mean_depth, 1)} |"
-        )
+    if not pairs:
+        lines.append("No pair has a negative KING-robust kinship.")
+    else:
+        across = sum(1 for p in pairs if same_group(rows[p.sample_a], rows[p.sample_b]) == "no")
+        lines += [
+            f"The {len(pairs)} most negative pairs, with the less heterozygous sample and its "
+            "sample checks from section 5. Nothing here is a flag. The less heterozygous sample "
+            "is the one with the lower observed heterozygosity H_O (glossary) over all retained "
+            "sites; KING's i counts heterozygous calls over the pair's shared sites, so the two "
+            "can differ when missingness differs (ASSUMPTION: a close enough guide).",
+            "",
+            f"{across} of the {len(pairs)} most negative pairs are across sampling groups.",
+            "",
+            "| Sample A | Sample B | KING-robust | Same sampling group | Less heterozygous sample "
+            "| H_O | F_HOM | Missingness | Mean depth |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        for p in pairs:
+            a, b = rows[p.sample_a], rows[p.sample_b]
+            low = less_heterozygous(a, b)
+            if low is None:
+                cells = "n/a | n/a | n/a | n/a | n/a"
+            else:
+                cells = (
+                    f"{_code(low.sample)} | {_number(low.obs_het)} | {_number(low.het_f)} | "
+                    f"{_number(low.missingness)} | {_number(low.mean_depth, 1)}"
+                )
+            lines.append(
+                f"| {_code(p.sample_a)} | {_code(p.sample_b)} | {p.kinship:.3f} | "
+                f"{same_group(a, b)} | {cells} |"
+            )
     figure = r.pair_checks.heterozygosity_figure
     if figure:
         lines += [
             "",
             "Figure: every pair, its KING-robust kinship against the lower H_O of its two "
-            "samples; colour = within or across sampling groups.",
+            "samples; colour = within or across sampling groups (grey: a sample without a "
+            "sampling group).",
             "",
             f"![{figure.stem}]({figure.name})",
         ]
