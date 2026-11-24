@@ -158,3 +158,8 @@ Entry format:
 **Definition:** Removing sites so that the remaining ones are in approximate linkage equilibrium: within a sliding window of SNPs, one site of each pair with r² above a threshold is removed (T14: `--indep-pairwise 50 5 0.2`). In this project it is applied only to the sites used for the PCA.
 **Not to be confused with:** Variant QC filters (they remove unreliable sites; LD pruning removes reliable but redundant ones); one SNP per RAD locus (not applied).
 **Source:** STANDARD (Anderson et al. 2010; PLINK 2 `--pca` help) for the method; PARAMETER for the values. Approved by the director, 2026-11-23.
+
+### Observed heterozygosity (H_O)
+**Definition:** The share of a sample's called sites, among the retained sites, at which its genotype is heterozygous. A description of one sample, not compared with any group.
+**Not to be confused with:** F_HOM (excess homozygosity relative to the sample's own sampling group); expected heterozygosity (from allele frequencies).
+**Source:** STANDARD (a direct count). In this project: DECISION (director, 2026-11-24). Approved by the director, 2026-11-24.

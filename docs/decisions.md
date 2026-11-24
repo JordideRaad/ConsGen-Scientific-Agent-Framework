@@ -61,4 +61,5 @@ recorded here.
 | 2026-11-23 | PCA below 50 individuals (Q19, option B): frequencies from the PCA samples, LD pruning with `--bad-ld`, a warning in the report; not assessed below T15 = 10 individuals (PARAMETER) | spec: Slice 1 extension, Thresholds; ticket 17 |
 | 2026-11-23 | A failed PCA step is "not assessed" with the reason; the other checks are still reported. The glossary entry PCA names the Q19 rules | `pca.py`; `qc.py`; glossary |
 | 2026-11-23 | A failed PDF leaves the Markdown report and its provenance, with the reason; pypdf is a test-only dependency (also in the CLAUDE.md install line) | `qc.py`; `pyproject.toml`; CLAUDE.md |
+| 2026-11-24 | Ticket 19: PCA before relatedness in the report; causes of heterozygosity flags explained; negative KING-robust explained, with the 10 most negative pairs and a figure of KING-robust against the lower observed heterozygosity (H_O, new glossary term) of each pair | ticket 19; glossary |
 | 2026-11-23 | PDF report with fpdf2, from the same content as the Markdown, on every QC run, off in the eval and sensitivity analysis | spec: Slice 1 extension; ticket 18 |
