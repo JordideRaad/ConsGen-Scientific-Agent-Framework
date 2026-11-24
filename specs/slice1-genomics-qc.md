@@ -276,6 +276,8 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T13 | Minimum retained sites for the sample and pair checks; below it they report "too few sites to assess" and raise no flags (ticket 14) | 1,000, one value for all checks, counted over the whole dataset | PARAMETER (DECISION, director, 2026-11-22); counting over the whole dataset is an ASSUMPTION; a data-based value (thinning clean datasets) is planned |
 | T14 | LD pruning for the PCA only (PLINK 2 `--indep-pairwise`): window, step, r² (`pca_ld_window`, `pca_ld_step`, `pca_ld_max_r2`) | 50 SNPs, step 5, r² > 0.2 | STANDARD for the method (Anderson et al. 2010: `--indep-pairwise 50 5 0.2`, "typically taken as r2 > 0.2"; PLINK 2 `--pca` help); PARAMETER for the values (DECISION, director, 2026-11-23; Slice 1 extension) |
 | T15 | Minimum individuals for the PCA (one sample per individual) | 10 | PARAMETER (DECISION, director, 2026-11-23, Q19). Reason: sampling noise alone gives an expected r² of about 1/n between unlinked sites (Hudson 1985, via "Estimating linkage disequilibrium from genotypes under Hardy-Weinberg equilibrium", PMC7045472), so with few individuals the noise approaches the r² threshold of T14 (ASSUMPTION). Its range starts at 4, because PC1 to PC3 are drawn |
+| T16 | Stricter genotype depth for the evidence of a heterozygosity flag (F_HOM recomputed at it) | DP 10 | PARAMETER (DECISION, director, 2026-11-24; ticket 20) |
+| T17 | Minimum shared sites for a pair's kinship; below it the pair is "not assessed" | 1,000 | PARAMETER (DECISION, director, 2026-11-24; ticket 20) |
 
 The cited sources were verified on 2026-11-23: each reference was read and checked for
 the value it recommends. Quotes and the copies read are in `docs/threshold-sources.md`; the
@@ -500,6 +502,22 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
   error (a sample swapped between groups sits in its true group's cluster).
 - Off in the eval and the sensitivity analysis (not scored), by an internal option; one
   test checks that a normal `sciagent qc` run includes it.
+
+### Findings of the scientific reviews (tickets 20, 23, 24; DECISION, director, 2026-11-24)
+
+Decided in a grilling round after the level-2 review of the simulated demo report and the
+director's external review of their own report. Ticket 20 (report evidence and fixes):
+undeclared duplicates are reported in section 3 and the summary, with no automatic change;
+the T11 flag text names low heterozygosity and chance first and shows H_O and F_HOM; each
+heterozygosity flag shows F_HOM at T16 next to depth and missingness, with no automatic label
+and no removal; every listed or flagged pair shows its shared sites, and below T17 a pair is
+not assessed; third-degree pairs within a group are listed; and a set of text and rendering
+fixes. Ticket 23: two PCAs side by side, every individual and unrelated individuals (no pair
+with KING-robust >= 0.0884; per related cluster the lowest missingness kept) with the
+relatives projected, plus a descriptive list of samples between groups. Ticket 24: the T11
+rule is chosen by measurement (absolute against relative, k = 3, and k = 2 and 4 in the
+sensitivity analysis). Deferred: allele frequencies from unrelated individuals only;
+mapping to a reference genome, removal of Z-linked loci and genetic sexing.
 
 ### PDF report (ticket 18)
 
