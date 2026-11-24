@@ -125,7 +125,7 @@ def degree_bounds(degree: str, t: dict[str, float | int]) -> str:
     """The kinship range of a degree bin, as text (T9)."""
     names = [name for name, _ in BINS]
     if degree == NOT_ASSESSED:
-        return "kinship not computable"
+        return "kinship not computable, or fewer than T17 shared sites"
     if degree == UNRELATED:
         return f"< {t[BINS[-1][1]]}"
     i = names.index(degree)
@@ -178,7 +178,7 @@ def _pair_flags(
     matches = duplicate_level and conc is not None and conc >= min_conc
     flags = []
     if pair.declared_replicates:
-        if not math.isfinite(kinship) or conc is None:
+        if pair.degree == NOT_ASSESSED or conc is None:
             flags.append(
                 PairFlag(
                     a,
@@ -186,7 +186,8 @@ def _pair_flags(
                     "replicates not comparable",
                     NEEDS_REVIEW,
                     kinship,
-                    "kinship and concordance need sites called in both",
+                    f"kinship and concordance need at least T17 = {t['min_shared_sites']} "
+                    "sites called in both",
                     f"{evidence}; no evidence either way",
                 )
             )
@@ -272,8 +273,8 @@ def _extreme_kinship_pattern(
     within: dict[str, list[float]] = {s: [] for s in samples if group[s] in large_enough}
     for p in pairs:
         same_group = group[p.sample_a] == group[p.sample_b] and group[p.sample_a] in large_enough
-        if not same_group or p.declared_replicates or not math.isfinite(p.kinship):
-            continue
+        if not same_group or p.declared_replicates or p.degree == NOT_ASSESSED:
+            continue  # a not-assessed pair (no value, or below T17) says nothing (2026-11-24)
         if p.sample_b in reference:
             within[p.sample_a].append(p.kinship)
         if p.sample_a in reference:

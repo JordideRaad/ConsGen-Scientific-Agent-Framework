@@ -289,7 +289,7 @@ def run_variant_qc(
          het_excess),
         ("maximum mean depth",
          f"mean depth > {t['max_site_depth_multiplier']} x median ({median_depth:.3f})"
-         f" = {depth_limit:.1f}",
+         f" = {depth_limit:.3f}",
          mean_depth > depth_limit),  # NaN (no depth) is never > the limit
     ]  # fmt: skip
     steps = [FilterStep("not a biallelic SNP", "REF and ALT one base each (A, C, G, T)",

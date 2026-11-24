@@ -276,8 +276,6 @@ def test_the_default_config_describes_t11_as_within_the_group():
 
 # --- Review findings (ticket 20) --------------------------------------------------------
 
-REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 20 review: not implemented yet")
-
 
 def mostly_missing(tmp_path, declare_g8_as_g7=False):
     """g7 is missing at 270 of 300 sites, so its pairs rest on 30 shared sites; g8 is a copy of
@@ -292,7 +290,6 @@ def mostly_missing(tmp_path, declare_g8_as_g7=False):
     return vcf, sheet
 
 
-@REVIEW_XFAIL
 def test_declared_replicates_below_t17_are_not_comparable_not_discordant(tmp_path, plink2):
     vcf, sheet = mostly_missing(tmp_path, declare_g8_as_g7=True)
 
@@ -310,7 +307,6 @@ def test_declared_replicates_below_t17_are_not_comparable_not_discordant(tmp_pat
     assert "replicates not comparable" in checks
 
 
-@REVIEW_XFAIL
 def test_pairs_below_t17_are_named_and_kept_out_of_t11_and_the_negative_table(tmp_path, plink2):
     # Planted error: g8 is an undeclared duplicate of g7, but they share only 30 sites (T17 = 50):
     # the pair is not assessed, yet it must not disappear: section 7 names it with its kinship.
@@ -333,7 +329,6 @@ def test_pairs_below_t17_are_named_and_kept_out_of_t11_and_the_negative_table(tm
     assert "g7" not in negative
 
 
-@REVIEW_XFAIL
 def test_review_text_fixes_in_section_7(tmp_path, plink2):
     vcf, sheet = mostly_missing(tmp_path)
 

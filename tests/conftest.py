@@ -18,7 +18,8 @@ DEFAULT_QC_CONFIG = REPO_ROOT / "config" / "qc_default.toml"
 
 
 def _write_test_config() -> Path:
-    """The default thresholds, except T13 (min_retained_sites) = 1: the hand-made test
+    """The default thresholds, except T13 (min_retained_sites) = 1 and T17
+    (min_shared_sites) = 1: the hand-made test
     datasets have 3 to 600 sites, far fewer than the default minimum, and the check tests
     need them assessed. test_too_few_sites checks that T13 is the only difference."""
     text = DEFAULT_QC_CONFIG.read_text(encoding="utf-8")

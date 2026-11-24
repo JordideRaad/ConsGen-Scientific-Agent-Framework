@@ -238,7 +238,9 @@ def _chromosome_selection(r: ReportInputs) -> list[str]:
     return lines
 
 
-LOW_POWER_INDIVIDUALS = 10  # below this, say the test has low power (DECISION, 2026-11-24)
+# Below this, the heterozygote-excess test is said to have low power (DECISION, director,
+# 2026-11-24, Q10e; that 10 is where power becomes low is an ASSUMPTION).
+LOW_POWER_INDIVIDUALS = 10
 
 
 def _hwe_size(r: ReportInputs, group: str) -> int:
@@ -347,7 +349,10 @@ def _sample_flags(r: ReportInputs) -> list[str]:
         ]
         for f in s.flags:
             row = by_sample[f.sample]
-            strict = _number(row.het_f_strict) if f.check == HETEROZYGOSITY_CHECK else "-"
+            strict = "-"
+            if f.check == HETEROZYGOSITY_CHECK:
+                no_call = row.het_f_strict is None or not math.isfinite(row.het_f_strict)
+                strict = f"no call left at DP >= {t16}" if no_call else _number(row.het_f_strict)
             lines.append(
                 f"| {_cell(f.sample)} | {f.check} | {_number(f.value)} | {_cell(f.threshold)} | "
                 f"{strict} | {_number(row.mean_depth, 1)} | {_number(row.missingness)} | "
@@ -416,7 +421,8 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             "",
         ]
     lines += [f"![{figure.stem}]({figure.name})" for figure in s.figures]
-    lines += _group_ranges(r) + _batches(r)
+    if not too_few_sites(r.variant_qc.n_retained, r.thresholds):
+        lines += _group_ranges(r) + _batches(r)
     if any(f.check == HETEROZYGOSITY_CHECK for f in s.flags):
         lines += [""] + HETEROZYGOSITY_CAUSES
     return lines
@@ -482,6 +488,7 @@ def most_negative_pairs(
             p
             for p in pairs
             if math.isfinite(p.kinship)
+            and p.degree != "not assessed"  # below T17: not assessed (2026-11-24)
             and p.kinship < 0
             and p.sample_a in rows
             and p.sample_b in rows
@@ -516,7 +523,7 @@ def _negative_kinship(r: ReportInputs) -> list[str]:
         'from two distinct populations"); and a sample with few heterozygous calls, which '
         "makes the denominator small (inbreeding, low depth or allelic dropout, or sex "
         "chromosomes in a ZW or XY species). A third, smaller cause lowers every value: genotype "
-        "error (miscalled heterozygotes), about 0.02 in the simulated data. A negative value "
+        "error (miscalled heterozygotes). A negative value "
         'does not mean "less than unrelated". The degree bins assume an outbred population, so '
         "in an inbred one they are approximate (first-degree values above 0.25 are possible).",
         "",
@@ -629,13 +636,27 @@ def _relatedness(r: ReportInputs) -> list[str]:
         for degree, n in p.degree_counts.items()
     ]
     t17 = r.thresholds["min_shared_sites"]
-    few = sum(1 for x in p.pairs if x.shared_sites < t17)
-    if few:
+    below = [x for x in p.pairs if x.shared_sites < t17 and math.isfinite(x.kinship)]
+    if below:
+        n = len(below)
         lines += [
             "",
-            f"{few} pairs rest on fewer than T17 = {t17} shared sites: their kinship is not "
-            "assessed (degree 'not assessed').",
+            f"{n} pair{'' if n == 1 else 's'} rest{'s' if n == 1 else ''} on fewer than T17 = "
+            f"{t17} shared sites: {'its' if n == 1 else 'their'} kinship is not assessed (degree "
+            "'not assessed'), not used for the extreme kinship pattern and not in the tables "
+            "below. Pairs below T17, by name, so that none disappears (a kinship at duplicate "
+            "level here may still be the same individual):",
+            "",
+            "| Sample | Sample | Kinship | Shared sites |",
+            "|---|---|---|---|",
         ]
+        lines += [
+            f"| {_code(x.sample_a)} | {_code(x.sample_b)} | {_number(x.kinship)} | "
+            f"{x.shared_sites} |"
+            for x in below[:50]
+        ]
+        if n > 50:
+            lines.append(f"| ... and {n - 50} more | | | |")
     lines.append("")
     if p.flags:
         lines += [
@@ -658,7 +679,7 @@ def _relatedness(r: ReportInputs) -> list[str]:
     lines += [
         "",
         "First- and second-degree pairs within a sampling group, or with a sample of "
-        "unknown group (listed, not flagged):",
+        "unknown group, and third-degree pairs within a sampling group (listed, not flagged):",
         "",
     ]
     if p.listed:
