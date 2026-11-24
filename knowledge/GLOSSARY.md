@@ -112,7 +112,8 @@ Entry format:
 ### Extreme kinship pattern
 **Definition:** A sample whose median KING-robust kinship to the other samples of its own sampling group (declared replicates left out) is below T11. A "needs review" flag: it can reflect contamination or a sample from another population, but also chance (about 5% of unrelated samples on simulated data at T11 = −0.05).
 **Not to be confused with:** A heterozygosity outlier (based on F_HOM, one sample at a time).
-**Source:** DECISION (director, 2026-11-21). Approved by the director, 2026-11-21.
+**Rules:** absolute (median below T11, the default) or, for measurement, relative (T18 = k > 0: below the group's median of the per-sample medians minus k x scaled MAD; ticket 24).
+**Source:** DECISION (director, 2026-11-21); relative rule DECISION (director, 2026-11-24). Approved by the director, 2026-11-21 and 2026-11-24.
 
 ### Sample swap
 **Definition:** Two samples whose DNA was exchanged (for example two tubes swapped in the lab): the VCF column labelled with one sample holds the other's genotypes, while the sample sheet still describes the labels. A swap is detectable only through a link to the DNA's true individual: a replicate of that individual, or a first- or second-degree relative in its true sampling group. A swap within a sampling group without such links is not detectable without a pedigree (Slice 2).

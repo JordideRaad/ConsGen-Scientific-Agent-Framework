@@ -18,7 +18,6 @@ from sciagent.errors import QcInputError
 from sciagent.qc import run_qc
 
 PATTERN = "extreme kinship pattern"
-MARK = pytest.mark.xfail(strict=True, reason="ticket 24: relative T11 rule not built yet")
 
 
 def config_with(tmp_path, drop=(), **settings):
@@ -39,13 +38,11 @@ def config_with(tmp_path, drop=(), **settings):
 # --- T18 in the config ------------------------------------------------------------------
 
 
-@MARK
 def test_t18_defaults_to_the_absolute_rule():
     assert load_config(DEFAULT_QC_CONFIG)["extreme_kinship_relative_mads"] == 0
     assert THRESHOLD_LABELS["extreme_kinship_relative_mads"] == "T18"
 
 
-@MARK
 def test_a_config_without_t18_keeps_the_absolute_rule(tmp_path):
     path = config_with(tmp_path, drop=("extreme_kinship_relative_mads",))
     assert "extreme_kinship_relative_mads" not in path.read_text(encoding="utf-8")
@@ -53,7 +50,6 @@ def test_a_config_without_t18_keeps_the_absolute_rule(tmp_path):
     assert load_config(path)["extreme_kinship_relative_mads"] == 0
 
 
-@MARK
 def test_a_negative_k_is_refused(tmp_path):
     with pytest.raises(QcInputError, match="extreme_kinship_relative_mads = -1 is not possible"):
         load_config(config_with(tmp_path, extreme_kinship_relative_mads=-1))
@@ -62,7 +58,6 @@ def test_a_negative_k_is_refused(tmp_path):
 # --- The rule (pure function) -----------------------------------------------------------
 
 
-@MARK
 def test_the_relative_limit_is_a_known_answer():
     # Medians -0.08 ... -0.12 and one at -0.40: median -0.105; absolute deviations 0.025,
     # 0.015, 0.005, 0.005, 0.015, 0.295 -> MAD 0.015, scaled 1.4826 x 0.015 = 0.022239;
@@ -76,7 +71,6 @@ def test_the_relative_limit_is_a_known_answer():
     assert limit == pytest.approx(-0.171717, abs=1e-6)
 
 
-@MARK
 def test_medians_without_spread_give_no_limit():
     from sciagent.pairchecks import relative_limit
 
@@ -117,7 +111,6 @@ def flagged(result):
     )
 
 
-@MARK
 def test_a_shifted_group_the_absolute_rule_flags_all_the_relative_rule_only_the_outlier(
     tmp_path, plink2
 ):
@@ -140,7 +133,6 @@ def test_a_shifted_group_the_absolute_rule_flags_all_the_relative_rule_only_the_
     assert "scaled MAD" in flag.threshold and "k = 3" in flag.threshold
 
 
-@MARK
 def test_the_report_names_the_rule_and_its_values(tmp_path, plink2):
     # Planted error: the report's method notes quoted T11 as -0.05 whatever the config said.
     vcf, sheet = shifted_group(tmp_path)
@@ -169,7 +161,6 @@ def test_the_report_names_the_rule_and_its_values(tmp_path, plink2):
     assert "relative rule" in choices and "T18" in choices and "k = 3" in choices
 
 
-@MARK
 def test_the_comparison_config_runs_the_relative_rule_at_k_2_3_and_4(monkeypatch):
     from sciagent.sensitivity import load_sensitivity_config
 

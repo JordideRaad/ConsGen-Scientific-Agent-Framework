@@ -713,6 +713,14 @@ def _relatedness(r: ReportInputs) -> list[str]:
             + ", ".join(_cell(g) for g in p.kinship_pattern_too_small)
             + ".",
         ]
+    if p.kinship_pattern_no_spread:
+        lines += [
+            "",
+            "Extreme kinship pattern not assessed (relative rule, T18: the group's median "
+            "kinships have no spread, so no outlier can be defined): "
+            + ", ".join(_cell(g) for g in p.kinship_pattern_no_spread)
+            + ".",
+        ]
     replicates = [x for x in p.pairs if x.declared_replicates]
     if replicates:
         lines += [
@@ -740,7 +748,24 @@ def _relatedness(r: ReportInputs) -> list[str]:
     return lines + [""] + _negative_kinship(r)
 
 
+def _kinship_rule_note(t: dict) -> str:
+    """Which rule the extreme kinship pattern used (T11 absolute, or T18 relative)."""
+    k = t["extreme_kinship_relative_mads"]
+    if k == 0:
+        return (
+            "- The extreme kinship pattern uses the absolute rule (T11; T18 = 0). A relative "
+            "rule (T18 > 0) is available for comparison (ticket 24)."
+        )
+    return (
+        f"- PARAMETER (ticket 24; DECISION, director, 2026-11-24): the extreme kinship pattern "
+        f"uses the relative rule (T18: k = {k:g}): a sample is flagged when its median kinship "
+        "is below its group's median of these medians minus k x scaled MAD (no floor), instead "
+        "of T11."
+    )
+
+
 def _choices(r: ReportInputs) -> list[str]:
+    t = r.thresholds
     lines = [
         "- STANDARD: sample missingness is the share of sites with a missing genotype, as in "
         "PLINK 2 `--missing`.",
@@ -777,8 +802,10 @@ def _choices(r: ReportInputs) -> list[str]:
         "concordance >= T10; declared replicates below either are a replicate discordance.",
         "- DECISION (G-Q9): relatives across sampling groups and the extreme kinship pattern "
         "are 'needs review', not findings.",
-        "- ASSUMPTION: T10 (concordance 0.95) and T11 (median kinship -0.05) have no published "
-        "basis; both are in the sensitivity analysis.",
+        f"- ASSUMPTION: T10 (concordance {t['min_replicate_concordance']}) and T11 (median "
+        f"kinship {t['extreme_kinship_median']}) have no published basis; both are in the "
+        "sensitivity analysis.",
+        _kinship_rule_note(t),
         "- Declared replicates are one individual, so they are never treated as relatives "
         "across groups; replicates that cannot be compared, undeclared duplicate-level "
         "pairs with low concordance, and pairs on fewer than T17 shared sites whose kinship "

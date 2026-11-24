@@ -24,6 +24,7 @@ king_second_degree_min = 0.0884   # T9
 king_third_degree_min = 0.0442    # T9
 min_replicate_concordance = 0.95  # T10: share of identical non-missing genotypes for "same individual"
 extreme_kinship_median = -0.05    # T11: flag samples whose median kinship to the others of their own sampling group is below this
+extreme_kinship_relative_mads = 0.0  # T18: 0 = absolute rule (T11); k > 0 = flag below the group's median of median kinships - k x scaled MAD instead (PARAMETER, director, 2026-11-24)
 min_group_size = 5                # T12: sampling groups with fewer individuals are "too small to assess"
 min_retained_sites = 1000        # T13: fewer retained sites -> sample and pair checks "too few sites to assess" (PARAMETER, director, 2026-11-22)
 pca_ld_window = 50                # T14: LD pruning for the PCA only, window in SNPs (STANDARD method, Anderson et al. 2010; PARAMETER)

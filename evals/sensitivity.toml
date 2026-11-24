@@ -73,3 +73,15 @@ note = "T8 floor 0.015 (clean groups had scaled MAD 0.012 to 0.029 in the ticket
 threshold = "het_outlier_min_scaled_mad"
 value = 0.020
 note = "T8 floor 0.020"
+
+# T18, baseline 0 = the absolute T11 rule (ticket 24; DECISION, director, 2026-11-24).
+# The comparison itself (k = 2, 3, 4) runs from evals/t11_rule.toml.
+[[variant]]
+threshold = "extreme_kinship_relative_mads"
+value = 2.0
+note = "relative T11 rule, k = 2"
+
+[[variant]]
+threshold = "extreme_kinship_relative_mads"
+value = 4.0
+note = "relative T11 rule, k = 4"

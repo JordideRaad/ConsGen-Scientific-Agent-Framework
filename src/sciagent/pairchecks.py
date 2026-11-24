@@ -7,7 +7,8 @@ genotype concordance for declared replicates and duplicate-level pairs (T10), an
   c. relatives across sampling groups (needs review): a first- or second-degree pair in
      different sampling groups;
   d. extreme kinship pattern (needs review): a sample whose median kinship to the other
-     samples of its own sampling group is below T11;
+     samples of its own sampling group is below T11 (absolute rule), or, when T18 = k > 0,
+     below its group's median of these medians minus k x scaled MAD (relative rule, ticket 24);
 and three flags so that nothing disappears silently (needs review): declared replicates that
 cannot be compared, an undeclared duplicate-level pair with low concordance, and a pair on
 fewer than T17 shared sites whose kinship is at duplicate level.
@@ -23,6 +24,7 @@ import numpy as np
 
 from sciagent.guards import too_few_sites
 from sciagent.plink import plink_number, read_plink_table, run_plink2
+from sciagent.samplechecks import MAD_SCALE
 from sciagent.samplesheet import SampleRecord
 
 FINDING = "finding"
@@ -94,6 +96,8 @@ class PairChecksResult:
     status: "assessed", or why the pair checks could not run.
     median_kinship: per sample, the median kinship within its own sampling group (check d).
     kinship_pattern_too_small: groups below T12 individuals, not assessed for check d.
+    kinship_pattern_no_spread: with the relative rule (T18 > 0), groups whose medians have no
+        spread (scaled MAD 0), not assessed for check d.
     not_in_a_group: samples without a sampling group, not assessed for checks c and d.
     """
 
@@ -106,6 +110,7 @@ class PairChecksResult:
     heterozygosity_figure: Path | None = None  # kinship against the lower H_O (ticket 19)
     median_kinship: dict[str, float] = field(default_factory=dict)
     kinship_pattern_too_small: list[str] = field(default_factory=list)
+    kinship_pattern_no_spread: list[str] = field(default_factory=list)
     not_in_a_group: list[str] = field(default_factory=list)
 
 
@@ -278,6 +283,22 @@ def _duplicate_below_t17(pair: PairRow, t: dict[str, float | int]) -> PairFlag |
     )
 
 
+def relative_limit(medians: list[float], k: float) -> tuple[float, float, float] | None:
+    """The relative rule's limit for one sampling group (T18; ticket 24): the median of the
+    samples' median kinships minus k x their scaled MAD (MAD x 1.4826, as T8 does for F_HOM).
+    No floor on the scaled MAD (DECISION, director, 2026-11-24). Returns (limit, centre,
+    scaled MAD), or None when the medians have no spread (scaled MAD 0), so that no outlier can
+    be defined."""
+    values = np.array([m for m in medians if math.isfinite(m)])
+    if len(values) == 0:
+        return None
+    centre = float(np.median(values))
+    scaled_mad = MAD_SCALE * float(np.median(np.abs(values - centre)))
+    if scaled_mad == 0:
+        return None
+    return centre - k * scaled_mad, centre, scaled_mad
+
+
 def _extreme_kinship_pattern(
     pairs: list[PairRow],
     samples: list[str],
@@ -286,11 +307,13 @@ def _extreme_kinship_pattern(
     site_stat_samples: list[str],
     t: dict[str, float | int],
     stats: dict[str, tuple[float | None, float | None]] | None = None,
-) -> tuple[dict[str, float], list[PairFlag], list[str]]:
+) -> tuple[dict[str, float], list[PairFlag], list[str], list[str]]:
     """Check d. DECISION (director, 2026-11-21): a sample's median KING kinship to the
     site-statistic samples of its own sampling group, leaving out its declared replicates
     (kinship across groups is negative from population structure alone). Groups need at least T12
-    site-statistic individuals (as for F_HOM). Returns (medians, flags, groups too small)."""
+    site-statistic individuals (as for F_HOM). The limit is T11 (absolute rule), or with
+    T18 = k > 0 the group's relative limit (relative_limit, over the site-statistic samples'
+    medians; ticket 24). Returns (medians, flags, groups too small, groups without spread)."""
     individuals_in: dict[str, set[str]] = {}
     for s in site_stat_samples:
         if group.get(s):
@@ -310,7 +333,7 @@ def _extreme_kinship_pattern(
         if p.sample_a in reference:
             within[p.sample_b].append(p.kinship)
     medians = {s: float(np.median(v)) for s, v in within.items() if v}
-    limit = t["extreme_kinship_median"]
+    limits, no_spread = _limits(medians, group, reference, large_enough, t)
     flags = [
         PairFlag(
             s,
@@ -318,16 +341,47 @@ def _extreme_kinship_pattern(
             "extreme kinship pattern",
             NEEDS_REVIEW,
             medians[s],
-            f"median kinship within the group < {limit}",
+            limits[group[s]][1],
             f"median KING kinship to the {len(within[s])} other samples of group "
             f"{group[s]}{_stats_note(stats, s)}; usually low heterozygosity (inbreeding, or "
             "allelic dropout at low depth; KING-robust divides by the heterozygous calls), or "
             "chance near the threshold; less often a sample from another population",
         )
         for s in samples
-        if s in medians and medians[s] < limit
+        if s in medians and group[s] in limits and medians[s] < limits[group[s]][0]
     ]
-    return medians, flags, sorted(groups - large_enough)
+    return medians, flags, sorted(groups - large_enough), no_spread
+
+
+def _limits(
+    medians: dict[str, float],
+    group: dict[str, str],
+    reference: set[str],
+    groups: set[str],
+    t: dict[str, float | int],
+) -> tuple[dict[str, tuple[float, str]], list[str]]:
+    """Per sampling group, the limit of check d and its text for the flag's threshold column:
+    T11 for every group (absolute rule), or with T18 = k > 0 the group's relative limit over
+    the medians of its site-statistic samples. Returns (group -> (limit, text), groups whose
+    medians have no spread under the relative rule)."""
+    k = t["extreme_kinship_relative_mads"]
+    if k == 0:
+        absolute = t["extreme_kinship_median"]
+        return {g: (absolute, f"median kinship within the group < {absolute}") for g in groups}, []
+    limits, no_spread = {}, []
+    for g in sorted(groups):
+        pool = [m for s, m in medians.items() if group[s] == g and s in reference]
+        found = relative_limit(pool, k)
+        if found is None:
+            no_spread.append(g)
+            continue
+        limit, centre, scaled_mad = found
+        limits[g] = (
+            limit,
+            f"median kinship within the group < {limit:.3f} (relative rule, T18: k = {k:g}; "
+            f"group median {centre:.3f} - k x scaled MAD {scaled_mad:.3f})",
+        )
+    return limits, no_spread
 
 
 def _stats_note(stats: dict[str, tuple[float | None, float | None]] | None, s: str) -> str:
@@ -358,7 +412,8 @@ def run_pair_checks(
     site_stat_samples: one sample per individual; counts the individuals per group (T12).
     sample_stats: sample -> (H_O, F_HOM), shown in a T11 flag's evidence (ticket 20).
     thresholds: uses T9 (king_*_min), T10 (min_replicate_concordance), T11
-        (extreme_kinship_median) and T12 (min_group_size).
+        (extreme_kinship_median), T12 (min_group_size), T17 (min_shared_sites) and T18
+        (extreme_kinship_relative_mads).
     """
     empty_counts = dict.fromkeys(DEGREES, 0)
     if len(samples) < 2:
@@ -406,7 +461,7 @@ def run_pair_checks(
         and ((p.degree in CLOSE and not_flagged_across(p)) or third_degree_within(p))
     ]
 
-    medians, pattern_flags, too_small = _extreme_kinship_pattern(
+    medians, pattern_flags, too_small, no_spread = _extreme_kinship_pattern(
         pairs, samples, group, individual, site_stat_samples, t, sample_stats
     )
     flags += pattern_flags
@@ -425,5 +480,6 @@ def run_pair_checks(
         counts,
         median_kinship=medians,
         kinship_pattern_too_small=too_small,
+        kinship_pattern_no_spread=no_spread,
         not_in_a_group=[s for s in samples if not group[s]],
     )
