@@ -71,6 +71,8 @@ def test_recomputed_stats_at_t1_equal_the_report_and_a_stricter_depth_drops_shal
     assert stats["g1"].f_hom_new > stats["g1"].f_hom_report
     assert stats["g1"].missingness_new > stats["g1"].missingness_report
     assert stats["g2"].obs_het_new == pytest.approx(stats["g2"].obs_het_report)
+    at_t1 = {s.sample: s for s in recompute_sample_stats(result.report_path, min_dp=5)}
+    assert at_t1["g1"].obs_het_new == pytest.approx(_sample(result, "g1").obs_het)
 
 
 def test_a_depth_below_t1_is_refused(tmp_path, plink2):
@@ -166,6 +168,7 @@ def test_an_unknown_column_is_refused(tmp_path, plink2):
 # --- check_provenance ---------------------------------------------------------------------
 
 
+@pytest.mark.xfail(strict=True, reason="ticket 21 review: not implemented yet")
 def test_an_untouched_report_passes_every_provenance_check(tmp_path, plink2):
     from sciagent.reviewtools import check_provenance
 
@@ -173,7 +176,9 @@ def test_an_untouched_report_passes_every_provenance_check(tmp_path, plink2):
 
     checks = check_provenance(result.report_path)
 
-    assert checks and all(c.ok for c in checks), [c for c in checks if not c.ok]
+    assert checks and not [c for c in checks if c.ok is False]
+    (git,) = [c for c in checks if c.item.startswith("git")]
+    assert git.ok is None  # reported, not compared as a pass
 
 
 def test_a_changed_input_threshold_or_tool_version_is_reported_by_name(tmp_path, plink2):
@@ -257,3 +262,128 @@ def test_the_check_commands_run_and_warn_about_private_data(tmp_path, plink2, ca
     with pytest.raises(SystemExit):
         main(["check", "--help"])
     assert "simulated and public data only" in capsys.readouterr().out
+
+
+# --- Review findings (ticket 21) --------------------------------------------------------
+
+REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 21 review: not implemented yet")
+
+
+@REVIEW_XFAIL
+def test_stats_work_when_plink_renames_the_chromosomes(tmp_path, plink2):
+    # PLINK 2 writes "chr1" as "1" in its outputs; the site matching must not depend on it.
+    from sciagent.reviewtools import recompute_sample_stats
+
+    rng = np.random.default_rng(212)
+    genotypes = hwe_genotypes(rng, 20, 60, 0.2, 0.8)
+    chroms = [f"chr{i % 3 + 1}" for i in range(60)]
+    chroms.sort(key=lambda c: int(c[3:]))
+    vcf, sheet = write_dataset(tmp_path, [("g", 20)], genotypes, chroms=chroms)
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False, pdf=False)
+
+    stats = {s.sample: s for s in recompute_sample_stats(result.report_path, min_dp=10)}
+
+    assert stats["g1"].f_hom_report == pytest.approx(_sample(result, "g1").het_f, abs=1e-6)
+
+
+@REVIEW_XFAIL
+def test_a_moved_report_folder_is_read_from_where_it_is_now(tmp_path, plink2):
+    # The report's own outputs are found next to the report, not at the recorded path.
+    from sciagent.reviewtools import check_provenance, recompute_sample_stats
+
+    result = report_with_shallow_hets(tmp_path)
+    moved = tmp_path / "moved"
+    shutil.copytree(result.report_path.parent, moved)
+    shutil.rmtree(result.report_path.parent)
+    report = moved / result.report_path.name
+
+    stats = recompute_sample_stats(report, min_dp=10)
+
+    assert len(stats) == 20
+    assert not [
+        c for c in check_provenance(report) if c.item.startswith("output") and c.ok is False
+    ]
+
+
+@REVIEW_XFAIL
+def test_a_missing_plink_or_unreadable_config_is_a_fail_line_not_a_crash(
+    tmp_path, plink2, monkeypatch
+):
+    import sciagent.reviewtools
+    from sciagent.errors import ToolNotFoundError
+    from sciagent.reviewtools import check_provenance
+
+    result = report_with_shallow_hets(tmp_path)
+
+    def no_plink():
+        raise ToolNotFoundError("PLINK 2 not found (planted)")
+
+    monkeypatch.setattr(sciagent.reviewtools, "find_plink2", no_plink)
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    broken = tmp_path / "broken.toml"
+    broken.write_text("[thresholds]\nmin_genotype_depth = 'five'\n", encoding="utf-8")
+    record["inputs"] = [
+        dict(i, path=str(broken)) if i["role"] == "config" else i for i in record["inputs"]
+    ]
+    result.provenance_path.write_text(json.dumps(record), encoding="utf-8")
+
+    failed = {c.item: c.detail for c in check_provenance(result.report_path) if c.ok is False}
+
+    assert "not found (planted)" in failed["tool plink2 version"]
+    assert "config" in " ".join(failed)
+
+
+@REVIEW_XFAIL
+def test_a_malformed_provenance_record_is_an_input_error(tmp_path, plink2):
+    from sciagent.reviewtools import check_provenance
+
+    result = report_with_shallow_hets(tmp_path)
+    result.provenance_path.write_text('{"inputs": []}', encoding="utf-8")
+
+    with pytest.raises(QcInputError, match="provenance"):
+        check_provenance(result.report_path)
+
+
+@REVIEW_XFAIL
+def test_a_threshold_added_to_the_config_after_the_run_is_reported(tmp_path, plink2):
+    from sciagent.reviewtools import check_provenance
+
+    result = report_with_shallow_hets(tmp_path)
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    del record["thresholds"]["pca_min_individuals"]  # as if the run predates T15
+    result.provenance_path.write_text(json.dumps(record), encoding="utf-8")
+
+    failed = {c.item for c in check_provenance(result.report_path) if c.ok is False}
+
+    assert "threshold pca_min_individuals" in failed
+
+
+@REVIEW_XFAIL
+def test_overlap_refuses_a_sample_with_itself_and_leaves_undefined_kinship_undefined(
+    tmp_path, plink2
+):
+    # A sample without a heterozygous call at the shared sites makes KING-robust undefined
+    # (its denominator is 0): None, with the reason, never -inf.
+    from sciagent.reviewtools import pair_overlap
+
+    rng = np.random.default_rng(213)
+    genotypes = hwe_genotypes(rng, 20, 300, 0.2, 0.8)
+    genotypes[genotypes[:, 4] == 1, 4] = 0  # g5: no heterozygous call
+    chroms = [f"c{i + 1}" for i in range(300)]
+    vcf, sheet = write_dataset(tmp_path, [("g", 20)], genotypes, chroms=chroms)
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False, pdf=False)
+
+    with pytest.raises(QcInputError, match="itself"):
+        pair_overlap(result.report_path, "g5", "g5")
+    overlap = pair_overlap(result.report_path, "g5", "g6")
+    assert overlap.king is None and "no heterozygous call" in overlap.king_note
+
+
+@REVIEW_XFAIL
+def test_every_check_subcommand_warns_about_private_data(capsys):
+    from sciagent.cli import main
+
+    for tool in ("stats", "overlap", "summary", "provenance"):
+        with pytest.raises(SystemExit):
+            main(["check", tool, "--help"])
+        assert "simulated and public data only" in capsys.readouterr().out, tool
