@@ -12,7 +12,6 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
-import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -273,10 +272,6 @@ def test_a_failure_in_the_unrelated_pca_leaves_the_first_pca(tmp_path, plink2, m
     assert "planted" in result.pca.unrelated.status
 
 
-MARK = "ticket 23 bug review"
-
-
-@pytest.mark.xfail(strict=True, reason=MARK)
 def test_a_failing_unrelated_panel_leaves_the_first_pca(tmp_path, plink2, monkeypatch):
     # Planted error (bug review): drawing the unrelated panel fails. Only the unrelated PCA is
     # not assessed; the first PCA and its figures are still shown.
@@ -300,7 +295,6 @@ def test_a_failing_unrelated_panel_leaves_the_first_pca(tmp_path, plink2, monkey
     assert result.pca.figures and all(f.is_file() for f in result.pca.figures)
 
 
-@pytest.mark.xfail(strict=True, reason=MARK)
 def test_a_failed_pca_step_records_no_unrelated_pca(tmp_path, plink2, monkeypatch):
     # Planted error (bug review): the figure step fails as a whole, so the PCA is not assessed;
     # the provenance must not keep an assessed unrelated PCA next to it.
@@ -319,7 +313,6 @@ def test_a_failed_pca_step_records_no_unrelated_pca(tmp_path, plink2, monkeypatc
     assert record["pca"].get("unrelated") is None
 
 
-@pytest.mark.xfail(strict=True, reason=MARK)
 def test_the_provenance_names_the_sample_kept_for_each_cluster(tmp_path, plink2):
     vcf, sheet, family = family_dataset(tmp_path, n_founders=12, n_sibs=2)
 

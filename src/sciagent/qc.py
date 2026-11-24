@@ -95,10 +95,28 @@ def _new_report_path(out_dir: Path, name: str, started: str) -> Path:
     return path
 
 
+def _pca_figures(
+    pca_result: PcaResult, rows: dict, out_dir: Path, stem: str, has_sex: bool
+) -> dict[str, Path]:
+    """Draw PC1-PC2 and PC1-PC3 (each with both PCAs side by side); role -> figure path."""
+    figures = {}
+    n_pcs = len(pca_result.eigenvalues)
+    for a, b in ((1, 2), (1, 3)):
+        if b > n_pcs:
+            continue  # that PC does not exist (too few sites or individuals)
+        path = out_dir / f"{stem}_pca_{a}_{b}.png"
+        figures[f"figure_pca_{a}_{b}"] = pca_figure(pca_result, rows, path, (a, b), has_sex)
+    return figures
+
+
 def _unrelated_pca(variant_qc, pair_checks, pca_result, thresholds, work_dir) -> PcaResult:
     """The PCA on unrelated individuals (ticket 23). As for the first PCA (DECISION,
     director, 2026-11-23, after the ticket 17 review), any failure makes it "not assessed"
-    with the reason; here only the unrelated PCA, so the first PCA is still shown."""
+    with the reason; here only the unrelated PCA, so the first PCA is still shown. Without
+    assessed pair checks no relative can be found, so the unrelated PCA is not run."""
+    if pair_checks.status != "assessed":
+        reason = f"the pair checks were not assessed ({pair_checks.status})"
+        return not_assessed(PcaResult(status="assessed"), reason)
     try:
         return run_unrelated_pca(
             variant_qc.plink_vcf,
@@ -236,14 +254,18 @@ def run_qc(
                     pca_result.unrelated = _unrelated_pca(
                         variant_qc, pair_checks, pca_result, thresholds, work_dir
                     )
-                    n_pcs = len(pca_result.eigenvalues)
-                    for a, b in ((1, 2), (1, 3)):
-                        if b > n_pcs:
-                            continue  # that PC does not exist (too few sites or individuals)
-                        path = out_dir / f"{stem}_pca_{a}_{b}.png"
-                        pca_figures[f"figure_pca_{a}_{b}"] = pca_figure(
-                            pca_result, rows, path, (a, b), "sex" in sheet.optional_columns
-                        )
+                    has_sex = "sex" in sheet.optional_columns
+                    try:
+                        pca_figures = _pca_figures(pca_result, rows, out_dir, stem, has_sex)
+                    except Exception as error:  # noqa: BLE001 (ticket 23: see below)
+                        unrelated = pca_result.unrelated
+                        if unrelated is None or unrelated.status != "assessed":
+                            raise
+                        # Only the unrelated panel may have failed: mark the unrelated PCA
+                        # not assessed and draw again (a second failure is the whole PCA's).
+                        reason = f"its figure panel failed ({type(error).__name__}: {error})"
+                        not_assessed(unrelated, reason)
+                        pca_figures = _pca_figures(pca_result, rows, out_dir, stem, has_sex)
                     pca_result.figures = list(pca_figures.values())
             except Exception as error:  # noqa: BLE001 (see the DECISION below)
                 # DECISION (director, 2026-11-23, after the ticket 17 review): the PCA is

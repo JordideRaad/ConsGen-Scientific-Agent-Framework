@@ -104,6 +104,7 @@ class PcaResult:
             record["unrelated"] = {
                 **self.unrelated.record(),
                 "projected": self.unrelated.projected,
+                "projected_why": self.unrelated.projected_why,  # relative -> sample kept
             }
         return record
 
@@ -151,8 +152,10 @@ def not_assessed(result: PcaResult, reason: str) -> PcaResult:
     result.warning = None
     result.samples, result.eigenvalues, result.variance_share = [], [], []
     result.coordinates = np.zeros((0, 0))
-    # No projection ran, so no sample is presented as projected (ticket 23 review).
+    # No projection ran, so no sample is presented as projected (ticket 23 review); and a
+    # PCA that is not assessed carries no unrelated PCA of its own (ticket 23 bug review).
     result.projected, result.projected_why, result.between_groups = [], {}, []
+    result.unrelated = None
     return result
 
 
@@ -354,9 +357,10 @@ def run_unrelated_pca(
             return result
         if why:
             _project(plink_vcf, list(why), files, work_dir, result)
-    except (PlinkError, OSError, ValueError, IndexError, KeyError) as error:
-        reason = _plink_reason(error) if isinstance(error, PlinkError) else repr(error)
-        return not_assessed(result, f"PLINK 2 could not compute the PCA ({reason})")
+    except PlinkError as error:
+        return not_assessed(result, f"PLINK 2 could not compute the PCA ({_plink_reason(error)})")
+    except (OSError, ValueError, IndexError, KeyError) as error:
+        return not_assessed(result, f"the projection failed ({error!r})")
     _align_signs(result, reference)
     result.between_groups = between_groups(result, groups, samples)
     return result
