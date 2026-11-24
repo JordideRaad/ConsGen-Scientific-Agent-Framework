@@ -2,8 +2,10 @@
 
 Each tool reads a finished QC report folder: the report (`.md`), its provenance record
 (`.provenance.json`), the filtered VCF (the retained sites, with the T1 depth mask applied and
-raw DP kept) and the PLINK 2 outputs in `<report>_work/`. None of them changes a file in that
-folder; temporary files go to a temporary folder that is removed afterwards.
+raw DP kept) and the PLINK 2 outputs in `<report>_work/`. The report's own outputs are found
+next to the report, where it is now, so a moved or copied folder still works; the inputs
+(VCF, sample sheet, config) are found at the paths the provenance record gives. None of the
+tools changes a file; temporary files go to a temporary folder that is removed afterwards.
 
 DECISION (director, 2026-11-24, option A): the AI reviewer, and these tools when it runs them,
 are used on simulated and public data only. They print sample IDs, sampling groups and
@@ -13,7 +15,10 @@ is read by the director (CLAUDE.md rule 6). A pseudonymised mode is ticket 22.
 
 import json
 import math
+import re
+import subprocess
 import tempfile
+import warnings
 from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
@@ -21,19 +26,15 @@ from pathlib import Path
 import numpy as np
 
 from sciagent.config import load_config
-from sciagent.errors import QcInputError
-from sciagent.plink import (
-    find_plink2,
-    plink2_version,
-    plink_number,
-    read_plink_table,
-    run_plink2,
-)
+from sciagent.errors import QcInputError, ToolNotFoundError, ToolRunError
+from sciagent.plink import find_plink2, plink2_version, plink_number, read_plink_table, run_plink2
 from sciagent.provenance import sha256
 from sciagent.samplesheet import first_rows, read_sample_sheet
 from sciagent.vcf import VcfData, read_vcf
 
-MISSING = -1
+MISSING = -1  # a missing genotype, as in the VCF reader
+GROUP_FILE = re.compile(r"het_group(\d+)_freq\.afreq$")
+SHEET_COLUMNS = ("sampling_group", "sex", "batch")  # the columns summarise_by accepts
 
 
 # --- The report folder ------------------------------------------------------------------
@@ -55,8 +56,8 @@ class ReportFolder:
 
 
 def open_report(report: Path) -> ReportFolder:
-    """Find a report's provenance record and files; stop with a clear message if any is
-    missing. `report` is the report's `.md` file."""
+    """Find a report's provenance record and files; stop with a clear message if the record
+    is missing or incomplete. `report` is the report's `.md` file."""
     report = Path(report)
     provenance = report.with_name(report.stem + ".provenance.json")
     if not provenance.is_file():
@@ -64,9 +65,22 @@ def open_report(report: Path) -> ReportFolder:
             f"no provenance record next to {report} (expected {provenance.name}); the reviewer "
             "tools need it to find the report's inputs, outputs and thresholds"
         )
-    record = json.loads(provenance.read_text(encoding="utf-8"))
-    inputs = {i["role"]: Path(i["path"]) for i in record["inputs"]}
-    outputs = {o["role"]: Path(o["path"]) for o in record["outputs"]}
+    try:
+        record = json.loads(provenance.read_text(encoding="utf-8"))
+        inputs = {i["role"]: Path(i["path"]) for i in record["inputs"]}
+        # The report's own outputs sit next to it: found by file name, where the report is now.
+        outputs = {o["role"]: report.parent / Path(o["path"]).name for o in record["outputs"]}
+        for key in ("thresholds", "software"):
+            record[key]  # noqa: B018 (checks that the key exists)
+    except json.JSONDecodeError as error:
+        raise QcInputError(
+            f"provenance record {provenance.name} is not valid JSON: {error}"
+        ) from None
+    except (KeyError, TypeError) as error:
+        raise QcInputError(f"provenance record {provenance.name} lacks {error}") from None
+    for role in ("sample_sheet", "config"):
+        if role not in inputs:
+            raise QcInputError(f"provenance record {provenance.name} lacks the input {role!r}")
     return ReportFolder(report, record, inputs, outputs, report.with_name(report.stem + "_work"))
 
 
@@ -75,7 +89,10 @@ def _filtered(folder: ReportFolder) -> VcfData:
     path = folder.outputs.get("filtered_vcf")
     if path is None or not path.is_file():
         raise QcInputError(f"the filtered VCF of {folder.report.name} is missing ({path})")
-    return read_vcf(path)
+    data = read_vcf(path)
+    if len(data.pos) == 0:
+        raise QcInputError(f"{folder.report.name} has no retained sites: nothing to recompute")
+    return data
 
 
 def _alt_counts(data: VcfData) -> np.ndarray:
@@ -84,10 +101,15 @@ def _alt_counts(data: VcfData) -> np.ndarray:
     return np.where(missing, MISSING, data.genotypes.sum(axis=2))
 
 
-def _sample_index(data: VcfData, sample: str) -> int:
-    if sample not in data.samples:
-        raise QcInputError(f"sample {sample!r} is not in the report's VCF")
-    return data.samples.index(sample)
+def _missing_and_het(counts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per sample: missingness over the sites, and observed heterozygosity H_O."""
+    called = counts >= 0
+    n_called = called.sum(axis=0)
+    missingness = 1 - n_called / counts.shape[0]
+    heterozygous = (counts == 1).sum(axis=0)
+    obs_het = np.full(counts.shape[1], np.nan)
+    np.divide(heterozygous, n_called, out=obs_het, where=n_called > 0)
+    return missingness, obs_het
 
 
 # --- recompute_sample_stats ---------------------------------------------------------------
@@ -100,7 +122,8 @@ class SampleStats:
     missingness: share of retained sites where the genotype is missing.
     obs_het: observed heterozygosity H_O (share of called sites that are heterozygous).
     f_hom: F_HOM against the report's allele frequencies of the sample's sampling group
-        (PLINK 2 --het); None when the report did not assess the group.
+        (PLINK 2 --het); None when the report did not assess the group. The "report" values
+        are recomputed at T1 the same way, and equal the report's (a test checks this).
     """
 
     sample: str
@@ -113,61 +136,57 @@ class SampleStats:
     f_hom_new: float | None
 
 
-def _write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) -> None:
-    """A GT-only VCF of the given ALT counts, with PLINK 2 site IDs from the report."""
-    code = {MISSING: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
-    with open(path, "w", encoding="utf-8", newline="\n") as out:
-        out.write(
-            '##fileformat=VCFv4.2\n##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n'
-        )
-        out.write(
-            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t"
-            + "\t".join(data.samples)
-            + "\n"
-        )
-        for i in range(len(data.pos)):
-            cells = "\t".join(code[int(c)] for c in counts[i])
-            out.write(
-                f"{data.chrom[i]}\t{data.pos[i]}\t{ids[i]}\t{data.ref[i]}\t{data.alt[i]}\t.\t.\t.\tGT\t{cells}\n"
-            )
-
-
-def _report_frequencies(folder: ReportFolder, data: VcfData) -> list[tuple[Path, Path]]:
-    """Per assessed sampling group: (its samples file, its allele-frequency file) from the
-    report's work folder (DECISION, director, 2026-11-24, Q2: the report's frequencies)."""
-    groups = []
-    k = 1
-    while (folder.work / f"het_group{k}_freq.afreq").is_file():
-        groups.append(
-            (folder.work / f"het_group{k}_all.txt", folder.work / f"het_group{k}_freq.afreq")
-        )
-        k += 1
-    return groups
+def _report_groups(folder: ReportFolder) -> list[tuple[Path, Path]]:
+    """Every assessed sampling group of the report: (its samples file, its allele-frequency
+    file), found by listing the work folder (so a gap in the numbering drops nothing)
+    (DECISION, director, 2026-11-24, Q2: the report's frequencies)."""
+    found = sorted(
+        (int(m.group(1)), path)
+        for path in folder.work.glob("het_group*_freq.afreq")
+        if (m := GROUP_FILE.search(path.name))
+    )
+    return [(folder.work / f"het_group{k}_all.txt", path) for k, path in found]
 
 
 def _site_ids(afreq: Path, data: VcfData) -> list[str]:
-    """The report's PLINK 2 site IDs, matched to the filtered VCF by order. PLINK 2 writes
-    sites in file order, and the filtered VCF holds the same retained sites in the same order;
-    chromosome and alleles are checked site by site, so a mismatch stops the tool."""
+    """The report's PLINK 2 site IDs for the filtered VCF's sites.
+
+    ASSUMPTION (Claude, ticket 21; verified by a known-answer test): PLINK 2 writes sites in
+    file order, and the filtered VCF holds the same retained sites in the same order, so the
+    two are matched row by row. Checked: the same number of sites, the same REF and ALT at
+    every site, and the chromosome changing at the same sites (PLINK 2 may rename
+    chromosomes, for example chr1 to 1, so the names themselves are not compared)."""
     rows = read_plink_table(afreq)
     if len(rows) != len(data.pos):
         raise QcInputError(f"{afreq.name} has {len(rows)} sites, the filtered VCF {len(data.pos)}")
     for i, row in enumerate(rows):
-        if (row["CHROM"], row["REF"], row["ALT"]) != (data.chrom[i], data.ref[i], data.alt[i]):
+        same_alleles = (row["REF"], row["ALT"]) == (data.ref[i], data.alt[i])
+        new_chrom_plink = i > 0 and row["CHROM"] != rows[i - 1]["CHROM"]
+        new_chrom_vcf = i > 0 and data.chrom[i] != data.chrom[i - 1]
+        if not same_alleles or new_chrom_plink != new_chrom_vcf:
             raise QcInputError(f"{afreq.name} and the filtered VCF disagree at site {i + 1}")
     return [row["ID"] for row in rows]
+
+
+def _write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) -> None:
+    """A GT-only VCF of the given ALT counts, with the report's PLINK 2 site IDs."""
+    code = {MISSING: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
+    header = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(data.samples)
+    with open(path, "w", encoding="utf-8", newline="\n") as out:
+        out.write('##fileformat=VCFv4.2\n##FORMAT=<ID=GT,Number=1,Type=String,Description="GT">\n')
+        out.write(header + "\n")
+        for i in range(len(data.pos)):
+            cells = "\t".join(code[int(c)] for c in counts[i])
+            site = f"{data.chrom[i]}\t{data.pos[i]}\t{ids[i]}\t{data.ref[i]}\t{data.alt[i]}"
+            out.write(f"{site}\t.\t.\t.\tGT\t{cells}\n")
 
 
 def _f_hom(folder: ReportFolder, data: VcfData, counts: np.ndarray, temp: Path, tag: str) -> dict:
     """F_HOM per sample with PLINK 2 --het, against each group's report frequencies."""
     values: dict[str, float] = {}
-    groups = _report_frequencies(folder, data)
-    if not groups:
-        return values
-    ids = _site_ids(groups[0][1], data)
-    vcf = temp / f"{tag}.vcf"
-    _write_gt_vcf(vcf, data, counts, ids)
-    for k, (samples, afreq) in enumerate(groups, start=1):
+    for k, (samples, afreq) in enumerate(_report_groups(folder), start=1):
+        vcf = temp / f"{tag}_group{k}.vcf"
+        _write_gt_vcf(vcf, data, counts, _site_ids(afreq, data))
         prefix = temp / f"{tag}_het{k}"
         run_plink2(
             ["--vcf", str(vcf), "--allow-extra-chr", "--keep", str(samples),
@@ -177,17 +196,6 @@ def _f_hom(folder: ReportFolder, data: VcfData, counts: np.ndarray, temp: Path, 
         for row in read_plink_table(prefix.with_suffix(".het")):
             values[row["IID"]] = plink_number(row["F"])
     return values
-
-
-def _missing_and_het(counts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    called = counts >= 0
-    n_called = called.sum(axis=0)
-    missingness = 1 - n_called / counts.shape[0]
-    with np.errstate(invalid="ignore", divide="ignore"):
-        obs_het = np.where(
-            n_called > 0, (counts == 1).sum(axis=0) / np.maximum(n_called, 1), np.nan
-        )
-    return missingness, obs_het
 
 
 def recompute_sample_stats(report: Path, min_dp: int) -> list[SampleStats]:
@@ -236,8 +244,8 @@ class PairOverlap:
     het_a, het_b: heterozygous calls of each sample at those sites (N_Aa).
     double_het: sites where both are heterozygous (N_Aa,Aa).
     opposite_hom: sites where they are opposite homozygotes (N_AA,aa).
-    king: KING-robust recomputed from these counts; king_report: PLINK 2's value in the
-        report's work folder (None if not found).
+    king: KING-robust recomputed from these counts, or None when it is undefined (king_note
+        says why); king_report: PLINK 2's value in the report's work folder (None if absent).
     """
 
     sample_a: str
@@ -247,15 +255,19 @@ class PairOverlap:
     het_b: int
     double_het: int
     opposite_hom: int
-    king: float
+    king: float | None
+    king_note: str
     king_report: float | None
 
 
-def _king_from_counts(het_i: int, het_j: int, double_het: int, opposite_hom: int) -> float:
-    """Eq. 11 of Manichaikul et al. 2010, with i the less heterozygous sample."""
+def king_from_counts(het_i: int, het_j: int, double_het: int, opposite_hom: int) -> float | None:
+    """Eq. 11 of Manichaikul et al. 2010, with i the less heterozygous sample. None when that
+    sample has no heterozygous call at the shared sites: the denominator is 0, so the value
+    is undefined (the report calls such a pair "not assessed"; DECISION, director,
+    2026-11-24)."""
     low, high = min(het_i, het_j), max(het_i, het_j)
     if low == 0:
-        return -math.inf if double_het - 2 * opposite_hom <= 0 else math.inf
+        return None
     return (double_het - 2 * opposite_hom) / (2 * low) + 0.5 - (low + high) / (4 * low)
 
 
@@ -271,18 +283,29 @@ def _report_king(folder: ReportFolder, a: str, b: str) -> float | None:
 
 def pair_overlap(report: Path, sample_a: str, sample_b: str) -> PairOverlap:
     """Count the shared sites behind a pair's kinship, and recompute KING-robust from them."""
+    if sample_a == sample_b:
+        raise QcInputError(f"pair_overlap compares two samples; {sample_a!r} was given with itself")
     folder = open_report(report)
     data = _filtered(folder)
     counts = _alt_counts(data)
-    a, b = counts[:, _sample_index(data, sample_a)], counts[:, _sample_index(data, sample_b)]
+    for sample in (sample_a, sample_b):
+        if sample not in data.samples:
+            raise QcInputError(f"sample {sample!r} is not in the report's VCF")
+    a = counts[:, data.samples.index(sample_a)]
+    b = counts[:, data.samples.index(sample_b)]
     shared = (a >= 0) & (b >= 0)
     het_a, het_b = int(((a == 1) & shared).sum()), int(((b == 1) & shared).sum())
     double_het = int(((a == 1) & (b == 1)).sum())
     opposite = int((((a == 0) & (b == 2)) | ((a == 2) & (b == 0))).sum())
+    king = king_from_counts(het_a, het_b, double_het, opposite)
+    note = (
+        "undefined: a sample has no heterozygous call at the shared sites (denominator 0)"
+        if king is None
+        else "Manichaikul et al. 2010, Eq. 11"
+    )
     return PairOverlap(
         sample_a, sample_b, int(shared.sum()), het_a, het_b, double_het, opposite,
-        _king_from_counts(het_a, het_b, double_het, opposite),
-        _report_king(folder, sample_a, sample_b),
+        king, note, _report_king(folder, sample_a, sample_b),
     )  # fmt: skip
 
 
@@ -298,8 +321,9 @@ class SampleSummary:
 
 @dataclass
 class GroupSummary:
-    """Samples sharing one value of a sample-sheet column, with their mean missingness and
-    mean depth (each sample's mean raw DP over the retained sites with a known DP)."""
+    """Samples sharing one value of a sample-sheet column. mean_missingness and mean_depth are
+    means over the samples of each sample's own value (DISPLAY CHOICE: every sample counts
+    once); a sample's depth is its mean raw DP over the retained sites with a known DP."""
 
     value: str
     samples: int
@@ -314,18 +338,23 @@ class Summary:
     replicate_copies: dict[str, list[SampleSummary]] = field(default_factory=dict)
 
 
-SHEET_COLUMNS = {"sampling_group", "individual_id", "sex", "batch"}
+def _mean(values: list[float]) -> float:
+    """The mean of the finite values, NaN when there is none (without a numpy warning)."""
+    finite = [v for v in values if math.isfinite(v)]
+    return sum(finite) / len(finite) if finite else math.nan
 
 
 def summarise_by(report: Path, column: str = "batch") -> Summary:
-    """Missingness and depth per value of a sample-sheet column, and per replicate copy."""
+    """Missingness and depth per value of a sample-sheet column (batch, sampling group or
+    sex), and per replicate copy of every individual with more than one sample."""
     if column not in SHEET_COLUMNS:
-        raise QcInputError(f"unknown column {column!r}; choose one of {sorted(SHEET_COLUMNS)}")
+        raise QcInputError(f"unknown column {column!r}; choose one of {list(SHEET_COLUMNS)}")
     folder = open_report(report)
     data = _filtered(folder)
     missingness, _ = _missing_and_het(_alt_counts(data))
     depths = np.where(data.depths >= 0, data.depths, np.nan)
-    with np.errstate(invalid="ignore"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # a sample without any DP: NaN
         mean_depth = np.nanmean(depths, axis=0)
     rows = first_rows(read_sample_sheet(folder.inputs["sample_sheet"]))
     per_sample = {
@@ -344,8 +373,8 @@ def summarise_by(report: Path, column: str = "batch") -> Summary:
         GroupSummary(
             value,
             len(members),
-            float(np.mean([m.missingness for m in members])),
-            float(np.nanmean([m.mean_depth for m in members])),
+            _mean([m.missingness for m in members]),
+            _mean([m.mean_depth for m in members]),
         )
         for value, members in sorted(by_value.items())
     ]
@@ -358,49 +387,56 @@ def summarise_by(report: Path, column: str = "batch") -> Summary:
 
 @dataclass
 class ProvenanceCheck:
-    """One comparison of the provenance record with the files and tools on disk. ok is True
-    for a match, or for an item that is only reported (the git state)."""
+    """One comparison of the provenance record with the files and tools on disk.
+    ok: True for a match, False for a mismatch, None for an item that is reported only."""
 
     item: str
-    ok: bool
+    ok: bool | None
     detail: str
 
 
-def check_provenance(report: Path) -> list[ProvenanceCheck]:
-    """Compare the provenance record with the files on disk: checksums of every input and
-    output, the config's thresholds, the package and PLINK 2 versions, and the git state."""
-    folder = open_report(report)
+def _file_checks(folder: ReportFolder) -> list[ProvenanceCheck]:
     checks = []
-    for kind, files in (("input", folder.record["inputs"]), ("output", folder.record["outputs"])):
-        for f in files:
-            path = Path(f["path"])
+    for kind, paths, records in (
+        ("input", folder.inputs, folder.record["inputs"]),
+        ("output", folder.outputs, folder.record["outputs"]),
+    ):
+        for f in records:
+            path = paths[f["role"]]
+            item = f"{kind} {f['role']}"
             if not path.is_file():
-                checks.append(ProvenanceCheck(f"{kind} {f['role']}", False, f"missing: {path}"))
+                checks.append(ProvenanceCheck(item, False, f"missing: {path}"))
                 continue
             now = sha256(path)
-            same = now == f["sha256"]
-            checks.append(
-                ProvenanceCheck(
-                    f"{kind} {f['role']}",
-                    same,
-                    "checksum matches"
-                    if same
-                    else f"checksum changed: {f['sha256'][:12]} -> {now[:12]}",
-                )
+            detail = (
+                "checksum matches"
+                if now == f["sha256"]
+                else (f"checksum changed: {f['sha256'][:12]} -> {now[:12]}")
             )
-    config = folder.inputs.get("config")
-    if config and config.is_file():
-        current = load_config(config)
-        for name, recorded in folder.thresholds.items():
-            same = current.get(name) == recorded
-            checks.append(
-                ProvenanceCheck(
-                    f"threshold {name}",
-                    same,
-                    f"{recorded}" if same else f"{recorded} -> {current.get(name)}",
-                )
+            checks.append(ProvenanceCheck(item, now == f["sha256"], detail))
+    return checks
+
+
+def _threshold_checks(folder: ReportFolder) -> list[ProvenanceCheck]:
+    try:
+        current = load_config(folder.inputs["config"])
+    except QcInputError as error:
+        return [ProvenanceCheck("config", False, f"cannot be read now: {error}")]
+    recorded = folder.thresholds
+    checks = []
+    for name in sorted(set(recorded) | set(current)):
+        was, now = recorded.get(name, "(not recorded)"), current.get(name, "(not in config)")
+        checks.append(
+            ProvenanceCheck(
+                f"threshold {name}", was == now, f"{was}" if was == now else f"{was} -> {now}"
             )
-    for name, recorded in folder.record["software"]["packages"].items():
+        )
+    return checks
+
+
+def _software_checks(folder: ReportFolder) -> list[ProvenanceCheck]:
+    checks = []
+    for name, recorded in folder.record["software"].get("packages", {}).items():
         try:
             installed = metadata.version(name)
         except metadata.PackageNotFoundError:
@@ -410,23 +446,52 @@ def check_provenance(report: Path) -> list[ProvenanceCheck]:
                 f"package {name}", installed == recorded, f"{recorded} (now {installed})"
             )
         )
-    plink = folder.record["software"]["tools"].get("plink2")
+    plink = folder.record["software"].get("tools", {}).get("plink2")
     if plink:
-        installed = plink2_version(find_plink2())
-        checks.append(
-            ProvenanceCheck(
-                "tool plink2 version",
-                installed == plink["version"],
-                f"{plink['version']} (now {installed})",
+        try:
+            installed = plink2_version(find_plink2())
+        except (ToolNotFoundError, ToolRunError) as error:
+            checks.append(
+                ProvenanceCheck("tool plink2 version", False, f"{plink['version']} (now: {error})")
             )
-        )
-    git = folder.record.get("git", {})
-    checks.append(
-        ProvenanceCheck(
-            "git state at the run (reported only)",
-            True,
-            f"commit {git.get('commit')}, uncommitted changes: {git.get('uncommitted_changes')} "
-            "(untracked files count as uncommitted)",
-        )
-    )
+        else:
+            same = installed == plink["version"]
+            checks.append(
+                ProvenanceCheck(
+                    "tool plink2 version", same, f"{plink['version']} (now {installed})"
+                )
+            )
     return checks
+
+
+def _git_note(folder: ReportFolder) -> ProvenanceCheck:
+    """The git state at the run, next to the current commit. Reported, not judged: code
+    usually moves on after a run (ok=None)."""
+    git = folder.record.get("git", {})
+    try:
+        head = subprocess.run(
+            ["git", "-C", str(Path(__file__).resolve().parent), "rev-parse", "HEAD"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()  # fmt: skip
+    except (OSError, subprocess.CalledProcessError):
+        head = "unknown"
+    return ProvenanceCheck(
+        "git state at the run (reported only)",
+        None,
+        f"run at commit {git.get('commit')} "
+        f"(uncommitted changes: {git.get('uncommitted_changes')}; untracked files count); "
+        f"the code is now at {head}",
+    )
+
+
+def check_provenance(report: Path) -> list[ProvenanceCheck]:
+    """Compare the provenance record with the files on disk: checksums of every input and
+    output, the config's thresholds (recorded and current), the package and PLINK 2 versions;
+    and report the git state. Problems become FAIL lines; the check itself does not stop."""
+    folder = open_report(report)
+    return (
+        _file_checks(folder)
+        + _threshold_checks(folder)
+        + _software_checks(folder)
+        + [_git_note(folder)]
+    )

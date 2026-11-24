@@ -57,17 +57,37 @@ def build_parser() -> argparse.ArgumentParser:
         description=CHECK_DESCRIPTION,
     )
     tools = check.add_subparsers(dest="tool", required=True)
-    stats = tools.add_parser("stats", help="missingness, H_O and F_HOM at a stricter depth")
+    stats = tools.add_parser(
+        "stats",
+        description=CHECK_DESCRIPTION,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="missingness, H_O and F_HOM at a stricter depth",
+    )
     stats.add_argument("--report", type=Path, required=True, help="the report's .md file")
     stats.add_argument("--min-dp", type=int, required=True, help="genotype depth mask (>= T1)")
-    overlap = tools.add_parser("overlap", help="the shared sites behind a pair's kinship")
+    overlap = tools.add_parser(
+        "overlap",
+        description=CHECK_DESCRIPTION,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="the shared sites behind a pair's kinship",
+    )
     overlap.add_argument("--report", type=Path, required=True, help="the report's .md file")
     overlap.add_argument("--a", required=True, help="first sample")
     overlap.add_argument("--b", required=True, help="second sample")
-    summary = tools.add_parser("summary", help="missingness and depth per sheet column value")
+    summary = tools.add_parser(
+        "summary",
+        description=CHECK_DESCRIPTION,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="missingness and depth per sheet column value",
+    )
     summary.add_argument("--report", type=Path, required=True, help="the report's .md file")
     summary.add_argument("--column", default="batch", help="sample-sheet column (default batch)")
-    prov = tools.add_parser("provenance", help="compare the provenance record with the files")
+    prov = tools.add_parser(
+        "provenance",
+        description=CHECK_DESCRIPTION,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="compare the provenance record with the files",
+    )
     prov.add_argument("--report", type=Path, required=True, help="the report's .md file")
 
     # A clean dataset for a first `sciagent qc` run (DECISION, director, 2026-11-23).
@@ -104,8 +124,8 @@ def _run_check(args: argparse.Namespace) -> None:
         print(
             f"{o.sample_a} - {o.sample_b}: shared sites {o.shared_sites}; heterozygous calls "
             f"{o.het_a} / {o.het_b}; double heterozygotes {o.double_het}; opposite homozygotes "
-            f"{o.opposite_hom}; KING-robust recomputed {_number(o.king, 4)}, in the report "
-            f"{_number(o.king_report, 4)}"
+            f"{o.opposite_hom}; KING-robust recomputed {_number(o.king, 4)} ({o.king_note}), "
+            f"in the report {_number(o.king_report, 4)}"
         )
     elif args.tool == "summary":
         result = summarise_by(args.report, args.column)
@@ -122,7 +142,8 @@ def _run_check(args: argparse.Namespace) -> None:
             print(f"replicates of {individual}: {cells}")
     elif args.tool == "provenance":
         for c in check_provenance(args.report):
-            print(f"{'ok  ' if c.ok else 'FAIL'}\t{c.item}\t{c.detail}")
+            label = "note" if c.ok is None else "ok  " if c.ok else "FAIL"
+            print(f"{label}\t{c.item}\t{c.detail}")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -168,7 +168,6 @@ def test_an_unknown_column_is_refused(tmp_path, plink2):
 # --- check_provenance ---------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 21 review: not implemented yet")
 def test_an_untouched_report_passes_every_provenance_check(tmp_path, plink2):
     from sciagent.reviewtools import check_provenance
 
@@ -266,10 +265,7 @@ def test_the_check_commands_run_and_warn_about_private_data(tmp_path, plink2, ca
 
 # --- Review findings (ticket 21) --------------------------------------------------------
 
-REVIEW_XFAIL = pytest.mark.xfail(strict=True, reason="ticket 21 review: not implemented yet")
 
-
-@REVIEW_XFAIL
 def test_stats_work_when_plink_renames_the_chromosomes(tmp_path, plink2):
     # PLINK 2 writes "chr1" as "1" in its outputs; the site matching must not depend on it.
     from sciagent.reviewtools import recompute_sample_stats
@@ -286,7 +282,6 @@ def test_stats_work_when_plink_renames_the_chromosomes(tmp_path, plink2):
     assert stats["g1"].f_hom_report == pytest.approx(_sample(result, "g1").het_f, abs=1e-6)
 
 
-@REVIEW_XFAIL
 def test_a_moved_report_folder_is_read_from_where_it_is_now(tmp_path, plink2):
     # The report's own outputs are found next to the report, not at the recorded path.
     from sciagent.reviewtools import check_provenance, recompute_sample_stats
@@ -305,7 +300,6 @@ def test_a_moved_report_folder_is_read_from_where_it_is_now(tmp_path, plink2):
     ]
 
 
-@REVIEW_XFAIL
 def test_a_missing_plink_or_unreadable_config_is_a_fail_line_not_a_crash(
     tmp_path, plink2, monkeypatch
 ):
@@ -333,7 +327,6 @@ def test_a_missing_plink_or_unreadable_config_is_a_fail_line_not_a_crash(
     assert "config" in " ".join(failed)
 
 
-@REVIEW_XFAIL
 def test_a_malformed_provenance_record_is_an_input_error(tmp_path, plink2):
     from sciagent.reviewtools import check_provenance
 
@@ -344,7 +337,6 @@ def test_a_malformed_provenance_record_is_an_input_error(tmp_path, plink2):
         check_provenance(result.report_path)
 
 
-@REVIEW_XFAIL
 def test_a_threshold_added_to_the_config_after_the_run_is_reported(tmp_path, plink2):
     from sciagent.reviewtools import check_provenance
 
@@ -358,7 +350,6 @@ def test_a_threshold_added_to_the_config_after_the_run_is_reported(tmp_path, pli
     assert "threshold pca_min_individuals" in failed
 
 
-@REVIEW_XFAIL
 def test_overlap_refuses_a_sample_with_itself_and_leaves_undefined_kinship_undefined(
     tmp_path, plink2
 ):
@@ -379,7 +370,6 @@ def test_overlap_refuses_a_sample_with_itself_and_leaves_undefined_kinship_undef
     assert overlap.king is None and "no heterozygous call" in overlap.king_note
 
 
-@REVIEW_XFAIL
 def test_every_check_subcommand_warns_about_private_data(capsys):
     from sciagent.cli import main
 
