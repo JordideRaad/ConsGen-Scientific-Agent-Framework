@@ -26,6 +26,7 @@ director on 2026-11-20. Numbered in dependency order (blockers first).
 | 19 | Report clarity: PCA before relatedness, flag and kinship explanations (added 2026-11-24) | None |
 | 20 | (reserved: findings of the scientific reviews, to be written after the director's grilling) | 19 |
 | 21 | Reviewer tools for level-3 scientific review (added 2026-11-24) | None |
+| 22 | Pseudonymised mode for reviews of real data (added 2026-11-24) | 21 |
 
 Two tracks: QC (01 → 02, 03 → 04 → 05, 06) and simulation (07 → 08 → 09, 10). They join
 at 11.

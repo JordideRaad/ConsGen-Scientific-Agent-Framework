@@ -19,6 +19,7 @@ never change data or reports (CLAUDE.md rule 14) and return compact summaries, n
   mask, and shows each sample's values next to the report's. Purpose: tell undercalled
   heterozygotes (technical) from real homozygosity (biological): if F_HOM falls at a stricter
   DP, the signal was technical
+  - F_HOM uses the report's per-group allele frequencies and samples (Q2)
   - known answer: a sample whose heterozygous calls all have DP 6 to 9 keeps them at
     `min_dp=5` and loses them at `min_dp=10`
   - planted error: a `min_dp` below the report's T1 is refused (it would unmask calls the QC
@@ -47,9 +48,11 @@ never change data or reports (CLAUDE.md rule 14) and return compact summaries, n
   `CLAUDE.md`); the `scientific-review` skill's evidence pack can name them (a proposal for the
   director, who owns that skill)
 
-Open questions for the director:
-- Q1: may the tools read the director's own (possibly private) data? They run locally and print
-  summaries; whether those summaries may go to the reviewer, which is an AI model, falls under
-  CLAUDE.md rule 6 and the skill's step 2.
-- Q2: `recompute_sample_stats` needs per-group allele frequencies for F_HOM, as the QC does: use
-  the same samples and frequencies as the report (proposal), or recompute them at the new DP?
+Decided by the director (2026-11-24):
+- Q1 (option A): the AI reviewer, at every level, is used on simulated and public data only.
+  The tools print sample IDs, group names and per-animal statistics; for the director's own
+  (possibly private) data the director runs them locally and reads the output, or uses an
+  external reviewer (CLAUDE.md rule 6). Each tool's help text says so. A pseudonymised mode is
+  ticket 22.
+- Q2: `recompute_sample_stats` uses the report's samples and allele frequencies for F_HOM; only
+  the depth mask changes.
