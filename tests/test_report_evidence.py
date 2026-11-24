@@ -345,3 +345,65 @@ def test_review_text_fixes_in_section_7(tmp_path, plink2):
     assert "0.02 in the simulated data" not in text
     assert "third-degree" in text.split("listed, not flagged")[0][-300:] or "third degree" in text
     assert "1 pairs" not in report(result)
+
+
+# --- Close pair below T17 (DECISION, director, 2026-11-24) -------------------------------
+
+BELOW_T17 = "possible duplicate or relative on too few shared sites"
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 20: flag for a close pair below T17")
+def test_an_undeclared_duplicate_below_t17_needs_review(tmp_path, plink2):
+    # Known answer: g8 is a copy of g7 (kinship about 0.5) on 30 shared sites, T17 = 50: the
+    # pair stays "not assessed", but it gets a "needs review" flag that shows the evidence.
+    vcf, sheet = mostly_missing(tmp_path)
+
+    result = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, min_shared_sites=50),
+        tmp_path / "out",
+        pca=False,
+        pdf=False,
+    )
+
+    pair = next(p for p in result.pair_checks.pairs if {p.sample_a, p.sample_b} == {"g7", "g8"})
+    assert pair.degree == "not assessed"
+    found = [f for f in result.pair_checks.flags if f.check == BELOW_T17]
+    assert [(f.sample_a, f.sample_b, f.kind) for f in found] == [("g7", "g8", "needs review")]
+    assert "duplicate" in found[0].evidence and "30 shared sites" in found[0].evidence
+    assert "T17 = 50" in found[0].threshold
+    assert BELOW_T17 in pair.flags
+    assert f"| {BELOW_T17} | needs review |" in section(report(result), 7)
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 20: flag for a close pair below T17")
+def test_unrelated_and_declared_pairs_below_t17_get_no_close_pair_flag(tmp_path, plink2):
+    # Guard: the other g7 pairs are unrelated (also below T17) and must not be flagged; declared
+    # replicates below T17 keep only "replicates not comparable" (they are one individual).
+    vcf, sheet = mostly_missing(tmp_path)
+    result = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, min_shared_sites=50),
+        tmp_path / "undeclared",
+        pca=False,
+        pdf=False,
+    )
+    flagged = {
+        frozenset((f.sample_a, f.sample_b))
+        for f in result.pair_checks.flags
+        if f.check == BELOW_T17
+    }
+    assert flagged == {frozenset(("g7", "g8"))}
+
+    vcf, sheet = mostly_missing(tmp_path / "declared", declare_g8_as_g7=True)
+    result = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, min_shared_sites=50),
+        tmp_path / "declared_out",
+        pca=False,
+        pdf=False,
+    )
+    assert [f for f in result.pair_checks.flags if f.check == BELOW_T17] == []
