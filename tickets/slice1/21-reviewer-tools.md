@@ -12,7 +12,7 @@ never change data or reports (CLAUDE.md rule 14) and return compact summaries, n
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] `recompute_sample_stats(report, min_dp=...)`: reruns sample missingness, observed
   heterozygosity (H_O) and F_HOM on the report's retained sites with a different genotype depth
