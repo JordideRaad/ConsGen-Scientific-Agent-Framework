@@ -88,6 +88,7 @@ Never report something as working without having run it. If tests fail or someth
   - Simulate a dataset: `.venv/Scripts/sciagent simulate --seed 1 --out data/raw/sim_seed1`
   - Run QC: `.venv/Scripts/sciagent qc --vcf <vcf> --samples <csv> --config config/qc_default.toml --out <folder>`
   - Run evals: `.venv/Scripts/sciagent eval --config evals/config.toml` (about 10 min); sensitivity: `.venv/Scripts/sciagent sensitivity --config evals/sensitivity.toml` (about 1 h)
+  - Check a report (read-only reviewer tools; the AI reviewer uses them on simulated and public data only): `.venv/Scripts/sciagent check stats --report <report>.md --min-dp 10`, `check overlap --report <report>.md --a <sample> --b <sample>`, `check summary --report <report>.md --column batch`, `check provenance --report <report>.md`
 
 ## Repository map
 
