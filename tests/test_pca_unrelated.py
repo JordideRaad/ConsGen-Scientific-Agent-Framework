@@ -12,6 +12,7 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
+import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -321,3 +322,57 @@ def test_the_provenance_names_the_sample_kept_for_each_cluster(tmp_path, plink2)
     record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
     kept_for = record["pca"]["unrelated"]["projected_why"]
     assert kept_for == result.pca.unrelated.projected_why and set(kept_for) <= set(family)
+
+
+# --- After the scientific review (DECISION, director, 2026-11-24) ------------------------
+
+FOLLOW_UP = "ticket 23: after the scientific review"
+
+
+@pytest.mark.xfail(strict=True, reason=FOLLOW_UP)
+def test_related_clusters_come_from_the_projected_relatives():
+    from sciagent.pca import related_clusters
+
+    clusters = related_clusters({"s1": "s2", "s3": "s2", "s5": "s4"})
+
+    assert clusters == {"s2": ["s2", "s1", "s3"], "s4": ["s4", "s5"]}
+
+
+@pytest.mark.xfail(strict=True, reason=FOLLOW_UP)
+def test_the_largest_cluster_share_of_a_pc_is_a_known_answer():
+    # Known answer: PC1 scores 3, 4, 0, 0 -> the cluster {a, b} carries (9 + 16) / 25 = 100 %
+    # of PC1's sum of squares; PC2 scores 1, 1, 1, 1 -> 2 / 4 = 50 %, its even share.
+    from sciagent.pca import PcaResult, largest_cluster_share
+
+    pca = PcaResult(status="assessed", n_individuals=4, samples=["a", "b", "c", "d"])
+    pca.coordinates = np.array([[3.0, 1.0], [4.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
+
+    rows = largest_cluster_share(pca, {"a": ["a", "b"]})
+
+    assert [(r.pc, r.cluster, r.size) for r in rows] == [(1, "a", 2), (2, "a", 2)]
+    assert np.allclose([r.share for r in rows], [1.0, 0.5])
+    assert np.allclose([r.even_share for r in rows], [0.5, 0.5])
+
+
+@pytest.mark.xfail(strict=True, reason=FOLLOW_UP)
+def test_the_report_names_the_family_behind_a_pc_and_the_limits_of_the_method(tmp_path, plink2):
+    # Planted error: the family of g1 (g1, g2 and 8 sibs) drives a PC with relatives kept; the
+    # report shows that cluster's share per PC. The report also states the projection's
+    # shrinkage, that third-degree pairs stay in the unrelated set, and which missingness
+    # chooses the sample kept per cluster.
+    vcf, sheet, family = family_dataset(tmp_path)
+
+    result = run(tmp_path, vcf, sheet)
+
+    section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
+    lines = section.splitlines()
+    head = next(k for k, x in enumerate(lines) if x.startswith("| PC (all) | Related cluster"))
+    rows = [x for x in lines[head + 2 : head + 6] if x.startswith("| PC")]
+    assert len(rows) == 4
+    shares = [float(r.split("|")[4].strip().rstrip("%")) for r in rows]
+    assert max(shares) > 50
+    assert all("`g1`" in r for r in rows)  # g1 is kept for the family (first in the VCF)
+    assert "| 10 |" in rows[0]  # the family's size
+    assert "towards the origin" in section  # projection shrinkage
+    assert "third-degree" in section  # pairs below the bound stay in the set
+    assert "lowest missingness (T6" in section
