@@ -7,13 +7,10 @@ for the evidence of a heterozygosity flag, DP 10) and T17 (minimum shared sites 
 import re
 
 import numpy as np
-import pytest
 from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 
 from sciagent.config import load_config
 from sciagent.qc import run_qc
-
-XFAIL = pytest.mark.xfail(strict=True, reason="ticket 20: not implemented yet")
 
 
 def unlinked(tmp_path, genotypes, depths=None, groups=(("g", 20),)):
@@ -56,7 +53,6 @@ def test_t16_and_t17_are_in_the_default_config_with_the_decided_values():
 # --- Q1: undeclared duplicates ------------------------------------------------------------
 
 
-@XFAIL
 def test_an_undeclared_duplicate_is_named_in_the_sheet_section_and_the_summary(tmp_path, plink2):
     # Planted error: g2 is the same DNA as g1, but the sheet gives it its own individual.
     rng = np.random.default_rng(20)
@@ -117,7 +113,6 @@ def test_the_t11_flag_names_low_heterozygosity_first_and_shows_h_o_and_f_hom(tmp
 # --- Q4: F_HOM at T16 for heterozygosity flags ----------------------------------------------
 
 
-@XFAIL
 def test_a_heterozygosity_flag_shows_f_hom_at_the_stricter_depth(tmp_path, plink2):
     # Known answer: g3 is heterozygous at every site, all at DP 7 (kept at T1 = 5, lost at
     # T16 = 10): flagged as more heterozygous, and at DP >= 10 it has no call left.
@@ -145,7 +140,6 @@ def test_a_heterozygosity_flag_shows_f_hom_at_the_stricter_depth(tmp_path, plink
 # --- Q5: shared sites and T17 ------------------------------------------------------------
 
 
-@XFAIL
 def test_a_pair_with_too_few_shared_sites_is_not_assessed_and_counts_are_shown(tmp_path, plink2):
     # Planted error: g7 is missing at 90% of the 300 sites, so its pairs rest on 30 sites;
     # with T17 = 50 they are not assessed, and every listed pair shows its shared sites.
@@ -195,7 +189,6 @@ def test_a_third_degree_pair_within_a_group_is_listed(tmp_path, plink2):
 # --- Q10: report text ------------------------------------------------------------------------
 
 
-@XFAIL
 def test_the_report_text_carries_the_review_fixes(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path)
     text = sheet.read_text(encoding="utf-8").splitlines()
@@ -229,7 +222,6 @@ def test_the_report_text_carries_the_review_fixes(tmp_path, plink2):
     assert re.search(r"x median \(\d+\.\d{3}\)", section(full, 4))
 
 
-@XFAIL
 def test_the_most_negative_table_shows_each_pair_of_individuals_once(tmp_path, plink2):
     # g6 is a declared replicate of g5 (same DNA): their pairs with others would repeat.
     vcf, sheet = with_dropout(tmp_path)
@@ -257,7 +249,6 @@ def test_the_most_negative_table_shows_each_pair_of_individuals_once(tmp_path, p
     assert len(keys) == len(set(keys))
 
 
-@XFAIL
 def test_a_small_group_gets_a_low_power_note_for_heterozygote_excess(tmp_path, plink2):
     rng = np.random.default_rng(205)
     genotypes = hwe_genotypes(rng, 26, 300, 0.2, 0.8)

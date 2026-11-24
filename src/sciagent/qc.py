@@ -247,6 +247,7 @@ def run_qc(
         sample_checks=sample_checks,
         pair_checks=pair_checks,
         pca=pca_result,
+        sheet_rows=first_rows(sheet),
     )
     # The report lines are built once: the Markdown and the PDF report (ticket 18) are both
     # made from them, so the two cannot disagree.

@@ -4,7 +4,7 @@ This module only formats results; it does no calculations of its own.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from sciagent.chromosomes import ChromosomeSelection
@@ -18,7 +18,7 @@ from sciagent.samplechecks import (
     less_heterozygous,
     same_group,
 )
-from sciagent.samplesheet import SheetValidation
+from sciagent.samplesheet import SampleRecord, SheetValidation
 from sciagent.textfiles import write_text_lf
 from sciagent.variantqc import VariantQcResult
 
@@ -43,6 +43,7 @@ class ReportInputs:
     sample_checks: SampleChecksResult
     pair_checks: PairChecksResult
     pca: PcaResult | None = None
+    sheet_rows: dict[str, SampleRecord] = field(default_factory=dict)  # batch, individual
 
 
 MAX_LISTED_CHROMOSOMES = 10  # names shown for the include row (DECISION, director, 2026-11-23)
@@ -61,25 +62,32 @@ def _cell(text: object) -> str:
 
 
 def _summary(r: ReportInputs) -> list[str]:
-    return [
-        f"Dataset `{r.dataset}`: {len(r.sample_missingness)} samples, "
-        f"{r.n_sites} sites in the input VCF"
-        + (
-            f"; {r.chromosome_selection.n_selected} after chromosome selection."
-            if r.chromosome_selection.applied
-            else "."
-        ),
-        "",
-        "This version validates the sample sheet, runs variant QC, the sample checks "
-        "(missingness, depth, F_HOM) and the pair checks (KING kinship, concordance). "
-        + (
-            "Checks not run: " + "; ".join(r.checks_not_run) + "."
-            if r.checks_not_run
-            else ""
-            if too_few_sites(r.variant_qc.n_retained, r.thresholds)
-            else "All checks in the spec ran."
-        ),
-    ] + _too_few_sites_line(r)
+    return (
+        [
+            f"Dataset `{r.dataset}`: {len(r.sample_missingness)} samples, "
+            f"{r.n_sites} sites in the input VCF"
+            + (
+                f"; {r.chromosome_selection.n_selected} after chromosome selection."
+                if r.chromosome_selection.applied
+                else "."
+            ),
+            "",
+            "This version validates the sample sheet, runs variant QC, the sample checks "
+            "(missingness, depth, F_HOM), a PCA and the pair checks (KING kinship, concordance). "
+            + (
+                "Checks not run: " + "; ".join(r.checks_not_run) + "."
+                if r.checks_not_run
+                else ""
+                if too_few_sites(r.variant_qc.n_retained, r.thresholds)
+                else "All checks in the spec ran."
+            ),
+            "",
+            f"Flags: {len(r.sample_checks.flags)} in the sample checks (section 5), "
+            f"{len(r.pair_checks.flags)} in the pair checks (section 7).",
+        ]
+        + [line for d in _undeclared_duplicates(r) for line in ("", d)]
+        + _too_few_sites_line(r)
+    )
 
 
 def _too_few_sites_line(r: ReportInputs) -> list[str]:
@@ -107,6 +115,25 @@ def _inputs(r: ReportInputs) -> list[str]:
     ]
 
 
+def _undeclared_duplicates(r: ReportInputs) -> list[str]:
+    """Duplicate-level pairs the sheet does not declare as replicates (DECISION, director,
+    2026-11-24, Q1): reported, never corrected automatically (CLAUDE.md rule 4)."""
+    pairs = [
+        p for p in r.pair_checks.pairs if p.degree == "duplicate" and not p.declared_replicates
+    ]
+    if not pairs:
+        return []
+    n = len(pairs)
+    names = "; ".join(f"{_code(p.sample_a)} and {_code(p.sample_b)}" for p in pairs)
+    return [
+        f"**{n} duplicate-level pair{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} not "
+        f"declared as replicates** ({names}): downstream statistics count them as separate "
+        "individuals (allele frequencies, heterozygote excess, F_HOM's median and spread, T11's "
+        "medians and the PCA). If they are the same individual, fix the sample sheet and rerun; "
+        "nothing is changed automatically."
+    ]
+
+
 def _sample_sheet(r: ReportInputs) -> list[str]:
     check = r.sheet_check
     lines = ["The required columns are present.", ""]
@@ -121,7 +148,9 @@ def _sample_sheet(r: ReportInputs) -> list[str]:
         ]
         lines += [f"| {_cell(f.problem)} | {_cell(f.detail)} |" for f in check.findings]
     else:
-        lines.append("No problems found in the sample sheet.")
+        lines.append("No problems found in the sample sheet itself.")
+    if duplicates := _undeclared_duplicates(r):
+        lines += [""] + duplicates
     if check.expected_groups is None:
         lines += ["", "Expected sampling groups: not checked (no list in the QC config)."]
     else:
@@ -209,6 +238,29 @@ def _chromosome_selection(r: ReportInputs) -> list[str]:
     return lines
 
 
+LOW_POWER_INDIVIDUALS = 10  # below this, say the test has low power (DECISION, 2026-11-24)
+
+
+def _hwe_size(r: ReportInputs, group: str) -> int:
+    """Individuals of a group in the heterozygote-excess test (its site-statistic samples)."""
+    rows = r.sheet_rows
+    return sum(
+        1 for s in r.variant_qc.site_stat_samples if s in rows and rows[s].sampling_group == group
+    )
+
+
+def _low_power_note(r: ReportInputs) -> str:
+    small = [g for g in r.variant_qc.hwe_groups if _hwe_size(r, g) < LOW_POWER_INDIVIDUALS]
+    if not small:
+        return ""
+    return (
+        f" The test has low power below {LOW_POWER_INDIVIDUALS} individuals, so a site with "
+        "excess heterozygotes is unlikely to be detected in: "
+        + ", ".join(_cell(g) for g in small)
+        + "."
+    )
+
+
 def _variant_qc(r: ReportInputs) -> list[str]:
     v = r.variant_qc
     lines = _chromosome_selection(r) + [
@@ -232,11 +284,12 @@ def _variant_qc(r: ReportInputs) -> list[str]:
         f"Site statistics used {len(v.site_stat_samples)} samples (one per individual). "
         "Heterozygote excess was tested in: "
         + (
-            ", ".join(_cell(g) for g in v.hwe_groups)
+            ", ".join(f"{_cell(g)} ({_hwe_size(r, g)} individuals)" for g in v.hwe_groups)
             if v.hwe_groups
             else "no group (all too small)"
         )
-        + ".",
+        + "."
+        + _low_power_note(r),
     ]
     lines += [
         "",
@@ -277,6 +330,8 @@ def _number(value: float | None, digits: int = 3) -> str:
 
 def _sample_flags(r: ReportInputs) -> list[str]:
     s = r.sample_checks
+    by_sample = {row.sample: row for row in s.rows}
+    t16 = r.thresholds["het_flag_min_depth"]
     lines = [
         "Sample checks on the retained sites (after variant QC). No sample has been removed.",
         "",
@@ -286,28 +341,47 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             f"**{len(s.flags)} flag{'' if len(s.flags) == 1 else 's'}.** Each needs the "
             "director's review.",
             "",
-            "| Sample | Check | Value | Threshold | Evidence |",
-            "|---|---|---|---|---|",
+            f"| Sample | Check | Value | Threshold | F_HOM at DP >= {t16} | Mean depth | "
+            "Missingness | Evidence |",
+            "|---|---|---|---|---|---|---|---|",
         ]
-        lines += [
-            f"| {_cell(f.sample)} | {f.check} | {_number(f.value)} | {_cell(f.threshold)} | "
-            f"{_cell(f.evidence)} |"
-            for f in s.flags
-        ]
+        for f in s.flags:
+            row = by_sample[f.sample]
+            strict = _number(row.het_f_strict) if f.check == HETEROZYGOSITY_CHECK else "-"
+            lines.append(
+                f"| {_cell(f.sample)} | {f.check} | {_number(f.value)} | {_cell(f.threshold)} | "
+                f"{strict} | {_number(row.mean_depth, 1)} | {_number(row.missingness)} | "
+                f"{_cell(f.evidence)} |"
+            )
+        if any(f.check == HETEROZYGOSITY_CHECK for f in s.flags):
+            lines += [
+                "",
+                f"F_HOM at DP >= {t16} (T16, PARAMETER) is the same F_HOM with genotypes below "
+                "that depth set to missing. No automatic label (technical or biological): an "
+                "F_HOM that barely changes is not a depth artefact; one that moves was carried "
+                "by shallow calls. Nothing here suggests removing a sample.",
+            ]
     elif site_status := too_few_sites(r.variant_qc.n_retained, r.thresholds):
         lines.append(f"Not assessed: {site_status}.")  # no flags because nothing was checked
     else:
-        lines.append("No sample was flagged.")
+        lines.append("No sample was flagged by the sample checks.")
+    kinship_flags = [f for f in r.pair_checks.flags if not f.sample_b]
+    if kinship_flags:
+        lines += [
+            "",
+            f"The pair checks raise {len(kinship_flags)} sample-level flag"
+            f"{'' if len(kinship_flags) == 1 else 's'} (extreme kinship pattern): see section 7.",
+        ]
     flagged = {f.sample for f in s.flags}
     lines += [
         "",
         "Per sample: missingness and mean depth on the retained sites; F_HOM is the excess "
         "homozygosity relative to the sample's own sampling group (PLINK 2 --het, method of "
-        "moments; see the glossary). It is a QC measure, not an estimate of inbreeding. PLINK 2's "
-        "inbreeding coefficient against the sample's own sampling group (negative = more "
-        "heterozygous than expected). Without the small-sample correction, the F_HOM of the "
-        "samples that define the group's allele frequencies is lowered by roughly 1/(2n) for "
-        "n individuals (about 0.02 for 25). Replicates and samples left out of site "
+        "moments; see the glossary), computed against the allele frequencies of the sample's own "
+        "sampling group: negative means more heterozygous than expected, positive less. It is a "
+        "QC measure, not an estimate of inbreeding. Without the small-sample correction, the "
+        "F_HOM of the samples that define the group's allele frequencies is lowered by roughly "
+        "1/(2n) for n individuals (about 0.02 for 25). Replicates and samples left out of site "
         "statistics do not contribute to those frequencies, so their F_HOM is not lowered in the "
         "same way and can sit slightly higher.",
         "",
@@ -342,6 +416,7 @@ def _sample_flags(r: ReportInputs) -> list[str]:
             "",
         ]
     lines += [f"![{figure.stem}]({figure.name})" for figure in s.figures]
+    lines += _group_ranges(r) + _batches(r)
     if any(f.check == HETEROZYGOSITY_CHECK for f in s.flags):
         lines += [""] + HETEROZYGOSITY_CAUSES
     return lines
@@ -395,21 +470,38 @@ def _unestimated(r: ReportInputs, rows: dict[str, SampleRow]) -> list[str]:
     return lines + [""]
 
 
-def most_negative_pairs(pairs: list, rows: dict[str, SampleRow]) -> list:
+def most_negative_pairs(
+    pairs: list, rows: dict[str, SampleRow], individual: dict[str, str] | None = None
+) -> list:
     """The MOST_NEGATIVE_PAIRS pairs with the lowest KING-robust kinship, most negative
-    first: only pairs with a finite, negative kinship and a sample-check row for both."""
-    negative = [
-        p
-        for p in pairs
-        if math.isfinite(p.kinship) and p.kinship < 0 and p.sample_a in rows and p.sample_b in rows
-    ]
-    return sorted(negative, key=lambda p: p.kinship)[:MOST_NEGATIVE_PAIRS]
+    first: only pairs with a finite, negative kinship and a sample-check row for both. With
+    `individual` (sample -> individual_id), each pair of individuals appears once, through its
+    most negative pair of samples (DECISION, director, 2026-11-24, Q10a)."""
+    negative = sorted(
+        (
+            p
+            for p in pairs
+            if math.isfinite(p.kinship)
+            and p.kinship < 0
+            and p.sample_a in rows
+            and p.sample_b in rows
+        ),
+        key=lambda p: p.kinship,
+    )
+    seen, chosen = set(), []
+    for p in negative:
+        key = frozenset(((individual or {}).get(s) or s) for s in (p.sample_a, p.sample_b))
+        if key not in seen:
+            seen.add(key)
+            chosen.append(p)
+    return chosen[:MOST_NEGATIVE_PAIRS]
 
 
 def _negative_kinship(r: ReportInputs) -> list[str]:
     """Why KING-robust can be strongly negative, and the 10 most negative pairs (ticket 19)."""
     rows = {row.sample: row for row in r.sample_checks.rows}
-    pairs = most_negative_pairs(r.pair_checks.pairs, rows)
+    individual = {s: rec.individual_id for s, rec in r.sheet_rows.items()}
+    pairs = most_negative_pairs(r.pair_checks.pairs, rows, individual)
     lines = [
         "**Negative kinship.** KING-robust is not a probability and is not bounded at 0. "
         'PLINK 2 uses the between-family estimator for all pairs (PLINK 2 documentation: "the '
@@ -423,8 +515,10 @@ def _negative_kinship(r: ReportInputs) -> list[str]:
         'et al. 2010: "an extreme negative value indicates the pair of individuals is drawn '
         'from two distinct populations"); and a sample with few heterozygous calls, which '
         "makes the denominator small (inbreeding, low depth or allelic dropout, or sex "
-        'chromosomes in a ZW or XY species). A negative value does not mean "less than '
-        'unrelated".',
+        "chromosomes in a ZW or XY species). A third, smaller cause lowers every value: genotype "
+        "error (miscalled heterozygotes), about 0.02 in the simulated data. A negative value "
+        'does not mean "less than unrelated". The degree bins assume an outbred population, so '
+        "in an inbred one they are approximate (first-degree values above 0.25 are possible).",
         "",
         *_unestimated(r, rows),
     ]
@@ -475,6 +569,49 @@ def _negative_kinship(r: ReportInputs) -> list[str]:
 MOST_NEGATIVE_PAIRS = 10  # a display choice, not a threshold (DECISION, director, 2026-11-24)
 
 
+def _group_ranges(r: ReportInputs) -> list[str]:
+    """Each assessed group's heterozygosity range (median +/- T8 x scaled MAD)."""
+    ranges = r.sample_checks.group_ranges
+    if not ranges:
+        return []
+    return [""] + [
+        f"Heterozygosity range of group {_cell(g)}: {low:.3f} to {high:.3f} (median F_HOM "
+        "+/- T8 x scaled MAD; a sample outside it is flagged)."
+        for g, (low, high) in ranges.items()
+    ]
+
+
+def _batches(r: ReportInputs) -> list[str]:
+    """Missingness and mean depth per batch (DECISION, director, 2026-11-24, Q10d)."""
+    rows = r.sheet_rows
+    by_batch: dict[str, list[SampleRow]] = {}
+    for row in r.sample_checks.rows:
+        record = rows.get(row.sample)
+        if record and record.batch:
+            by_batch.setdefault(record.batch, []).append(row)
+    if not by_batch:
+        return []
+
+    def mean(values: list[float]) -> float:
+        finite = [v for v in values if math.isfinite(v)]
+        return sum(finite) / len(finite) if finite else math.nan
+
+    lines = [
+        "",
+        "Missingness and mean depth per batch (means over the samples of each batch):",
+        "",
+        "| Batch | Samples | Mean missingness | Mean depth |",
+        "|---|---|---|---|",
+    ]
+    for batch, members in sorted(by_batch.items()):
+        lines.append(
+            f"| {_cell(batch)} | {len(members)} | "
+            f"{_number(mean([m.missingness for m in members]))} | "
+            f"{_number(mean([m.mean_depth for m in members]), 1)} |"
+        )
+    return lines
+
+
 def _relatedness(r: ReportInputs) -> list[str]:
     p = r.pair_checks
     if p.status != "assessed":
@@ -491,20 +628,30 @@ def _relatedness(r: ReportInputs) -> list[str]:
         f"| {degree} | {degree_bounds(degree, r.thresholds)} | {n} |"
         for degree, n in p.degree_counts.items()
     ]
+    t17 = r.thresholds["min_shared_sites"]
+    few = sum(1 for x in p.pairs if x.shared_sites < t17)
+    if few:
+        lines += [
+            "",
+            f"{few} pairs rest on fewer than T17 = {t17} shared sites: their kinship is not "
+            "assessed (degree 'not assessed').",
+        ]
     lines.append("")
     if p.flags:
         lines += [
             f"**{len(p.flags)} flag{'' if len(p.flags) == 1 else 's'}.** Findings mean an "
             "error is likely; 'needs review' means it may have another explanation.",
             "",
-            "| Sample(s) | Check | Kind | Value | Threshold | Evidence |",
-            "|---|---|---|---|---|---|",
+            "| Sample(s) | Check | Kind | Value | Threshold | Shared sites | Evidence |",
+            "|---|---|---|---|---|---|---|",
         ]
+        shared = {frozenset((x.sample_a, x.sample_b)): x.shared_sites for x in p.pairs}
         for f in p.flags:
             who = f"{_cell(f.sample_a)} - {_cell(f.sample_b)}" if f.sample_b else _cell(f.sample_a)
+            sites = shared.get(frozenset((f.sample_a, f.sample_b)), "-") if f.sample_b else "-"
             lines.append(
                 f"| {who} | {f.check} | {f.kind} | {_number(f.value)} | {_cell(f.threshold)} | "
-                f"{_cell(f.evidence)} |"
+                f"{sites} | {_cell(f.evidence)} |"
             )
     else:
         lines.append("No pair was flagged.")
@@ -515,11 +662,18 @@ def _relatedness(r: ReportInputs) -> list[str]:
         "",
     ]
     if p.listed:
-        lines += ["| Sample | Sample | Kinship | Degree |", "|---|---|---|---|"]
+        het = {row.sample: row for row in r.sample_checks.rows}
         lines += [
-            f"| {_cell(x.sample_a)} | {_cell(x.sample_b)} | {_number(x.kinship)} | {x.degree} |"
-            for x in p.listed
+            "| Sample | Sample | Kinship | Degree | Shared sites | Lower H_O |",
+            "|---|---|---|---|---|---|",
         ]
+        for x in p.listed:
+            a, b = het.get(x.sample_a), het.get(x.sample_b)
+            low = less_heterozygous(a, b) if a and b else None
+            lines.append(
+                f"| {_cell(x.sample_a)} | {_cell(x.sample_b)} | {_number(x.kinship)} | "
+                f"{x.degree} | {x.shared_sites} | {_number(low.obs_het) if low else '-'} |"
+            )
     else:
         lines.append("- none")
     if p.not_in_a_group:
@@ -645,8 +799,11 @@ def _limitations(r: ReportInputs) -> list[str]:
         "and no thinning to one "
         "SNP per RAD locus. Linked SNPs remain and can bias heterozygosity and kinship.",
         "- Relatives stay in the allele-frequency and HWE calculations (ASSUMPTION, G-Q18).",
-        "- Checks not run in this version: " + "; ".join(r.checks_not_run) + ".",
-    ]
+    ] + (
+        ["- Checks not run in this version: " + "; ".join(r.checks_not_run) + "."]
+        if r.checks_not_run
+        else []
+    )
 
 
 def _approval(r: ReportInputs) -> list[str]:

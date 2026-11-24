@@ -256,3 +256,17 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
         samples, chrom, np.array(pos, dtype=np.int64), ref, alt, genotypes, depths,
         ids, qual, filters, info, meta,
     )  # fmt: skip
+
+
+def write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) -> None:
+    """Write a GT-only VCF of the given ALT counts (sites x samples, -1 = missing) with the
+    given site IDs, for PLINK 2 (the sample checks at T16, the reviewer tools)."""
+    code = {MISSING: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
+    header = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(data.samples)
+    with open(path, "w", encoding="utf-8", newline="\n") as out:
+        out.write('##fileformat=VCFv4.2\n##FORMAT=<ID=GT,Number=1,Type=String,Description="GT">\n')
+        out.write(header + "\n")
+        for i in range(len(data.pos)):
+            cells = "\t".join(code[int(c)] for c in counts[i])
+            site = f"{data.chrom[i]}\t{data.pos[i]}\t{ids[i]}\t{data.ref[i]}\t{data.alt[i]}"
+            out.write(f"{site}\t.\t.\t.\tGT\t{cells}\n")
