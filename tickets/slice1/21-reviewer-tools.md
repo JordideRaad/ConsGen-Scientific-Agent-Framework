@@ -12,7 +12,7 @@ never change data or reports (CLAUDE.md rule 14) and return compact summaries, n
 
 **Blocked by:** None (can start immediately)
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-24)
 
 - [x] `recompute_sample_stats(report, min_dp=...)`: reruns sample missingness, observed
   heterozygosity (H_O) and F_HOM on the report's retained sites with a different genotype depth
@@ -44,7 +44,7 @@ never change data or reports (CLAUDE.md rule 14) and return compact summaries, n
     are each reported, by name
 - [x] Every tool checks that its report folder holds a provenance record, and stops with a clear
   message if not
-- [ ] The commands are listed in the README (done) and in `CLAUDE.md` (waiting for the director) (the director approves changes to
+- [x] The commands are listed in the README and in `CLAUDE.md` (approved by the director, 2026-11-24) (the director approves changes to
   `CLAUDE.md`); the `scientific-review` skill's evidence pack can name them (a proposal for the
   director, who owns that skill)
 
