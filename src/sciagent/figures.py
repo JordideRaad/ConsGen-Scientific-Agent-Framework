@@ -207,30 +207,38 @@ def pca_figure(
     pcs: tuple[int, int],
     has_sex: bool,
 ) -> Path:
-    """PC x against PC y: colour = sampling group, marker shape = sex (when the sheet has it).
+    """PC x against PC y, two panels side by side (ticket 23, Q12): "All individuals
+    (relatives kept)" and "Unrelated individuals; relatives projected (open markers)". Colour =
+    sampling group, marker shape = sex (when the sheet has it), the same in both panels; each
+    panel has its own axis scales. If the unrelated PCA is not assessed, or lacks PC y, its
+    panel says so.
 
-    pca: the PcaResult; rows: sample -> sheet row (sampling_group, sex); pcs: 1-based PCs;
-    has_sex: does the sheet have a sex column (shapes and their legend only then). A sex value
-    outside M and F is drawn as "sex unknown" (sheet findings report invalid values).
+    pca: the PcaResult (pca.unrelated is the unrelated PCA); rows: sample -> sheet row
+    (sampling_group, sex); pcs: 1-based PCs; has_sex: does the sheet have a sex column (shapes
+    and their legend only then). A sex value outside M and F is drawn as "sex unknown" (sheet
+    findings report invalid values).
     DISPLAY CHOICE (Claude, ticket 17): a 9th sampling group and beyond share one grey, named
     in the legend as "other groups (N)"; the report's table gives every sample's group.
     """
-    fig, (ax,) = _panels(1, f"PCA: PC{pcs[0]} against PC{pcs[1]}")
-    _style(ax)
+    fig, (left, right) = plt.subplots(1, 2, figsize=(11.0, 4.6))
+    fig.patch.set_facecolor(SURFACE)
+    fig.suptitle(f"PCA: PC{pcs[0]} against PC{pcs[1]}", color=TEXT, fontsize=10, x=0.01, ha="left")
     groups = sorted({rows[s].sampling_group for s in pca.samples})
     colour = {
         g: (GROUP_COLOURS[k] if k < len(GROUP_COLOURS) else OTHER_GROUPS)
         for k, g in enumerate(groups)
     }
-    x, y = pca.coordinates[:, pcs[0] - 1], pca.coordinates[:, pcs[1] - 1]
-    for k, sample in enumerate(pca.samples):
-        row = rows[sample]
-        marker = SEX_MARKERS.get(row.sex, UNKNOWN_SEX_MARKER) if has_sex else "o"
-        ax.scatter([x[k]], [y[k]], s=36, marker=marker, color=colour[row.sampling_group],
-                   edgecolor=SURFACE, linewidth=1, zorder=3)  # fmt: skip
-    share = pca.variance_share
-    ax.set_xlabel(f"PC{pcs[0]} ({share[pcs[0] - 1]:.1%} of variance)", color=TEXT, fontsize=8)
-    ax.set_ylabel(f"PC{pcs[1]} ({share[pcs[1] - 1]:.1%} of variance)", color=TEXT, fontsize=8)
+    _pca_panel(left, pca, rows, pcs, has_sex, colour, "All individuals (relatives kept)")
+    unrelated = pca.unrelated
+    title = "Unrelated individuals; relatives projected (open markers)"
+    drawn = unrelated is not None and unrelated.status == "assessed"
+    if not drawn:
+        reason = "not run" if unrelated is None else unrelated.status
+        _empty_panel(right, title, reason.replace(": ", ":\n", 1))
+    elif len(unrelated.eigenvalues) < pcs[1]:
+        _empty_panel(right, title, f"PC{pcs[1]} does not exist in this PCA")
+    else:
+        _pca_panel(right, unrelated, rows, pcs, has_sex, colour, title)
     handles = [
         plt.Line2D([], [], marker="o", linestyle="", color=colour[g], label=g)
         for g in groups[: len(GROUP_COLOURS)]
@@ -254,9 +262,51 @@ def pca_figure(
             for m, label in (("^", "male"), ("o", "female"), ("s", "sex unknown"))
             if m in present
         ]
-    ax.legend(handles=handles, fontsize=7, frameon=False, loc="best")
-    fig.set_size_inches(6.4, 4.8)
+    if drawn and unrelated.projected:
+        handles.append(
+            plt.Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
+                       color=TEXT_SECONDARY, label="projected relative")
+        )  # fmt: skip
+    left.legend(handles=handles, fontsize=7, frameon=False, loc="best")
+    fig.tight_layout()
     return _save(fig, path)
+
+
+def _empty_panel(ax, title: str, text: str) -> None:
+    """A titled panel without data, saying why (e.g. the unrelated PCA not assessed)."""
+    _style(ax)
+    ax.set_title(title, color=TEXT, fontsize=9, loc="left")
+    _message(ax, text)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def _pca_panel(
+    ax,
+    pca: PcaResult,
+    rows: dict[str, SampleRecord],
+    pcs: tuple[int, int],
+    has_sex: bool,
+    colour: dict[str, str],
+    title: str,
+) -> None:
+    """One PCA panel: filled markers for the PCA samples, open markers for projected ones."""
+    _style(ax)
+    ax.set_title(title, color=TEXT, fontsize=9, loc="left")
+    x, y = pca.coordinates[:, pcs[0] - 1], pca.coordinates[:, pcs[1] - 1]
+    projected = set(pca.projected)
+    for k, sample in enumerate(pca.samples):
+        row = rows[sample]
+        marker = SEX_MARKERS.get(row.sex, UNKNOWN_SEX_MARKER) if has_sex else "o"
+        if sample in projected:
+            ax.scatter([x[k]], [y[k]], s=36, marker=marker, facecolor="none",
+                       edgecolor=colour[row.sampling_group], linewidth=1.2, zorder=4)  # fmt: skip
+        else:
+            ax.scatter([x[k]], [y[k]], s=36, marker=marker, color=colour[row.sampling_group],
+                       edgecolor=SURFACE, linewidth=1, zorder=3)  # fmt: skip
+    share = pca.variance_share
+    ax.set_xlabel(f"PC{pcs[0]} ({share[pcs[0] - 1]:.1%} of variance)", color=TEXT, fontsize=8)
+    ax.set_ylabel(f"PC{pcs[1]} ({share[pcs[1] - 1]:.1%} of variance)", color=TEXT, fontsize=8)
 
 
 WITHIN_COLOUR, ACROSS_COLOUR = "#2a78d6", "#eb6834"  # categorical slots 1 and 2 (validated)

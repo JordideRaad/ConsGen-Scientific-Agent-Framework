@@ -10,7 +10,7 @@ from pathlib import Path
 from sciagent.chromosomes import ChromosomeSelection
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
-from sciagent.pca import PcaResult
+from sciagent.pca import PcaResult, largest_cluster_share, related_clusters
 from sciagent.samplechecks import (
     HETEROZYGOSITY_CHECK,
     SampleChecksResult,
@@ -799,6 +799,14 @@ def _choices(r: ReportInputs) -> list[str]:
         "retained sites after LD pruning (T14, STANDARD method: Anderson et al. 2010; PARAMETER "
         "values), one sample per individual, with allele frequencies from those samples; "
         "relatives are kept.",
+        "- DECISION (director, 2026-11-24, ticket 23): a second PCA on unrelated individuals "
+        "(no pair at KING-robust >= the T9 second-degree bound; per related cluster the "
+        "sample with the lowest missingness), with the relatives projected (PLINK 2 --score); "
+        "a not-assessed pair does not link two samples (ASSUMPTION).",
+        "- DISPLAY CHOICE (DECISION, director, 2026-11-24): the unrelated PCs' signs are "
+        "aligned with the PCs with relatives kept.",
+        "- ASSUMPTION (ticket 23): the 'samples between groups' list (nearest group centre on "
+        "PC1-PC2 of the unrelated PCA, scores scaled by sqrt(eigenvalue)) is descriptive.",
         "- DECISION (director, 2026-11-23, Q19): with fewer than 50 individuals the PCA still "
         "runs (allele frequencies from the PCA samples, LD pruning with PLINK 2's --bad-ld) and "
         "the report warns; below T15 (PARAMETER) it is not assessed. ASSUMPTION: the PCs are "
@@ -848,7 +856,8 @@ def _approval(r: ReportInputs) -> list[str]:
 
 
 def _pca(r: ReportInputs) -> list[str]:
-    """The PCA (ticket 17): descriptive only, it raises no flags."""
+    """The PCA (ticket 17) and the PCA on unrelated individuals (ticket 23), side by side:
+    descriptive only, they raise no flags."""
     p = r.pca
     if p is None:
         return ["Not run: switched off for this run (eval or sensitivity analysis)."]
@@ -876,26 +885,190 @@ def _pca(r: ReportInputs) -> list[str]:
         f"({p.n_sites_pruned} of {p.n_sites_before} retained sites kept after LD pruning). "
         "Close relatives are kept and can pull a PC towards their family.",
         "",
-        "| PC | Eigenvalue | Share of total variance |",
-        "|---|---|---|",
     ]
-    for k, (value, share) in enumerate(zip(p.eigenvalues, p.variance_share, strict=True), start=1):
-        lines.append(f"| PC{k} | {value:.3f} | {share:.1%} |")
-    lines += [
+    unrelated = p.unrelated
+    shown = unrelated is not None and unrelated.status == "assessed"
+    lines += _unrelated_text(unrelated, p, t)
+    lines += _eigen_table(p, unrelated if shown else None)
+    if shown:
+        lines += _cluster_share_table(p, unrelated)
+    for figure in p.figures:
+        lines += [f"![{figure.stem}]({figure.name})", ""]
+    lines += _coordinates_table(p, unrelated if shown else None)
+    if shown:
+        lines += ["", *_between_groups(unrelated)]
+    return lines
+
+
+def _unrelated_text(unrelated: PcaResult | None, full: PcaResult, thresholds: dict) -> list[str]:
+    """How the unrelated set was chosen, who is projected, and the unrelated PCA's size."""
+    if unrelated is None:
+        return []
+    if unrelated.status != "assessed":
+        reason = unrelated.status.removeprefix("not assessed: ")
+        return [
+            f"Unrelated individuals: not assessed: {reason}. "
+            "The PCA with relatives kept is shown alone.",
+            "",
+        ]
+    bound = thresholds["king_second_degree_min"]
+    lines = [
+        f"**Unrelated individuals** (ticket 23; DECISION, director, 2026-11-24): "
+        f"{unrelated.n_individuals} of {full.n_individuals}, with no pair at KING-robust "
+        f">= {bound} (T9, second degree or closer) inside the set; from each related "
+        "cluster the sample with the lowest missingness (T6, over all biallelic SNPs, "
+        "section 4) is kept (ties: first in the VCF). A pair that is not assessed (fewer than "
+        "T17 shared sites, or no kinship value) does not count as related (ASSUMPTION). "
+        "Pairs at third-degree level or more distant stay in the set (DECISION, director, "
+        "2026-11-24), so such a pair can still drive a PC of the unrelated PCA.",
+        "",
+    ]
+    if unrelated.projected:
+        lines += [
+            f"Projected relatives ({len(unrelated.projected)}; open markers in the figures): "
+            + "; ".join(
+                f"{_code(s)} (cluster kept as {_code(unrelated.projected_why[s])})"
+                for s in unrelated.projected
+            )
+            + ".",
+            "",
+        ]
+    else:
+        lines += ["No related cluster: nothing is projected.", ""]
+    if unrelated.warning:
+        lines += [f"**Warning (unrelated PCA): {unrelated.warning}.**", ""]
+    return lines + [
+        f"Unrelated PCA on {unrelated.n_individuals} individuals and "
+        f"{unrelated.n_sites_pruned} sites (same steps as above, frequencies from the unrelated "
+        "set; sites without a minor allele in the unrelated set are left out, as they have no "
+        "variance; ASSUMPTION). Relatives are projected with PLINK 2 `--score` and the PCs' "
+        "allele weights (glossary: Projected sample). A projected sample is pulled towards "
+        "the origin (projection shrinkage, a known property of projection onto PCs computed "
+        "from other samples), so an open marker at the inner edge of its cluster is expected "
+        "and does not by itself suggest mixed ancestry.",
+        "",
+        "DISPLAY CHOICE (DECISION, director, 2026-11-24): the sign of a PC is arbitrary, so "
+        "each unrelated PC is flipped where needed to point the same way as the same PC with "
+        "relatives kept. The two PCAs need not find the same axes: compare the patterns, not "
+        "the PC numbers.",
+        "",
+    ]
+
+
+def _eigen_table(full: PcaResult, unrelated: PcaResult | None) -> list[str]:
+    """Eigenvalues and shares of total variance, for one PCA or both side by side."""
+    if unrelated is None:
+        lines = ["| PC | Eigenvalue | Share of total variance |", "|---|---|---|"]
+        lines += [
+            f"| PC{k} | {value:.3f} | {share:.1%} |"
+            for k, (value, share) in enumerate(
+                zip(full.eigenvalues, full.variance_share, strict=True), start=1
+            )
+        ]
+    else:
+        lines = [
+            "| PC | Eigenvalue (all) | Share (all) | Eigenvalue (unrelated) | Share (unrelated) |",
+            "|---|---|---|---|---|",
+        ]
+        for k in range(max(len(full.eigenvalues), len(unrelated.eigenvalues))):
+            cells = []
+            for pca in (full, unrelated):
+                if k < len(pca.eigenvalues):
+                    cells += [f"{pca.eigenvalues[k]:.3f}", f"{pca.variance_share[k]:.1%}"]
+                else:
+                    cells += ["-", "-"]
+            lines.append(f"| PC{k + 1} | " + " | ".join(cells) + " |")
+    return lines + [
         "",
         "Share of total variance: the eigenvalue divided by the trace of PLINK 2's "
         "variance-standardized relationship matrix (computed in code).",
         "",
     ]
-    for figure in p.figures:
-        lines += [f"![{figure.stem}]({figure.name})", ""]
-    n_shown = min(4, p.coordinates.shape[1])
-    heads = " | ".join(f"PC{k}" for k in range(1, n_shown + 1))
-    lines += [f"| Sample | Sampling group | {heads} |", "|---|---|" + "---|" * n_shown]
-    groups = p.groups
-    for sample, scores in zip(p.samples, p.coordinates, strict=True):
-        values = " | ".join(f"{v:.3f}" for v in scores[:n_shown])
-        lines.append(f"| {_code(sample)} | {_cell(groups.get(sample, ''))} | {values} |")
+
+
+def _cluster_share_table(full: PcaResult, unrelated: PcaResult) -> list[str]:
+    """Per PC of the PCA with relatives kept, the related cluster with the largest share of
+    the PC's sum of squared scores, next to its even share (descriptive, no threshold)."""
+    rows = largest_cluster_share(full, related_clusters(unrelated.projected_why))
+    if not rows:
+        return []
+    lines = [
+        "Families can drive PCs when relatives are kept. Per PC (with relatives kept): the "
+        "related cluster carrying the largest share of the PC's sum of squared scores, and "
+        "the share it would carry if every sample counted the same (descriptive; DECISION, "
+        "director, 2026-11-24). A share far above the even share means that family drives "
+        "the PC.",
+        "",
+        "| PC (all) | Related cluster (sample kept) | Samples | Share of the PC | Even share |",
+        "|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| PC{r.pc} | {_code(r.cluster)} | {r.size} | {r.share:.1%} | {r.even_share:.1%} |"
+        for r in rows
+    ]
+    return lines + [""]
+
+
+def _coordinates_table(full: PcaResult, unrelated: PcaResult | None) -> list[str]:
+    """PC1 to PC4 per sample: one PCA, or both and a 'Projected' column."""
+    groups = full.groups
+    n_all = min(4, full.coordinates.shape[1])
+    if unrelated is None:
+        heads = " | ".join(f"PC{k}" for k in range(1, n_all + 1))
+        lines = [f"| Sample | Sampling group | {heads} |", "|---|---|" + "---|" * n_all]
+        for sample, scores in zip(full.samples, full.coordinates, strict=True):
+            values = " | ".join(f"{v:.3f}" for v in scores[:n_all])
+            lines.append(f"| {_code(sample)} | {_cell(groups.get(sample, ''))} | {values} |")
+        return lines
+    n_u = min(4, unrelated.coordinates.shape[1])
+    heads = [f"PC{k} (all)" for k in range(1, n_all + 1)]
+    heads += [f"PC{k} (unrelated)" for k in range(1, n_u + 1)]
+    lines = [
+        "| Sample | Sampling group | " + " | ".join(heads) + " | Projected |",
+        "|---|---|" + "---|" * (n_all + n_u) + "---|",
+    ]
+    projected = set(unrelated.projected)
+    for sample, scores in zip(full.samples, full.coordinates, strict=True):
+        values = [f"{v:.3f}" for v in scores[:n_all]]
+        if sample in unrelated.samples:
+            values += [
+                f"{v:.3f}" for v in unrelated.coordinates[unrelated.samples.index(sample), :n_u]
+            ]
+        else:
+            values += ["-"] * n_u
+        lines.append(
+            f"| {_code(sample)} | {_cell(groups.get(sample, ''))} | "
+            + " | ".join(values)
+            + f" | {'yes' if sample in projected else 'no'} |"
+        )
+    return lines
+
+
+def _between_groups(unrelated: PcaResult) -> list[str]:
+    """Samples nearer another group's centre (ticket 23; descriptive, not a flag)."""
+    lines = [
+        "**Samples between groups** (ASSUMPTION; descriptive, not a flag): samples nearer the "
+        "centre (mean) of another sampling group's unrelated samples than of their own group's, "
+        "on PC1-PC2 of the unrelated PCA, with the PC scores scaled by sqrt(eigenvalue) so each "
+        "PC weighs by the variance it explains (DECISION, director, 2026-11-24). A sample swap, "
+        "a migrant or admixture can each explain it; the pair checks and the sample sheet say "
+        "more.",
+        "",
+    ]
+    if not unrelated.between_groups:
+        return lines + ["- none"]
+    lines += [
+        "| Sample | Own group | Nearer group | Distance to own centre | "
+        "Distance to nearer centre | Projected |",
+        "|---|---|---|---|---|---|",
+    ]
+    projected = set(unrelated.projected)
+    lines += [
+        f"| {_code(x.sample)} | {_cell(x.own_group)} | {_cell(x.nearer_group)} | "
+        f"{x.distance_own:.3f} | {x.distance_nearer:.3f} | "
+        f"{'yes' if x.sample in projected else 'no'} |"
+        for x in unrelated.between_groups
+    ]
     return lines
 
 
