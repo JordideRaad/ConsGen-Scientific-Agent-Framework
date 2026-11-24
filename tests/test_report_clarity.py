@@ -1,0 +1,171 @@
+"""Ticket 19: report clarity (DECISION, director, 2026-11-24).
+
+1. The PCA section comes before the relatedness section (6. PCA, 7. Relatedness).
+2. Section 5 lists the possible causes of a heterozygosity flag, per direction.
+3. Section 7 explains negative KING-robust kinship (Manichaikul et al. 2010, Eq. 11) and
+   shows the 10 most negative pairs with the less heterozygous sample's observed
+   heterozygosity (H_O), F_HOM, missingness and mean depth, plus a figure of KING-robust
+   against the lower H_O of every pair. Nothing new is flagged.
+"""
+
+import json
+import re
+
+import numpy as np
+import pytest
+from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
+
+from sciagent.qc import run_qc
+
+XFAIL = pytest.mark.xfail(strict=True, reason="ticket 19: not implemented yet")
+
+
+def unlinked(tmp_path, genotypes, groups=(("g", 20),)):
+    """A dataset with every site on its own chromosome (no LD between sites)."""
+    chroms = [f"c{i + 1}" for i in range(genotypes.shape[0])]
+    return write_dataset(tmp_path, list(groups), genotypes, chroms=chroms)
+
+
+def with_dropout(tmp_path):
+    """20 individuals at 300 sites; g5's heterozygous calls are all called homozygous
+    (simulated allelic dropout), so g5 has H_O = 0 and is less heterozygous than its group."""
+    rng = np.random.default_rng(19)
+    genotypes = hwe_genotypes(rng, 20, 300, 0.2, 0.8)
+    hets = np.flatnonzero(genotypes[:, 4] == 1)
+    genotypes[hets, 4] = np.where(np.arange(len(hets)) % 2 == 0, 0, 2)
+    return unlinked(tmp_path, genotypes)
+
+
+def section(text, number):
+    """The text of report section `number` (up to the next section)."""
+    return text.split(f"## {number}. ")[1].split("\n## ")[0]
+
+
+# --- 1. Order ------------------------------------------------------------------------------
+
+
+@XFAIL
+def test_the_pca_comes_before_the_relatedness_section(tmp_path, plink2):
+    vcf, sheet = with_dropout(tmp_path)
+
+    text = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out").report_path.read_text("utf-8")
+
+    headings = re.findall(r"^## (.+)$", text, flags=re.M)
+    assert headings[5:7] == ["6. Population structure (PCA)", "7. Relatedness"]
+
+
+# --- 2. Heterozygosity flags explained ----------------------------------------------------
+
+
+@XFAIL
+def test_a_heterozygosity_flag_comes_with_its_possible_causes(tmp_path, plink2):
+    vcf, sheet = with_dropout(tmp_path)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert any(f.sample == "g5" for f in result.sample_checks.flags)
+    flags = section(result.report_path.read_text(encoding="utf-8"), 5)
+    assert "Possible causes of a heterozygosity flag (ASSUMPTION" in flags
+    assert "Less heterozygous than its sampling group" in flags
+    assert "allelic dropout" in flags and "inbreeding" in flags
+    assert "More heterozygous than its sampling group" in flags
+    assert "contamination" in flags and "admixed" in flags
+    assert "not F_PED" in flags
+
+
+def test_without_heterozygosity_flags_no_causes_are_listed(tmp_path, plink2):
+    rng = np.random.default_rng(191)
+    vcf, sheet = unlinked(tmp_path, hwe_genotypes(rng, 20, 300, 0.2, 0.8))
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert not [f for f in result.sample_checks.flags if "heterozygosity" in f.check]
+    assert "Possible causes" not in section(result.report_path.read_text(encoding="utf-8"), 5)
+
+
+# --- 3. Observed heterozygosity and negative kinship --------------------------------------
+
+
+@XFAIL
+def test_observed_heterozygosity_is_the_share_of_called_sites_that_are_heterozygous(
+    tmp_path, plink2
+):
+    # Known answer: g1 is heterozygous at 30 of its 250 called sites (50 missing) -> 0.12.
+    rng = np.random.default_rng(192)
+    genotypes = hwe_genotypes(rng, 20, 300, 0.2, 0.8)
+    genotypes[:, 0] = 0
+    genotypes[:30, 0] = 1
+    genotypes[250:, 0] = -1
+    vcf, sheet = unlinked(tmp_path, genotypes)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    assert result.variant_qc.n_retained == 300  # precondition: every site is retained
+    (g1,) = [r for r in result.sample_checks.rows if r.sample == "g1"]
+    assert g1.obs_het == pytest.approx(30 / 250)
+
+
+@XFAIL
+def test_the_relatedness_section_explains_negative_kinship(tmp_path, plink2):
+    vcf, sheet = with_dropout(tmp_path)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    text = section(result.report_path.read_text(encoding="utf-8"), 7)
+    assert "Manichaikul et al. 2010" in text
+    assert "an extreme negative value indicates the pair of individuals is drawn from two " in text
+    assert "few heterozygous calls" in text
+
+
+@XFAIL
+def test_dropout_puts_a_sample_in_the_most_negative_pairs_with_its_high_f_hom(tmp_path, plink2):
+    # Planted error: g5 has no heterozygous call left (allelic dropout). Its pairs are the
+    # most negative, and the table names it as the less heterozygous sample, H_O 0.000.
+    vcf, sheet = with_dropout(tmp_path)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    text = section(result.report_path.read_text(encoding="utf-8"), 7)
+    header = (
+        "| Sample A | Sample B | KING-robust | Same sampling group | Less heterozygous sample "
+        "| H_O | F_HOM | Missingness | Mean depth |"
+    )
+    assert header in text
+    rows = [x for x in text.split(header)[1].splitlines()[2:] if x.startswith("|")]
+    assert len(rows) == 10
+    cells = rows[0].split("|")
+    assert "g5" in (cells[1].strip(" `"), cells[2].strip(" `"))
+    assert cells[5].strip(" `") == "g5" and cells[6].strip() == "0.000"
+    (g5,) = [r for r in result.sample_checks.rows if r.sample == "g5"]
+    assert g5.het_f == max(r.het_f for r in result.sample_checks.rows)  # the highest F_HOM
+
+
+@XFAIL
+def test_across_group_pairs_are_the_most_negative_in_a_structured_simulation(tmp_path, plink2):
+    # Known answer: 3 simulated sampling groups; every one of the 10 most negative pairs is
+    # across groups, and the table says so.
+    from test_simulate import _small_config
+
+    from sciagent.simulate import simulate
+
+    sim = simulate(_small_config(tmp_path), 1, tmp_path / "data")
+
+    result = run_qc(sim.vcf, sim.sample_sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    text = section(result.report_path.read_text(encoding="utf-8"), 7)
+    rows = [x for x in text.split("| Mean depth |")[1].splitlines()[2:] if x.startswith("|")]
+    assert len(rows) == 10
+    assert all(row.split("|")[4].strip() == "no" for row in rows)
+
+
+@XFAIL
+def test_a_figure_shows_kinship_against_the_lower_observed_heterozygosity(tmp_path, plink2):
+    vcf, sheet = with_dropout(tmp_path)
+
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out")
+
+    figures = list((tmp_path / "out").glob("*_kinship_heterozygosity.png"))
+    assert len(figures) == 1
+    assert f"]({figures[0].name})" in section(result.report_path.read_text(encoding="utf-8"), 7)
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    assert "figure_kinship_heterozygosity" in {o["role"] for o in record["outputs"]}
