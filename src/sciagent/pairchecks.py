@@ -207,7 +207,7 @@ def _pair_flags(
                 )
             )
         return flags  # declared replicates are one individual: not relatives (c)
-    below_t17 = _close_below_t17(pair, t)
+    below_t17 = _duplicate_below_t17(pair, t)
     if below_t17:
         flags.append(below_t17)
     if matches:
@@ -253,7 +253,7 @@ def _pair_flags(
     return flags
 
 
-def _close_below_t17(pair: PairRow, t: dict[str, float | int]) -> PairFlag | None:
+def _duplicate_below_t17(pair: PairRow, t: dict[str, float | int]) -> PairFlag | None:
     """A pair on fewer than T17 shared sites is not assessed, but if its kinship is at
     duplicate level it needs review, so that a possible duplicate does not disappear
     (DECISION, director, 2026-11-24). Only the duplicate bin: on few sites, unrelated pairs reach
