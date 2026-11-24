@@ -231,17 +231,12 @@ def pca_figure(
     _pca_panel(left, pca, rows, pcs, has_sex, colour, "All individuals (relatives kept)")
     unrelated = pca.unrelated
     title = "Unrelated individuals; relatives projected (open markers)"
-    if unrelated is None or unrelated.status != "assessed":
-        _style(right)
-        right.set_title(title, color=TEXT, fontsize=9, loc="left")
+    drawn = unrelated is not None and unrelated.status == "assessed"
+    if not drawn:
         reason = "not run" if unrelated is None else unrelated.status
-        _message(right, reason.replace(": ", ":\n", 1))
-        right.set_xticks([])
-        right.set_yticks([])
+        _empty_panel(right, title, reason.replace(": ", ":\n", 1))
     elif len(unrelated.eigenvalues) < pcs[1]:
-        _style(right)
-        right.set_title(title, color=TEXT, fontsize=9, loc="left")
-        _message(right, f"PC{pcs[1]} does not exist in this PCA")
+        _empty_panel(right, title, f"PC{pcs[1]} does not exist in this PCA")
     else:
         _pca_panel(right, unrelated, rows, pcs, has_sex, colour, title)
     handles = [
@@ -267,7 +262,7 @@ def pca_figure(
             for m, label in (("^", "male"), ("o", "female"), ("s", "sex unknown"))
             if m in present
         ]
-    if unrelated is not None and unrelated.projected:
+    if drawn and unrelated.projected:
         handles.append(
             plt.Line2D([], [], marker="o", linestyle="", markerfacecolor="none",
                        color=TEXT_SECONDARY, label="projected relative")
@@ -277,7 +272,24 @@ def pca_figure(
     return _save(fig, path)
 
 
-def _pca_panel(ax, pca: PcaResult, rows, pcs, has_sex, colour, title) -> None:
+def _empty_panel(ax, title: str, text: str) -> None:
+    """A titled panel without data, saying why (e.g. the unrelated PCA not assessed)."""
+    _style(ax)
+    ax.set_title(title, color=TEXT, fontsize=9, loc="left")
+    _message(ax, text)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def _pca_panel(
+    ax,
+    pca: PcaResult,
+    rows: dict[str, SampleRecord],
+    pcs: tuple[int, int],
+    has_sex: bool,
+    colour: dict[str, str],
+    title: str,
+) -> None:
     """One PCA panel: filled markers for the PCA samples, open markers for projected ones."""
     _style(ax)
     ax.set_title(title, color=TEXT, fontsize=9, loc="left")

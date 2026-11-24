@@ -151,6 +151,8 @@ def not_assessed(result: PcaResult, reason: str) -> PcaResult:
     result.warning = None
     result.samples, result.eigenvalues, result.variance_share = [], [], []
     result.coordinates = np.zeros((0, 0))
+    # No projection ran, so no sample is presented as projected (ticket 23 review).
+    result.projected, result.projected_why, result.between_groups = [], {}, []
     return result
 
 
@@ -207,6 +209,8 @@ def _compute(
     if small:
         result.warning = _small_sample_warning(len(samples))
     ld = [str(thresholds[k]) for k in ("pca_ld_window", "pca_ld_step", "pca_ld_max_r2")]
+    # ASSUMPTION (ticket 23, for the director to confirm): sites without a minor allele in
+    # the unrelated set are left out; they carry no variance, and PLINK 2 refuses them.
     polymorphic = ["--mac", "1"] if for_projection else []
     prune_args = [*with_freq, *polymorphic, "--indep-pairwise", *ld] + (
         ["--bad-ld"] if small else []
@@ -269,7 +273,8 @@ def unrelated_set(
 
     samples: the PCA samples (one per individual), in VCF order.
     pairs: the pair checks' pairs (KING-robust kinship and its degree).
-    missingness: sample -> its share of missing genotypes (variant QC).
+    missingness: sample -> its share of missing genotypes (variant QC); every sample must
+        have one (a KeyError otherwise, rather than a silent default).
     Two samples are related when their KING-robust kinship is at or above the T9
     second-degree bound (first degree and closer included; DECISION, director, 2026-11-24,
     Q14). A "not assessed" pair (fewer than T17 shared sites, or no finite kinship) does not
@@ -300,7 +305,7 @@ def unrelated_set(
         clusters.setdefault(root(s), []).append(s)  # each cluster stays in VCF order
     kept, projected = [], {}
     for members in clusters.values():
-        best = min(members, key=lambda s: (missingness.get(s, 0.0), position[s]))
+        best = min(members, key=lambda s: (missingness[s], position[s]))
         kept.append(best)
         projected.update({s: best for s in members if s != best})
     kept.sort(key=position.get)
@@ -364,18 +369,24 @@ def _project(
     weights (glossary: Projected sample), and add their rows to `result`.
 
     Genotypes are variance-standardized with the unrelated set's allele frequencies, as in the
-    PCA. The score sums are proportional to the PCA's eigenvectors (exactly so without
-    missing calls; PLINK 2 documents projection this way), so each PC is calibrated by the
-    least-squares slope between the PCA samples' own scores and their eigenvector values,
-    and the relatives' scores are divided by it. Raises ValueError if a slope is zero.
+    PCA; a missing call is mean-imputed (PLINK 2's default for --score).
+    ASSUMPTION (ticket 23; tested): the score sums are proportional to the PCA's eigenvectors,
+    exactly so without missing calls (measured: correlation 1 to 12 decimals) and within about
+    1-2 % with 5 % missing calls (PLINK 2's PCA treats missing calls differently from --score).
+    So each PC is calibrated by the least-squares slope between the PCA samples' own score
+    sums and their eigenvector values, and the relatives' score sums are divided by it. The
+    known-answer test: a projected duplicate lands on its twin. Raises ValueError if a slope
+    is zero or the weights file lacks the expected columns.
     """
     n_pcs = result.coordinates.shape[1]
+    allele_column, first_pc = _weight_columns(files["weights"])
     keep = write_keep_file(work_dir / "pca_score_samples.txt", [*result.samples, *relatives])
     args = [
         "--vcf", str(plink_vcf), "--allow-extra-chr", "--keep", str(keep),
         "--read-freq", str(files["freq"]), "--extract", str(files["pruned"]),
-        "--score", str(files["weights"]), "2", "5", "header-read", "variance-standardize",
-        "cols=+scoresums", "--score-col-nums", f"6-{5 + n_pcs}",
+        "--score", str(files["weights"]), "2", str(allele_column), "header-read",
+        "variance-standardize", "cols=+scoresums",
+        "--score-col-nums", f"{first_pc}-{first_pc + n_pcs - 1}",
     ]  # fmt: skip
     result.commands.append(args)
     run_plink2(args, work_dir / "pca_score")
@@ -388,6 +399,17 @@ def _project(
     projected = np.array([[float(rows[s][c]) for c in columns] for s in relatives]) / slopes
     result.samples = [*result.samples, *relatives]
     result.coordinates = np.vstack([result.coordinates, projected])
+
+
+def _weight_columns(path: Path) -> tuple[int, int]:
+    """The 1-based columns of the allele (A1) and of PC1 in PLINK 2's .eigenvec.allele file,
+    read from its header (the variant ID is column 2), so that an extra column in another
+    PLINK 2 build cannot shift them."""
+    with path.open(encoding="utf-8") as handle:
+        header = handle.readline().lstrip("#").split()
+    if "A1" not in header or "PC1" not in header or header[1] != "ID":
+        raise ValueError(f"unexpected allele weights header: {header}")
+    return header.index("A1") + 1, header.index("PC1") + 1
 
 
 def _align_signs(result: PcaResult, reference: PcaResult) -> None:

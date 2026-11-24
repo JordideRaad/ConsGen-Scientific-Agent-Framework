@@ -95,6 +95,27 @@ def _new_report_path(out_dir: Path, name: str, started: str) -> Path:
     return path
 
 
+def _unrelated_pca(variant_qc, pair_checks, pca_result, thresholds, work_dir) -> PcaResult:
+    """The PCA on unrelated individuals (ticket 23). As for the first PCA (DECISION,
+    director, 2026-11-23, after the ticket 17 review), any failure makes it "not assessed"
+    with the reason; here only the unrelated PCA, so the first PCA is still shown."""
+    try:
+        return run_unrelated_pca(
+            variant_qc.plink_vcf,
+            samples=variant_qc.site_stat_samples,
+            pairs=pair_checks.pairs,
+            missingness=variant_qc.sample_missingness,
+            groups=pca_result.groups,
+            n_retained=variant_qc.n_retained,
+            thresholds=thresholds,
+            work_dir=work_dir / "pca_unrelated",
+            reference=pca_result,
+        )
+    except Exception as error:  # noqa: BLE001 (see the docstring)
+        failed = PcaResult(status="assessed")
+        return not_assessed(failed, f"the step failed ({type(error).__name__}: {error})")
+
+
 def run_qc(
     vcf: Path,
     sample_sheet: Path,
@@ -212,16 +233,8 @@ def run_qc(
             try:
                 if pca_result.status == "assessed":
                     # Ticket 23: the PCA on unrelated individuals, relatives projected.
-                    pca_result.unrelated = run_unrelated_pca(
-                        variant_qc.plink_vcf,
-                        samples=variant_qc.site_stat_samples,
-                        pairs=pair_checks.pairs,
-                        missingness=variant_qc.sample_missingness,
-                        groups=pca_result.groups,
-                        n_retained=variant_qc.n_retained,
-                        thresholds=thresholds,
-                        work_dir=work_dir / "pca_unrelated",
-                        reference=pca_result,
+                    pca_result.unrelated = _unrelated_pca(
+                        variant_qc, pair_checks, pca_result, thresholds, work_dir
                     )
                     n_pcs = len(pca_result.eigenvalues)
                     for a, b in ((1, 2), (1, 3)):

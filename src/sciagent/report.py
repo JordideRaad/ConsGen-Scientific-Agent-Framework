@@ -886,56 +886,59 @@ def _pca(r: ReportInputs) -> list[str]:
         "Close relatives are kept and can pull a PC towards their family.",
         "",
     ]
-    u = p.unrelated
-    shown = u is not None and u.status == "assessed"
-    lines += _unrelated_text(u, p, t)
-    lines += _eigen_table(p, u if shown else None)
+    unrelated = p.unrelated
+    shown = unrelated is not None and unrelated.status == "assessed"
+    lines += _unrelated_text(unrelated, p, t)
+    lines += _eigen_table(p, unrelated if shown else None)
     for figure in p.figures:
         lines += [f"![{figure.stem}]({figure.name})", ""]
-    lines += _coordinates_table(p, u if shown else None)
+    lines += _coordinates_table(p, unrelated if shown else None)
     if shown:
-        lines += ["", *_between_groups(u)]
+        lines += ["", *_between_groups(unrelated)]
     return lines
 
 
-def _unrelated_text(u, p, t) -> list[str]:
+def _unrelated_text(unrelated: PcaResult | None, full: PcaResult, thresholds: dict) -> list[str]:
     """How the unrelated set was chosen, who is projected, and the unrelated PCA's size."""
-    if u is None:
+    if unrelated is None:
         return []
-    bound = t["king_second_degree_min"]
+    if unrelated.status != "assessed":
+        reason = unrelated.status.removeprefix("not assessed: ")
+        return [
+            f"Unrelated individuals: not assessed: {reason}. "
+            "The PCA with relatives kept is shown alone.",
+            "",
+        ]
+    bound = thresholds["king_second_degree_min"]
     lines = [
         f"**Unrelated individuals** (ticket 23; DECISION, director, 2026-11-24): "
-        f"{u.n_individuals} of {p.n_individuals}, with no pair at KING-robust >= {bound} (T9, "
-        "second degree or closer) inside the set; from each related cluster the sample with "
-        "the lowest missingness is kept (ties: first in the VCF). A pair that is not assessed "
-        "(fewer than T17 shared sites, or no kinship value) does not count as related "
-        "(ASSUMPTION).",
+        f"{unrelated.n_individuals} of {full.n_individuals}, with no pair at KING-robust "
+        f">= {bound} (T9, second degree or closer) inside the set; from each related "
+        "cluster the sample with the lowest missingness is kept (ties: first in the VCF). A "
+        "pair that is not assessed (fewer than T17 shared sites, or no kinship value) does "
+        "not count as related (ASSUMPTION).",
         "",
     ]
-    if u.projected:
+    if unrelated.projected:
         lines += [
-            f"Projected relatives ({len(u.projected)}; open markers in the figures): "
+            f"Projected relatives ({len(unrelated.projected)}; open markers in the figures): "
             + "; ".join(
-                f"{_code(s)} (cluster kept as {_code(u.projected_why[s])})" for s in u.projected
+                f"{_code(s)} (cluster kept as {_code(unrelated.projected_why[s])})"
+                for s in unrelated.projected
             )
             + ".",
             "",
         ]
     else:
         lines += ["No related cluster: nothing is projected.", ""]
-    if u.status != "assessed":
-        return lines + [
-            f"Unrelated individuals: not assessed: {u.status.removeprefix('not assessed: ')}. "
-            "The PCA with relatives kept is shown alone.",
-            "",
-        ]
-    if u.warning:
-        lines += [f"**Warning (unrelated PCA): {u.warning}.**", ""]
+    if unrelated.warning:
+        lines += [f"**Warning (unrelated PCA): {unrelated.warning}.**", ""]
     return lines + [
-        f"Unrelated PCA on {u.n_individuals} individuals and {u.n_sites_pruned} sites (same "
-        "steps as above, frequencies from the unrelated set; sites without a minor allele in "
-        "the unrelated set are left out, as they have no variance). Relatives are projected "
-        "with PLINK 2 `--score` and the PCs' allele weights (glossary: Projected sample).",
+        f"Unrelated PCA on {unrelated.n_individuals} individuals and "
+        f"{unrelated.n_sites_pruned} sites (same steps as above, frequencies from the unrelated "
+        "set; sites without a minor allele in the unrelated set are left out, as they have no "
+        "variance; ASSUMPTION). Relatives are projected with PLINK 2 `--score` and the PCs' "
+        "allele weights (glossary: Projected sample).",
         "",
         "DISPLAY CHOICE (DECISION, director, 2026-11-24): the sign of a PC is arbitrary, so "
         "each unrelated PC is flipped where needed to point the same way as the same PC with "
@@ -945,14 +948,14 @@ def _unrelated_text(u, p, t) -> list[str]:
     ]
 
 
-def _eigen_table(p, u) -> list[str]:
+def _eigen_table(full: PcaResult, unrelated: PcaResult | None) -> list[str]:
     """Eigenvalues and shares of total variance, for one PCA or both side by side."""
-    if u is None:
+    if unrelated is None:
         lines = ["| PC | Eigenvalue | Share of total variance |", "|---|---|---|"]
         lines += [
             f"| PC{k} | {value:.3f} | {share:.1%} |"
             for k, (value, share) in enumerate(
-                zip(p.eigenvalues, p.variance_share, strict=True), start=1
+                zip(full.eigenvalues, full.variance_share, strict=True), start=1
             )
         ]
     else:
@@ -960,9 +963,9 @@ def _eigen_table(p, u) -> list[str]:
             "| PC | Eigenvalue (all) | Share (all) | Eigenvalue (unrelated) | Share (unrelated) |",
             "|---|---|---|---|---|",
         ]
-        for k in range(max(len(p.eigenvalues), len(u.eigenvalues))):
+        for k in range(max(len(full.eigenvalues), len(unrelated.eigenvalues))):
             cells = []
-            for pca in (p, u):
+            for pca in (full, unrelated):
                 if k < len(pca.eigenvalues):
                     cells += [f"{pca.eigenvalues[k]:.3f}", f"{pca.variance_share[k]:.1%}"]
                 else:
@@ -976,29 +979,31 @@ def _eigen_table(p, u) -> list[str]:
     ]
 
 
-def _coordinates_table(p, u) -> list[str]:
+def _coordinates_table(full: PcaResult, unrelated: PcaResult | None) -> list[str]:
     """PC1 to PC4 per sample: one PCA, or both and a 'Projected' column."""
-    groups = p.groups
-    n_all = min(4, p.coordinates.shape[1])
-    if u is None:
+    groups = full.groups
+    n_all = min(4, full.coordinates.shape[1])
+    if unrelated is None:
         heads = " | ".join(f"PC{k}" for k in range(1, n_all + 1))
         lines = [f"| Sample | Sampling group | {heads} |", "|---|---|" + "---|" * n_all]
-        for sample, scores in zip(p.samples, p.coordinates, strict=True):
+        for sample, scores in zip(full.samples, full.coordinates, strict=True):
             values = " | ".join(f"{v:.3f}" for v in scores[:n_all])
             lines.append(f"| {_code(sample)} | {_cell(groups.get(sample, ''))} | {values} |")
         return lines
-    n_u = min(4, u.coordinates.shape[1])
+    n_u = min(4, unrelated.coordinates.shape[1])
     heads = [f"PC{k} (all)" for k in range(1, n_all + 1)]
     heads += [f"PC{k} (unrelated)" for k in range(1, n_u + 1)]
     lines = [
         "| Sample | Sampling group | " + " | ".join(heads) + " | Projected |",
         "|---|---|" + "---|" * (n_all + n_u) + "---|",
     ]
-    projected = set(u.projected)
-    for sample, scores in zip(p.samples, p.coordinates, strict=True):
+    projected = set(unrelated.projected)
+    for sample, scores in zip(full.samples, full.coordinates, strict=True):
         values = [f"{v:.3f}" for v in scores[:n_all]]
-        if sample in u.samples:
-            values += [f"{v:.3f}" for v in u.coordinates[u.samples.index(sample), :n_u]]
+        if sample in unrelated.samples:
+            values += [
+                f"{v:.3f}" for v in unrelated.coordinates[unrelated.samples.index(sample), :n_u]
+            ]
         else:
             values += ["-"] * n_u
         lines.append(
@@ -1009,7 +1014,7 @@ def _coordinates_table(p, u) -> list[str]:
     return lines
 
 
-def _between_groups(u) -> list[str]:
+def _between_groups(unrelated: PcaResult) -> list[str]:
     """Samples nearer another group's centre (ticket 23; descriptive, not a flag)."""
     lines = [
         "**Samples between groups** (ASSUMPTION; descriptive, not a flag): samples nearer the "
@@ -1020,19 +1025,19 @@ def _between_groups(u) -> list[str]:
         "more.",
         "",
     ]
-    if not u.between_groups:
+    if not unrelated.between_groups:
         return lines + ["- none"]
     lines += [
         "| Sample | Own group | Nearer group | Distance to own centre | "
         "Distance to nearer centre | Projected |",
         "|---|---|---|---|---|---|",
     ]
-    projected = set(u.projected)
+    projected = set(unrelated.projected)
     lines += [
         f"| {_code(x.sample)} | {_cell(x.own_group)} | {_cell(x.nearer_group)} | "
         f"{x.distance_own:.3f} | {x.distance_nearer:.3f} | "
         f"{'yes' if x.sample in projected else 'no'} |"
-        for x in u.between_groups
+        for x in unrelated.between_groups
     ]
     return lines
 
