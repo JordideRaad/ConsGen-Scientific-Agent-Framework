@@ -173,8 +173,9 @@ def test_the_report_figures_and_provenance_show_the_pca(tmp_path, plink2):
 
     text = result.report_path.read_text(encoding="utf-8")
     section = text.split("## 6. Population structure (PCA)")[1].split("## 7.")[0]
-    assert "| PC | Eigenvalue | Share of total variance |" in section
-    assert "| Sample | Sampling group | PC1 | PC2 | PC3 | PC4 |" in section
+    # Since ticket 23 both PCAs are shown side by side (60 unrelated: nothing projected).
+    assert "| PC | Eigenvalue (all) | Share (all) |" in section
+    assert "| Sample | Sampling group | PC1 (all) | PC2 (all) | PC3 (all) | PC4 (all) |" in section
     assert "## 10. Needs director approval" in text
     assert [f.name.split("_pca_")[1] for f in result.pca.figures] == ["1_2.png", "1_3.png"]
     assert all(f.is_file() for f in result.pca.figures)

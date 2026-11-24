@@ -10,18 +10,40 @@ itself. PLINK 2 refuses LD pruning and the PCA with fewer than 50 samples, so be
 pruning runs with `--bad-ld` and the report warns (DECISION, director, 2026-11-23, Q19;
 that the PCs are then less certain is an ASSUMPTION). Below T15 individuals,
 or below T13 sites after pruning, the PCA is not assessed.
+
+Ticket 23 (DECISION, director, 2026-11-24, grilling Q6, Q7, Q12 to Q15): a second PCA on
+unrelated individuals, shown next to the first. The unrelated set has no pair with KING-robust
+at or above the T9 second-degree bound; from each related cluster the sample with the lowest
+missingness is kept (ties: first in the VCF). The other samples (the relatives) are projected
+onto its axes with PLINK 2 `--score` (glossary: Projected sample). Samples nearer another
+group's centre than their own on PC1-PC2 are listed (ASSUMPTION; descriptive, not a flag).
 """
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
 from sciagent.guards import too_few_sites
-from sciagent.plink import PlinkError, run_plink2, write_keep_file
+from sciagent.pairchecks import NOT_ASSESSED, PairRow
+from sciagent.plink import PlinkError, read_plink_table, run_plink2, write_keep_file
 
 MAX_PCS = 10  # PLINK 2's default number of PCs (DECISION, director, 2026-11-23)
 PLINK_MIN_LD_SAMPLES = 50  # below this PLINK 2 refuses LD estimates without --bad-ld (tested)
+
+
+@dataclass
+class BetweenGroups:
+    """A sample nearer the centre of another sampling group's unrelated samples than its own
+    group's, on PC1-PC2 of the unrelated PCA (distances on PC scores scaled by
+    sqrt(eigenvalue)). Descriptive only: a swap, a migrant or admixture can all explain it."""
+
+    sample: str
+    own_group: str
+    nearer_group: str
+    distance_own: float
+    distance_nearer: float
 
 
 @dataclass
@@ -40,6 +62,12 @@ class PcaResult:
     commands: the PLINK 2 arguments of each step, for the provenance.
     figures: PC1 vs PC2 and PC1 vs PC3 (filled in by the QC run).
     groups: sample -> sampling group, for the report (filled in by the QC run).
+    unrelated: the PCA on unrelated individuals (ticket 23), or None when not run.
+    For the unrelated PCA itself:
+    projected: the relatives projected onto its axes; their rows follow the n_individuals
+        PCA samples in `samples` and `coordinates`.
+    projected_why: projected sample -> the sample kept for its related cluster.
+    between_groups: samples nearer another group's centre (see BetweenGroups).
     """
 
     status: str
@@ -55,10 +83,14 @@ class PcaResult:
     commands: list[list[str]] = field(default_factory=list)
     figures: list[Path] = field(default_factory=list)
     groups: dict[str, str] = field(default_factory=dict)
+    unrelated: "PcaResult | None" = None
+    projected: list[str] = field(default_factory=list)
+    projected_why: dict[str, str] = field(default_factory=dict)
+    between_groups: list[BetweenGroups] = field(default_factory=list)
 
     def record(self) -> dict:
         """The PCA's settings and outcome for the provenance record (not the coordinates)."""
-        return {
+        record = {
             "status": self.status,
             "warning": self.warning,
             "n_individuals": self.n_individuals,
@@ -68,6 +100,12 @@ class PcaResult:
             "variance_share": self.variance_share,
             "commands": self.commands,
         }
+        if self.unrelated is not None:
+            record["unrelated"] = {
+                **self.unrelated.record(),
+                "projected": self.unrelated.projected,
+            }
+        return record
 
 
 def run_pca(
@@ -135,10 +173,21 @@ def _small_sample_warning(n: int) -> str:
 
 
 def _compute(
-    plink_vcf: Path, samples: list[str], thresholds: dict, work_dir: Path, result: PcaResult
-) -> None:
+    plink_vcf: Path,
+    samples: list[str],
+    thresholds: dict,
+    work_dir: Path,
+    result: PcaResult,
+    for_projection: bool = False,
+) -> dict[str, Path]:
     """The PLINK 2 steps of the PCA (frequencies, LD pruning, PCA, relationship matrix),
-    filling in `result`. Raises PlinkError when PLINK 2 fails."""
+    filling in `result`. Raises PlinkError when PLINK 2 fails.
+
+    for_projection (the unrelated PCA, ticket 23): also write the PCs' allele weights, and
+    leave out sites without a minor allele in these samples (a retained site can be
+    monomorphic once relatives are left out; it has no variance, so it cannot be
+    variance-standardized and PLINK 2 refuses it). Returns the files the projection needs
+    (frequencies, pruned sites, allele weights); empty when the PCA was not assessed."""
     work_dir.mkdir(parents=True, exist_ok=True)
     keep = write_keep_file(work_dir / "pca_samples.txt", samples)
     common = ["--vcf", str(plink_vcf), "--allow-extra-chr", "--keep", str(keep)]
@@ -158,7 +207,10 @@ def _compute(
     if small:
         result.warning = _small_sample_warning(len(samples))
     ld = [str(thresholds[k]) for k in ("pca_ld_window", "pca_ld_step", "pca_ld_max_r2")]
-    prune_args = [*with_freq, "--indep-pairwise", *ld] + (["--bad-ld"] if small else [])
+    polymorphic = ["--mac", "1"] if for_projection else []
+    prune_args = [*with_freq, *polymorphic, "--indep-pairwise", *ld] + (
+        ["--bad-ld"] if small else []
+    )
     pruned = plink("pca_prune", prune_args).with_suffix(".prune.in")
     n_kept = len(pruned.read_text(encoding="utf-8").split())
     result.n_sites_pruned = n_kept
@@ -168,16 +220,17 @@ def _compute(
             result,
             f"too few sites to assess after LD pruning ({n_kept} kept, minimum {minimum}, T13)",
         )
-        return
+        return {}
 
     # 3. The PCA, and the relationship matrix for its trace (the total variance). There are
     # at most as many PCs as individuals minus 1, and as sites kept minus 1.
     n_pcs = min(MAX_PCS, len(samples) - 1, n_kept - 1)
     if n_pcs < 2:
         not_assessed(result, f"too few sites after LD pruning for two PCs ({n_kept} kept)")
-        return
+        return {}
     extract = ["--extract", str(pruned)]
-    pca_out = plink("pca", [*with_freq, *extract, "--pca", str(n_pcs)])
+    pca_args = ["--pca", str(n_pcs)] + (["allele-wts"] if for_projection else [])
+    pca_out = plink("pca", [*with_freq, *extract, *pca_args])
     rel_out = plink("pca_rel", [*with_freq, *extract, "--make-rel", "square"])
 
     result.samples, result.coordinates = _read_eigenvec(pca_out.with_suffix(".eigenvec"))
@@ -185,6 +238,11 @@ def _compute(
     result.eigenvalues = [float(x) for x in eigenval.split()]
     trace = float(np.trace(np.loadtxt(rel_out.with_suffix(".rel"))))
     result.variance_share = [value / trace for value in result.eigenvalues]
+    return {
+        "freq": freq,
+        "pruned": pruned,
+        "weights": pca_out.with_suffix(".eigenvec.allele"),
+    }
 
 
 def _read_eigenvec(path: Path) -> tuple[list[str], np.ndarray]:
@@ -196,3 +254,186 @@ def _read_eigenvec(path: Path) -> tuple[list[str], np.ndarray]:
     rows = [line.split() for line in lines[1:] if line.strip()]
     samples = [row[iid] for row in rows]
     return samples, np.array([[float(v) for v in row[first_pc:]] for row in rows])
+
+
+# --- Ticket 23: the PCA on unrelated individuals -----------------------------------------
+
+
+def unrelated_set(
+    samples: list[str],
+    pairs: list[PairRow],
+    missingness: dict[str, float],
+    thresholds: dict,
+) -> tuple[list[str], dict[str, str]]:
+    """Split the PCA samples into an unrelated set and the relatives to project (ticket 23).
+
+    samples: the PCA samples (one per individual), in VCF order.
+    pairs: the pair checks' pairs (KING-robust kinship and its degree).
+    missingness: sample -> its share of missing genotypes (variant QC).
+    Two samples are related when their KING-robust kinship is at or above the T9
+    second-degree bound (first degree and closer included; DECISION, director, 2026-11-24,
+    Q14). A "not assessed" pair (fewer than T17 shared sites, or no finite kinship) does not
+    link them (ASSUMPTION; DECISION, director, 2026-11-24). Related samples form clusters
+    (linked directly or through others); each cluster keeps its sample with the lowest
+    missingness, ties broken by VCF order.
+    Returns (kept samples in VCF order, projected sample -> the sample kept for its cluster).
+    """
+    position = {s: i for i, s in enumerate(samples)}
+    bound = thresholds["king_second_degree_min"]
+    # Union-find: each sample points towards the representative of its cluster.
+    parent = {s: s for s in samples}
+
+    def root(s: str) -> str:
+        while parent[s] != s:
+            s = parent[s]
+        return s
+
+    for p in pairs:
+        if p.sample_a not in position or p.sample_b not in position:
+            continue  # a sample outside the PCA (a left-out replicate or a failed sample)
+        if p.degree == NOT_ASSESSED or not math.isfinite(p.kinship) or p.kinship < bound:
+            continue
+        parent[root(p.sample_a)] = root(p.sample_b)
+
+    clusters: dict[str, list[str]] = {}
+    for s in samples:
+        clusters.setdefault(root(s), []).append(s)  # each cluster stays in VCF order
+    kept, projected = [], {}
+    for members in clusters.values():
+        best = min(members, key=lambda s: (missingness.get(s, 0.0), position[s]))
+        kept.append(best)
+        projected.update({s: best for s in members if s != best})
+    kept.sort(key=position.get)
+    return kept, dict(sorted(projected.items(), key=lambda item: position[item[0]]))
+
+
+def run_unrelated_pca(
+    plink_vcf: Path,
+    samples: list[str],
+    pairs: list[PairRow],
+    missingness: dict[str, float],
+    groups: dict[str, str],
+    n_retained: int,
+    thresholds: dict,
+    work_dir: Path,
+    reference: PcaResult,
+) -> PcaResult:
+    """The PCA on the unrelated set, with the relatives projected (ticket 23).
+
+    samples: the PCA samples of `reference` (one per individual), in VCF order.
+    groups: sample -> sampling group, for the between-groups list.
+    reference: the PCA with relatives kept; the unrelated PCs' signs are aligned with it.
+    Same steps and rules as run_pca (frequencies from the PCA samples, LD pruning T14,
+    --bad-ld below 50, T15 and T13), plus allele weights for the projection. If the
+    unrelated set has fewer than T15 individuals, or PLINK 2 cannot compute it, only this
+    PCA is not assessed.
+    """
+    kept, why = unrelated_set(samples, pairs, missingness, thresholds)
+    result = PcaResult(
+        status="assessed",
+        n_individuals=len(kept),
+        n_sites_before=n_retained,
+        samples=list(kept),
+        projected=list(why),
+        projected_why=why,
+    )
+    minimum = thresholds["pca_min_individuals"]
+    if len(kept) < minimum:
+        return not_assessed(result, f"{len(kept)} unrelated individuals, minimum {minimum} (T15)")
+    too_few = too_few_sites(n_retained, thresholds)
+    if too_few:
+        return not_assessed(result, too_few)
+    try:
+        files = _compute(plink_vcf, kept, thresholds, work_dir, result, for_projection=True)
+        if result.status != "assessed":
+            return result
+        if why:
+            _project(plink_vcf, list(why), files, work_dir, result)
+    except (PlinkError, OSError, ValueError, IndexError, KeyError) as error:
+        reason = _plink_reason(error) if isinstance(error, PlinkError) else repr(error)
+        return not_assessed(result, f"PLINK 2 could not compute the PCA ({reason})")
+    _align_signs(result, reference)
+    result.between_groups = between_groups(result, groups, samples)
+    return result
+
+
+def _project(
+    plink_vcf: Path, relatives: list[str], files: dict[str, Path], work_dir: Path, result: PcaResult
+) -> None:
+    """Project `relatives` onto the unrelated PCA's axes with PLINK 2 `--score` and its allele
+    weights (glossary: Projected sample), and add their rows to `result`.
+
+    Genotypes are variance-standardized with the unrelated set's allele frequencies, as in the
+    PCA. The score sums are proportional to the PCA's eigenvectors (exactly so without
+    missing calls; PLINK 2 documents projection this way), so each PC is calibrated by the
+    least-squares slope between the PCA samples' own scores and their eigenvector values,
+    and the relatives' scores are divided by it. Raises ValueError if a slope is zero.
+    """
+    n_pcs = result.coordinates.shape[1]
+    keep = write_keep_file(work_dir / "pca_score_samples.txt", [*result.samples, *relatives])
+    args = [
+        "--vcf", str(plink_vcf), "--allow-extra-chr", "--keep", str(keep),
+        "--read-freq", str(files["freq"]), "--extract", str(files["pruned"]),
+        "--score", str(files["weights"]), "2", "5", "header-read", "variance-standardize",
+        "cols=+scoresums", "--score-col-nums", f"6-{5 + n_pcs}",
+    ]  # fmt: skip
+    result.commands.append(args)
+    run_plink2(args, work_dir / "pca_score")
+    rows = {r["IID"]: r for r in read_plink_table((work_dir / "pca_score").with_suffix(".sscore"))}
+    columns = [f"PC{k}_SUM" for k in range(1, n_pcs + 1)]
+    scores = np.array([[float(rows[s][c]) for c in columns] for s in result.samples])
+    slopes = (scores * result.coordinates).sum(axis=0) / (result.coordinates**2).sum(axis=0)
+    if np.any(slopes == 0):
+        raise ValueError("a projection slope is zero")
+    projected = np.array([[float(rows[s][c]) for c in columns] for s in relatives]) / slopes
+    result.samples = [*result.samples, *relatives]
+    result.coordinates = np.vstack([result.coordinates, projected])
+
+
+def _align_signs(result: PcaResult, reference: PcaResult) -> None:
+    """DISPLAY CHOICE (DECISION, director, 2026-11-24): a PC's sign is arbitrary, so each
+    unrelated PC is flipped when its scores correlate negatively with the same PC of the
+    reference PCA over the samples in both PCAs. A mirror flip only."""
+    if reference.status != "assessed":
+        return
+    common = [s for s in result.samples[: result.n_individuals] if s in reference.samples]
+    if len(common) < 2:
+        return
+    mine = result.coordinates[[result.samples.index(s) for s in common]]
+    theirs = reference.coordinates[[reference.samples.index(s) for s in common]]
+    for k in range(min(mine.shape[1], theirs.shape[1])):
+        if float(np.dot(mine[:, k], theirs[:, k])) < 0:
+            result.coordinates[:, k] *= -1
+
+
+def between_groups(
+    result: PcaResult, groups: dict[str, str], order: list[str]
+) -> list[BetweenGroups]:
+    """Samples nearer the centre of another sampling group than their own, on PC1-PC2 of the
+    unrelated PCA (ASSUMPTION; descriptive, not a flag; ticket 23, Q6, Q15).
+
+    A group's centre is the mean of its unrelated samples (the PCA samples, not the projected
+    relatives). Distances use the PC scores scaled by sqrt(eigenvalue), so each PC weighs by
+    the variance it explains (DECISION, director, 2026-11-24). Every sample of the PCA, also a
+    projected one, is compared; a sample without a group, or whose group has no unrelated
+    sample, is not. Returned in `order` (VCF order).
+    """
+    if result.status != "assessed" or result.coordinates.shape[1] < 2:
+        return []
+    scaled = result.coordinates[:, :2] * np.sqrt(np.array(result.eigenvalues[:2]))
+    points: dict[str, list[np.ndarray]] = {}
+    for k, s in enumerate(result.samples[: result.n_individuals]):
+        if groups.get(s):
+            points.setdefault(groups[s], []).append(scaled[k])
+    centres = {g: np.mean(rows, axis=0) for g, rows in points.items()}
+    listed = []
+    for k, s in enumerate(result.samples):
+        own = groups.get(s, "")
+        if own not in centres:
+            continue
+        distance = {g: float(np.linalg.norm(scaled[k] - c)) for g, c in centres.items()}
+        nearest = min(distance, key=distance.get)
+        if nearest != own and distance[nearest] < distance[own]:
+            listed.append(BetweenGroups(s, own, nearest, distance[own], distance[nearest]))
+    position = {s: i for i, s in enumerate(order)}
+    return sorted(listed, key=lambda x: position.get(x.sample, len(position)))

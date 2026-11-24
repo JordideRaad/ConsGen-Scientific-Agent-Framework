@@ -508,6 +508,37 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
 - Off in the eval and the sensitivity analysis (not scored), by an internal option; one
   test checks that a normal `sciagent qc` run includes it.
 
+### PCA on unrelated individuals (ticket 23; DECISION, director, 2026-11-24)
+
+- A second PCA, shown next to the first: on the unrelated set, with the relatives projected
+  onto its axes (glossary: Projected sample). Descriptive only, no flags; off whenever the
+  PCA is off; runs only when the first PCA is assessed.
+- Unrelated set (Q14): no pair with KING-robust at or above the T9 second-degree bound
+  (0.0884) inside it. Related samples form clusters (linked directly or through others);
+  each cluster keeps the sample with the lowest missingness (ties: first in the VCF). A pair
+  that is not assessed (fewer than T17 shared sites, or no finite kinship) does not link two
+  samples (ASSUMPTION). Only the PCA samples (one per individual) are split; left-out
+  replicates and failed samples are still not projected.
+- The same steps and rules as the first PCA (frequencies from the PCA samples, LD pruning
+  T14, `--bad-ld` below 50, T15, T13), plus `--pca allele-wts`. Sites without a minor allele
+  in the unrelated set are left out (`--mac 1`): they have no variance, so PLINK 2 cannot
+  variance-standardize them. Fewer than T15 unrelated individuals: only this PCA is not
+  assessed.
+- Projection: PLINK 2 `--score` with the allele weights, variance-standardized with the
+  unrelated set's frequencies (missing calls mean-imputed). The score sums are proportional
+  to the PCA's eigenvectors (exactly without missing calls), so each PC is calibrated by the
+  least-squares slope between the PCA samples' own scores and their eigenvector values.
+- DISPLAY CHOICE: each unrelated PC's sign is flipped where needed to point the same way as
+  the same PC of the first PCA (over the samples in both).
+- Report: eigenvalues and variance shares of both PCAs side by side; figures PC1-PC2 and
+  PC1-PC3 with two panels each (own axis scales; projected relatives as open markers); PC1 to
+  PC4 per sample for both PCAs and a "Projected" column; the projected relatives with the
+  sample kept for their cluster.
+- Samples between groups (Q6, Q15; ASSUMPTION, descriptive): a sample nearer the centre (mean)
+  of another group's unrelated samples than of its own group's, on PC1-PC2 of the unrelated
+  PCA, with scores scaled by sqrt(eigenvalue). Every sample of the PCA is compared, projected
+  ones too; a sample without a group, or whose group has no unrelated sample, is not.
+
 ### Findings of the scientific reviews (tickets 20, 23, 24; DECISION, director, 2026-11-24)
 
 Decided in a grilling round after the level-2 review of the simulated demo report and the

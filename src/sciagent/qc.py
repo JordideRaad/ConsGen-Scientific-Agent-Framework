@@ -14,7 +14,7 @@ from sciagent.figures import (
 )
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, bin_edges, run_pair_checks
-from sciagent.pca import PcaResult, not_assessed, run_pca
+from sciagent.pca import PcaResult, not_assessed, run_pca, run_unrelated_pca
 from sciagent.pdfreport import write_pdf
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
@@ -211,6 +211,18 @@ def run_qc(
             pca_result.groups = {s: row.sampling_group for s, row in rows.items()}
             try:
                 if pca_result.status == "assessed":
+                    # Ticket 23: the PCA on unrelated individuals, relatives projected.
+                    pca_result.unrelated = run_unrelated_pca(
+                        variant_qc.plink_vcf,
+                        samples=variant_qc.site_stat_samples,
+                        pairs=pair_checks.pairs,
+                        missingness=variant_qc.sample_missingness,
+                        groups=pca_result.groups,
+                        n_retained=variant_qc.n_retained,
+                        thresholds=thresholds,
+                        work_dir=work_dir / "pca_unrelated",
+                        reference=pca_result,
+                    )
                     n_pcs = len(pca_result.eigenvalues)
                     for a, b in ((1, 2), (1, 3)):
                         if b > n_pcs:

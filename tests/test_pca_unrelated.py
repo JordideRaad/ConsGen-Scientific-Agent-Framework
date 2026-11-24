@@ -12,7 +12,6 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
-import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -69,7 +68,6 @@ def pair(a, b, kinship, degree):
     return PairRow(a, b, kinship, degree, None, False, shared_sites=1000)
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_the_unrelated_set_keeps_one_sample_per_related_cluster():
     from sciagent.pca import unrelated_set
 
@@ -93,7 +91,6 @@ def test_the_unrelated_set_keeps_one_sample_per_related_cluster():
     assert "s2" in projected["s1"]  # the reason names the sample kept for the cluster
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_pairs_outside_the_samples_are_ignored():
     from sciagent.pca import unrelated_set
 
@@ -108,7 +105,6 @@ def test_pairs_outside_the_samples_are_ignored():
 # --- Known answers ----------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_without_relatives_the_two_pcas_agree(tmp_path, plink2):
     # Known answer: 60 unrelated individuals: nothing is projected and the unrelated PCA is the
     # same PCA; after the sign alignment the coordinates are equal, not only up to sign.
@@ -126,7 +122,6 @@ def test_without_relatives_the_two_pcas_agree(tmp_path, plink2):
     assert np.allclose(unrelated.coordinates, full.coordinates, atol=1e-6)
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_a_projected_duplicate_lands_on_its_twin(tmp_path, plink2):
     # Known answer: g41 is an undeclared copy of g1 (KING 0.5). Equal missingness, so g1 (first
     # in the VCF) is kept and g41 is projected. Its projection must land where g1 is.
@@ -154,7 +149,6 @@ def family_share(pca, family, pcs=3):
     return scores[members].sum(axis=0) / scores.sum(axis=0)
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_a_large_family_dominates_a_pc_only_with_relatives_kept(tmp_path, plink2):
     # Planted error: 8 full sibs of g1 and g2 among 30 founders. With relatives kept the family
     # carries most of a PC; in the unrelated PCA one family member is left and none does. The
@@ -173,7 +167,6 @@ def test_a_large_family_dominates_a_pc_only_with_relatives_kept(tmp_path, plink2
     assert max(family_share(unrelated, family)) < 0.3
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_a_sample_from_another_group_is_listed_between_groups(tmp_path, plink2):
     # Planted error: b1 is labelled group b but its DNA is drawn from group a's frequencies.
     # It is listed (descriptive, not a flag): nearer group a's centre than group b's.
@@ -193,7 +186,6 @@ def test_a_sample_from_another_group_is_listed_between_groups(tmp_path, plink2):
     assert not any("between groups" in f.check for f in result.sample_checks.flags)
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_too_few_unrelated_individuals_leave_only_the_unrelated_pca_not_assessed(tmp_path, plink2):
     # 9 founders and 4 sibs of g1 and g2: 13 individuals in the current PCA, but only 8 in the
     # unrelated set, below T15 = 10.
@@ -212,7 +204,6 @@ def test_too_few_unrelated_individuals_leave_only_the_unrelated_pca_not_assessed
 # --- Report, figures, provenance --------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 23: not implemented yet")
 def test_the_report_shows_both_pcas_side_by_side(tmp_path, plink2):
     vcf, sheet, family = family_dataset(tmp_path)
 
