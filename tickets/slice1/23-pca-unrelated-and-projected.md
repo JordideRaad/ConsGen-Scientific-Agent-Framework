@@ -8,7 +8,7 @@ difference (DECISION, director, 2026-11-24, grilling Q6, Q7, Q12 to Q15).
 
 **Blocked by:** 20
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] The unrelated set (Q14): no pair with KING-robust >= 0.0884 (first or second degree)
   within the set; from each related cluster the sample with the lowest missingness is kept
@@ -32,3 +32,11 @@ difference (DECISION, director, 2026-11-24, grilling Q6, Q7, Q12 to Q15).
   of the current PCA and not of the unrelated one; a swapped sample is listed as between groups
 - [ ] Off in the eval and the sensitivity analysis, as the current PCA; the spec, the glossary
   and `docs/decisions.md` match the code
+
+Decided by the director before building (2026-11-24):
+- A pair that is "not assessed" (fewer than T17 shared sites, or no finite kinship) does not
+  link two samples in the unrelated set (ASSUMPTION; as for T11).
+- The between-groups distance uses the PC1 and PC2 scores scaled by sqrt(eigenvalue), so each
+  PC weighs by the variance it explains.
+- The unrelated PCs' signs are aligned with the PCs of the all-individuals PCA for display
+  (DISPLAY CHOICE; a sign flip only, stated in the report).
