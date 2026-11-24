@@ -12,6 +12,7 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
+import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -186,6 +187,7 @@ def test_a_sample_from_another_group_is_listed_between_groups(tmp_path, plink2):
     assert not any("between groups" in f.check for f in result.sample_checks.flags)
 
 
+@pytest.mark.xfail(strict=True, reason="ticket 23 review: nothing projected when not assessed")
 def test_too_few_unrelated_individuals_leave_only_the_unrelated_pca_not_assessed(tmp_path, plink2):
     # 9 founders and 4 sibs of g1 and g2: 13 individuals in the current PCA, but only 8 in the
     # unrelated set, below T15 = 10.
@@ -199,6 +201,11 @@ def test_too_few_unrelated_individuals_leave_only_the_unrelated_pca_not_assessed
     assert all(f.is_file() for f in result.pca.figures)
     section = result.report_path.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
     assert "Unrelated individuals: not assessed" in section
+    # Review finding: no projection ran, so nothing may be presented as projected.
+    assert result.pca.unrelated.projected == []
+    assert "open markers" not in section.split("Unrelated individuals: not assessed")[0]
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    assert record["pca"]["unrelated"]["projected"] == []
 
 
 # --- Report, figures, provenance --------------------------------------------------------
@@ -247,3 +254,22 @@ def test_the_unrelated_pca_is_off_with_the_pca(tmp_path, plink2):
     assert result.pca is None
     record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
     assert record["pca"] is None
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 23 review: error isolation")
+def test_a_failure_in_the_unrelated_pca_leaves_the_first_pca(tmp_path, plink2, monkeypatch):
+    # Planted error (review finding): any failure after PLINK 2 in the unrelated PCA makes only
+    # that PCA "not assessed"; the PCA with relatives kept is still shown.
+    import sciagent.pca
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("planted")
+
+    monkeypatch.setattr(sciagent.pca, "between_groups", broken)
+    vcf, sheet, _ = family_dataset(tmp_path, n_founders=12, n_sibs=2)
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert result.pca.status == "assessed"
+    assert result.pca.unrelated.status.startswith("not assessed")
+    assert "planted" in result.pca.unrelated.status
