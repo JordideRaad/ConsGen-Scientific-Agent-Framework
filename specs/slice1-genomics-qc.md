@@ -287,7 +287,8 @@ wording of T2, T3, T7 and T8 above follows the director's decisions on the findi
 
 **Sensitivity analysis** (DECISION, G-Q13, G-Q17): T1, T4, T5, T8 and T11, one at a time,
 each halved and doubled; report the change in catch rates, false-positive rates and the
-number of flagged samples. Also a floor on the scaled MAD of T8 at 0.015 and 0.020
+number of flagged samples. Also T18 (the relative T11 rule) at k = 2 and 4 (ticket 24; its
+comparison runs from `evals/t11_rule.toml`). Also a floor on the scaled MAD of T8 at 0.015 and 0.020
 (DECISION, director, 2026-11-22). T1 halved is 3 (for whole read depths "below 2.5" is
 "below 3"). The eval's datasets are simulated once and every variant runs on the same ones.
 The summary ranks the thresholds by their largest absolute change against the baseline in

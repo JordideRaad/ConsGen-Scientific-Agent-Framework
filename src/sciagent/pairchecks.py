@@ -19,12 +19,13 @@ are listed, not flagged. No sample is removed.
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
 from sciagent.guards import too_few_sites
 from sciagent.plink import plink_number, read_plink_table, run_plink2
-from sciagent.samplechecks import MAD_SCALE
+from sciagent.samplechecks import scaled_mad
 from sciagent.samplesheet import SampleRecord
 
 FINDING = "finding"
@@ -97,7 +98,7 @@ class PairChecksResult:
     median_kinship: per sample, the median kinship within its own sampling group (check d).
     kinship_pattern_too_small: groups below T12 individuals, not assessed for check d.
     kinship_pattern_no_spread: with the relative rule (T18 > 0), groups whose medians have no
-        spread (scaled MAD 0), not assessed for check d.
+        spread (scaled MAD 0), or that have none, not assessed for check d.
     not_in_a_group: samples without a sampling group, not assessed for checks c and d.
     """
 
@@ -283,20 +284,40 @@ def _duplicate_below_t17(pair: PairRow, t: dict[str, float | int]) -> PairFlag |
     )
 
 
-def relative_limit(medians: list[float], k: float) -> tuple[float, float, float] | None:
-    """The relative rule's limit for one sampling group (T18; ticket 24): the median of the
-    samples' median kinships minus k x their scaled MAD (MAD x 1.4826, as T8 does for F_HOM).
-    No floor on the scaled MAD (DECISION, director, 2026-11-24). Returns (limit, centre,
-    scaled MAD), or None when the medians have no spread (scaled MAD 0), so that no outlier can
-    be defined."""
+class RelativeLimit(NamedTuple):
+    """The relative rule's limit for one sampling group, and the two values it comes from."""
+
+    limit: float
+    centre: float  # the group's median of the per-sample median kinships
+    scaled_mad: float
+
+
+class GroupLimit(NamedTuple):
+    """Check d's limit for one sampling group, and its text for the flag's threshold column."""
+
+    limit: float
+    text: str
+
+
+def relative_limit(medians: list[float], k: float) -> RelativeLimit | None:
+    """The relative rule's limit for one sampling group (T18; ticket 24).
+
+    medians: for each site-statistic sample of the group, its median KING-robust kinship to the
+        other site-statistic samples of the group (about 0 in a randomly mating group; lower in
+        a group with substructure, and for a sample with low heterozygosity or from elsewhere).
+    k: T18, the number of scaled MADs.
+    The limit is the median of these medians minus k x their scaled MAD (as T8 does for F_HOM).
+    No floor on the scaled MAD (DECISION, director, 2026-11-24). None when the medians have no
+    spread (scaled MAD 0) or there are none, so that no outlier can be defined.
+    """
     values = np.array([m for m in medians if math.isfinite(m)])
     if len(values) == 0:
         return None
     centre = float(np.median(values))
-    scaled_mad = MAD_SCALE * float(np.median(np.abs(values - centre)))
-    if scaled_mad == 0:
+    spread = scaled_mad(values, centre)
+    if spread == 0:
         return None
-    return centre - k * scaled_mad, centre, scaled_mad
+    return RelativeLimit(centre - k * spread, centre, spread)
 
 
 def _extreme_kinship_pattern(
@@ -341,14 +362,14 @@ def _extreme_kinship_pattern(
             "extreme kinship pattern",
             NEEDS_REVIEW,
             medians[s],
-            limits[group[s]][1],
+            limits[group[s]].text,
             f"median KING kinship to the {len(within[s])} other samples of group "
             f"{group[s]}{_stats_note(stats, s)}; usually low heterozygosity (inbreeding, or "
             "allelic dropout at low depth; KING-robust divides by the heterozygous calls), or "
             "chance near the threshold; less often a sample from another population",
         )
         for s in samples
-        if s in medians and group[s] in limits and medians[s] < limits[group[s]][0]
+        if s in medians and group[s] in limits and medians[s] < limits[group[s]].limit
     ]
     return medians, flags, sorted(groups - large_enough), no_spread
 
@@ -359,29 +380,30 @@ def _limits(
     reference: set[str],
     groups: set[str],
     t: dict[str, float | int],
-) -> tuple[dict[str, tuple[float, str]], list[str]]:
-    """Per sampling group, the limit of check d and its text for the flag's threshold column:
-    T11 for every group (absolute rule), or with T18 = k > 0 the group's relative limit over
-    the medians of its site-statistic samples. Returns (group -> (limit, text), groups whose
-    medians have no spread under the relative rule)."""
+) -> tuple[dict[str, GroupLimit], list[str]]:
+    """Per sampling group, the limit of check d: T11 for every group (absolute rule), or with
+    T18 = k > 0 the group's relative limit over the medians of its site-statistic samples.
+    Returns (group -> GroupLimit, groups that get no relative limit: their medians have no
+    spread, or there are none)."""
     k = t["extreme_kinship_relative_mads"]
     if k == 0:
         absolute = t["extreme_kinship_median"]
-        return {g: (absolute, f"median kinship within the group < {absolute}") for g in groups}, []
-    limits, no_spread = {}, []
+        text = f"median kinship within the group < {absolute}"
+        return {g: GroupLimit(absolute, text) for g in groups}, []
+    limits, without_limit = {}, []
     for g in sorted(groups):
-        pool = [m for s, m in medians.items() if group[s] == g and s in reference]
-        found = relative_limit(pool, k)
-        if found is None:
-            no_spread.append(g)
+        site_stat_medians = [m for s, m in medians.items() if group[s] == g and s in reference]
+        relative = relative_limit(site_stat_medians, k)
+        if relative is None:
+            without_limit.append(g)
             continue
-        limit, centre, scaled_mad = found
-        limits[g] = (
-            limit,
-            f"median kinship within the group < {limit:.3f} (relative rule, T18: k = {k:g}; "
-            f"group median {centre:.3f} - k x scaled MAD {scaled_mad:.3f})",
+        limits[g] = GroupLimit(
+            relative.limit,
+            f"median kinship within the group < {relative.limit:.3f} (relative rule, T18: "
+            f"k = {k:g}; group median {relative.centre:.3f} - k x scaled MAD "
+            f"{relative.scaled_mad:.3f})",
         )
-    return limits, no_spread
+    return limits, without_limit
 
 
 def _stats_note(stats: dict[str, tuple[float | None, float | None]] | None, s: str) -> str:

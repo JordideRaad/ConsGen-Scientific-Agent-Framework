@@ -171,7 +171,6 @@ def test_the_comparison_config_runs_the_relative_rule_at_k_2_3_and_4(monkeypatch
     assert variants == [("extreme_kinship_relative_mads", k) for k in (2.0, 3.0, 4.0)]
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 24 review: no-spread groups through the QC run")
 def test_a_group_without_a_relative_limit_is_reported_not_assessed(tmp_path, plink2, monkeypatch):
     # Planted error (review finding): when a group gets no relative limit (no spread, or no
     # median values), it is named as not assessed in section 7 and nothing is flagged.

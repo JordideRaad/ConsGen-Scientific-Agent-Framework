@@ -716,8 +716,8 @@ def _relatedness(r: ReportInputs) -> list[str]:
     if p.kinship_pattern_no_spread:
         lines += [
             "",
-            "Extreme kinship pattern not assessed (relative rule, T18: the group's median "
-            "kinships have no spread, so no outlier can be defined): "
+            "Extreme kinship pattern not assessed (relative rule, T18: no spread or no values "
+            "among the group's median kinships, so no outlier can be defined): "
             + ", ".join(_cell(g) for g in p.kinship_pattern_no_spread)
             + ".",
         ]

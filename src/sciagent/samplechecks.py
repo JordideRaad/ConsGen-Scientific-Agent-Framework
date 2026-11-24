@@ -22,6 +22,13 @@ from sciagent.vcf import MISSING, read_vcf, write_gt_vcf
 # 2026-11-21).
 MAD_SCALE = 1.4826
 
+
+def scaled_mad(values: np.ndarray, centre: float) -> float:
+    """The scaled median absolute deviation of `values` around `centre` (their median): MAD x
+    1.4826, the robust stand-in for a standard deviation (T8, and T18 in the pair checks)."""
+    return MAD_SCALE * float(np.median(np.abs(values - centre)))
+
+
 # Status of a sample's heterozygosity check (shown in the report).
 ASSESSED = "assessed"
 NO_GROUP = "no sampling group"
@@ -176,14 +183,14 @@ def _outlier_flags(
     if len(values) == 0:
         return None
     median = float(np.median(values))
-    scaled_mad = MAD_SCALE * float(np.median(np.abs(values - median)))
-    spread = max(scaled_mad, floor)
+    group_mad = scaled_mad(values, median)
+    spread = max(group_mad, floor)
     if spread == 0:
         return None
     low, high = median - mads * spread, median + mads * spread
     if ranges is not None:
         ranges[group] = (low, high)  # shown in the report (ticket 20)
-    floor_note = f" (floor {floor:g} used)" if spread > scaled_mad else ""
+    floor_note = f" (floor {floor:g} used)" if spread > group_mad else ""
     flags = []
     for sample, f in f_values.items():
         if not np.isfinite(f) or low <= f <= high:
@@ -200,7 +207,7 @@ def _outlier_flags(
                 f,
                 f"outside {low:.3f} to {high:.3f}",
                 f"{direction}; group {group}: median F_HOM {median:.3f}, "
-                f"scaled MAD {scaled_mad:.3f}{floor_note}",
+                f"scaled MAD {group_mad:.3f}{floor_note}",
             )
         )
     return flags
