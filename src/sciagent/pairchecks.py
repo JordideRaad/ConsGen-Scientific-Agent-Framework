@@ -8,8 +8,9 @@ genotype concordance for declared replicates and duplicate-level pairs (T10), an
      different sampling groups;
   d. extreme kinship pattern (needs review): a sample whose median kinship to the other
      samples of its own sampling group is below T11;
-and two flags so that nothing disappears silently (needs review): declared replicates that
-cannot be compared, and an undeclared duplicate-level pair with low concordance.
+and three flags so that nothing disappears silently (needs review): declared replicates that
+cannot be compared, an undeclared duplicate-level pair with low concordance, and a pair on
+fewer than T17 shared sites whose kinship is at duplicate level.
 First- and second-degree pairs within a sampling group (or with a sample of unknown group)
 are listed, not flagged. No sample is removed.
 """
@@ -42,6 +43,7 @@ UNRELATED = "unrelated"
 NOT_ASSESSED = "not assessed"  # no finite kinship: no shared sites, or no heterozygous call
 DEGREES = [name for name, _ in BINS] + [UNRELATED, NOT_ASSESSED]
 CLOSE = ("first degree", "second degree")
+BELOW_T17 = "possible duplicate on too few shared sites"
 
 
 @dataclass
@@ -170,7 +172,7 @@ def concordance(genotypes: np.ndarray, a: int, b: int) -> float | None:
 def _pair_flags(
     pair: PairRow, group: dict[str, str], individual: dict[str, str], t: dict[str, float | int]
 ) -> list[PairFlag]:
-    """Flags a, b and c, and the two 'nothing silent' flags, for one pair."""
+    """Flags a, b and c, and the three 'nothing silent' flags, for one pair."""
     a, b, kinship, conc = pair.sample_a, pair.sample_b, pair.kinship, pair.concordance
     evidence = f"KING {kinship:.3f}" + (f", concordance {conc:.3f}" if conc is not None else "")
     min_conc = t["min_replicate_concordance"]
@@ -205,6 +207,9 @@ def _pair_flags(
                 )
             )
         return flags  # declared replicates are one individual: not relatives (c)
+    below_t17 = _close_below_t17(pair, t)
+    if below_t17:
+        flags.append(below_t17)
     if matches:
         unsheeted = not individual[a] or not individual[b]
         why = (
@@ -246,6 +251,31 @@ def _pair_flags(
             )
         )
     return flags
+
+
+def _close_below_t17(pair: PairRow, t: dict[str, float | int]) -> PairFlag | None:
+    """A pair on fewer than T17 shared sites is not assessed, but if its kinship is at
+    duplicate level it needs review, so that a possible duplicate does not disappear
+    (DECISION, director, 2026-11-24). Only the duplicate bin: on few sites, unrelated pairs reach
+    the first- and second-degree bins by chance (30 sites: 4 of 18 unrelated pairs at 0.107 to
+    0.179), while a duplicate stays near 0.5. Declared replicates get "replicates not
+    comparable" instead."""
+    t17 = t["min_shared_sites"]
+    if pair.shared_sites >= t17 or not math.isfinite(pair.kinship):
+        return None
+    would_be = degree_of(pair.kinship, t)
+    if would_be != "duplicate":
+        return None
+    return PairFlag(
+        pair.sample_a,
+        pair.sample_b,
+        BELOW_T17,
+        NEEDS_REVIEW,
+        pair.kinship,
+        f"fewer than T17 = {t17} shared sites",
+        f"KING {pair.kinship:.3f} would be {would_be} ({degree_bounds(would_be, t)}) but rests "
+        f"on {pair.shared_sites} shared sites; too few to assess, check the samples' missingness",
+    )
 
 
 def _extreme_kinship_pattern(

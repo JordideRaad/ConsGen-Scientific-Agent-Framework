@@ -302,7 +302,10 @@ any catch rate or in the false-positive share (DECISION, director, 2026-11-22).
   sampling groups; a sample with an extreme kinship pattern (T11).
 - **Listed, not flagged:** first- and second-degree pairs within a sampling group, and
   third-degree pairs within a sampling group (DECISION, director, 2026-11-24; ticket 20).
-  Pairs with fewer than T17 shared sites are not assessed and are listed by name.
+  Pairs with fewer than T17 shared sites are not assessed and are listed by name; if their
+  kinship is at duplicate level they are flagged "needs review" (possible duplicate on too few
+  shared sites; DECISION, director, 2026-11-24). First- and second-degree values are not
+  flagged there: on few sites unrelated pairs reach them by chance.
 - **Could not be assessed:** checks skipped for groups smaller than T12; all sample and pair
   checks when fewer sites than T13 are retained ("too few sites to assess", with the number
   retained; 0 sites reads "no retained sites"). Sample-sheet validation and variant QC still

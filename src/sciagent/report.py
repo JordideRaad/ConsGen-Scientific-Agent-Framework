@@ -645,7 +645,8 @@ def _relatedness(r: ReportInputs) -> list[str]:
             f"{t17} shared sites: {'its' if n == 1 else 'their'} kinship is not assessed (degree "
             "'not assessed'), not used for the extreme kinship pattern and not in the tables "
             "below. Pairs below T17, by name, so that none disappears (a kinship at duplicate "
-            "level here may still be the same individual):",
+            "level here is flagged 'needs review'; on few sites, first- and second-degree values "
+            "arise by chance and are not flagged):",
             "",
             "| Sample | Sample | Kinship | Shared sites |",
             "|---|---|---|---|",
@@ -779,8 +780,10 @@ def _choices(r: ReportInputs) -> list[str]:
         "- ASSUMPTION: T10 (concordance 0.95) and T11 (median kinship -0.05) have no published "
         "basis; both are in the sensitivity analysis.",
         "- Declared replicates are one individual, so they are never treated as relatives "
-        "across groups; replicates that cannot be compared, and undeclared duplicate-level "
-        "pairs with low concordance, are 'needs review' so that nothing disappears silently.",
+        "across groups; replicates that cannot be compared, undeclared duplicate-level "
+        "pairs with low concordance, and pairs on fewer than T17 shared sites whose kinship "
+        "is at duplicate level (DECISION, director, 2026-11-24) are "
+        "'needs review' so that nothing disappears silently.",
         "- DECISION (director, 2026-11-21): the median kinship for T11 is taken within the "
         "sample's own sampling group, against its site-statistic samples (one per individual, "
         "declared replicates left out), because kinship across groups is negative from "

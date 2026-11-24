@@ -44,6 +44,10 @@ methodology changes except the new thresholds T16 and T17.
 - [x] T16 and T17 in the configs, checked like the other thresholds; the spec, the glossary and
   `docs/decisions.md` match the code
 
-Open for the director (2026-11-24): a pair below T17 whose kinship is at duplicate level (or
-first or second degree) is not assessed and is named in section 7, but raises no flag. Should
-it raise a "needs review" flag?
+Decided by the director (2026-11-24): a pair below T17 whose kinship is at duplicate level
+stays not assessed and named in section 7, and also raises a "needs review" flag: "possible
+duplicate on too few shared sites". First approved for first and second degree too, then
+narrowed to duplicate level only after the planted test showed 4 of 18 unrelated pairs on 30
+shared sites in those bins by chance (0.107 to 0.179; the duplicate was 0.500). Known answer:
+an undeclared duplicate pair at 30 shared sites with T17 = 50 gets the flag; unrelated pairs
+(including those chance values) and declared replicates below T17 do not.
