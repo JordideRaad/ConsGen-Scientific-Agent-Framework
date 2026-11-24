@@ -191,10 +191,10 @@ def test_a_group_without_a_relative_limit_is_reported_not_assessed(tmp_path, pli
     assert flagged(result) == []
     assert result.pair_checks.kinship_pattern_no_spread == ["g"]
     section = result.report_path.read_text(encoding="utf-8").split("## 7.")[1].split("## 8.")[0]
-    assert "no spread or no values" in section
+    # Since the bug review, a group without enough medians has its own message (T12).
+    assert "median kinships have no spread" in section
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 24 bug review: T12 for the medians")
 def test_a_group_with_fewer_than_t12_medians_is_not_assessed(tmp_path, plink2):
     # Planted error (bug review; DECISION, director, 2026-11-24): T17 = 3000 leaves every pair
     # of the 2000-site group not assessed, so no sample has a median kinship. Under the

@@ -716,9 +716,17 @@ def _relatedness(r: ReportInputs) -> list[str]:
     if p.kinship_pattern_no_spread:
         lines += [
             "",
-            "Extreme kinship pattern not assessed (relative rule, T18: no spread or no values "
-            "among the group's median kinships, so no outlier can be defined): "
+            "Extreme kinship pattern not assessed (relative rule, T18: the group's median "
+            "kinships have no spread, so no outlier can be defined): "
             + ", ".join(_cell(g) for g in p.kinship_pattern_no_spread)
+            + ".",
+        ]
+    if p.kinship_pattern_too_few_medians:
+        lines += [
+            "",
+            "Extreme kinship pattern not assessed (relative rule, T18: fewer than T12 median "
+            "kinships, for example when most pairs rest on fewer than T17 shared sites): "
+            + ", ".join(_cell(g) for g in p.kinship_pattern_too_few_medians)
             + ".",
         ]
     replicates = [x for x in p.pairs if x.declared_replicates]
@@ -748,6 +756,11 @@ def _relatedness(r: ReportInputs) -> list[str]:
     return lines + [""] + _negative_kinship(r)
 
 
+def _t11_use(t: dict) -> str:
+    """A note when T11 was not applied because the relative rule (T18) replaced it."""
+    return "; not applied in this run, T18 > 0" if t["extreme_kinship_relative_mads"] else ""
+
+
 def _kinship_rule_note(t: dict) -> str:
     """Which rule the extreme kinship pattern used (T11 absolute, or T18 relative)."""
     k = t["extreme_kinship_relative_mads"]
@@ -758,9 +771,9 @@ def _kinship_rule_note(t: dict) -> str:
         )
     return (
         f"- PARAMETER (ticket 24; DECISION, director, 2026-11-24): the extreme kinship pattern "
-        f"uses the relative rule (T18: k = {k:g}): a sample is flagged when its median kinship "
-        "is below its group's median of these medians minus k x scaled MAD (no floor), instead "
-        "of T11."
+        f"uses the relative rule (T18: k = {k:g}; no published basis): a sample is flagged "
+        "when its median kinship is below its group's median of the per-sample median "
+        "kinships minus k x scaled MAD (no floor; at least T12 medians), instead of T11."
     )
 
 
@@ -803,8 +816,8 @@ def _choices(r: ReportInputs) -> list[str]:
         "- DECISION (G-Q9): relatives across sampling groups and the extreme kinship pattern "
         "are 'needs review', not findings.",
         f"- ASSUMPTION: T10 (concordance {t['min_replicate_concordance']}) and T11 (median "
-        f"kinship {t['extreme_kinship_median']}) have no published basis; both are in the "
-        "sensitivity analysis.",
+        f"kinship {t['extreme_kinship_median']}{_t11_use(t)}) have no published basis; both are "
+        "in the sensitivity analysis.",
         _kinship_rule_note(t),
         "- Declared replicates are one individual, so they are never treated as relatives "
         "across groups; replicates that cannot be compared, undeclared duplicate-level "

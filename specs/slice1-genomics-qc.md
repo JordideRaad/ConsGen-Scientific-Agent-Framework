@@ -302,7 +302,8 @@ any catch rate or in the false-positive share (DECISION, director, 2026-11-22).
   below the duplicate bin or below T10).
 - **Needs review** (DECISION, G-Q9): a first- or second-degree pair spanning different
   sampling groups; a sample with an extreme kinship pattern (T11; or with T18 > 0 the
-  relative rule, where a group whose medians have no spread is not assessed; ticket 24).
+  relative rule, where a group whose medians have no spread, or with fewer than T12 median
+  kinships, is not assessed; ticket 24).
 - **Listed, not flagged:** first- and second-degree pairs within a sampling group, and
   third-degree pairs within a sampling group (DECISION, director, 2026-11-24; ticket 20).
   Pairs with fewer than T17 shared sites are not assessed and are listed by name; if their

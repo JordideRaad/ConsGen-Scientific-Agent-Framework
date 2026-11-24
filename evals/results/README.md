@@ -187,8 +187,11 @@ Run: [`t11_rule_20261124T185920`](t11_rule_20261124T185920.md) (details and prov
 `.json`), `sciagent sensitivity --config evals/t11_rule.toml`, git commit `56ac4b9`, clean
 tree; 100 simulated datasets (the eval's 10 seeds), 400 QC runs, 2026-11-24 18:59 to 19:31
 UTC. Baseline: the absolute rule (T11 = -0.05, T18 = 0). Variants: the relative rule at
-k = 2, 3 and 4 (T18). The commits after it (`b9bd3de`: refactoring and report wording) do not
-change which samples are flagged (the tests are unchanged and pass).
+k = 2, 3 and 4 (T18). The run was not repeated on the final code. The commits after it change
+the relative rule only where a group has no spread or fewer than T12 median kinships (now "not
+assessed"). Whether that case occurred in the run was not checked; with 10,000 sites per
+dataset and T17 = 1,000 it is unlikely (ASSUMPTION). The absolute rule is not touched. The other
+changes are refactoring and wording.
 
 These are measurements. **The choice of rule is the director's; T11 stays as it is until then.**
 
