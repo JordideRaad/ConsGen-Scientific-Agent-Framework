@@ -12,7 +12,6 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
-import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -326,10 +325,7 @@ def test_the_provenance_names_the_sample_kept_for_each_cluster(tmp_path, plink2)
 
 # --- After the scientific review (DECISION, director, 2026-11-24) ------------------------
 
-FOLLOW_UP = "ticket 23: after the scientific review"
 
-
-@pytest.mark.xfail(strict=True, reason=FOLLOW_UP)
 def test_related_clusters_come_from_the_projected_relatives():
     from sciagent.pca import related_clusters
 
@@ -338,7 +334,6 @@ def test_related_clusters_come_from_the_projected_relatives():
     assert clusters == {"s2": ["s2", "s1", "s3"], "s4": ["s4", "s5"]}
 
 
-@pytest.mark.xfail(strict=True, reason=FOLLOW_UP)
 def test_the_largest_cluster_share_of_a_pc_is_a_known_answer():
     # Known answer: PC1 scores 3, 4, 0, 0 -> the cluster {a, b} carries (9 + 16) / 25 = 100 %
     # of PC1's sum of squares; PC2 scores 1, 1, 1, 1 -> 2 / 4 = 50 %, its even share.
@@ -354,7 +349,6 @@ def test_the_largest_cluster_share_of_a_pc_is_a_known_answer():
     assert np.allclose([r.even_share for r in rows], [0.5, 0.5])
 
 
-@pytest.mark.xfail(strict=True, reason=FOLLOW_UP)
 def test_the_report_names_the_family_behind_a_pc_and_the_limits_of_the_method(tmp_path, plink2):
     # Planted error: the family of g1 (g1, g2 and 8 sibs) drives a PC with relatives kept; the
     # report shows that cluster's share per PC. The report also states the projection's

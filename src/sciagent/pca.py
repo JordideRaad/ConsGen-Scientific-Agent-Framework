@@ -463,3 +463,52 @@ def between_groups(
             listed.append(BetweenGroups(s, own, nearest, distance[own], distance[nearest]))
     position = {s: i for i, s in enumerate(order)}
     return sorted(listed, key=lambda x: position.get(x.sample, len(position)))
+
+
+def related_clusters(projected_why: dict[str, str]) -> dict[str, list[str]]:
+    """The related clusters of the unrelated set (glossary: Related cluster), from its
+    projected relatives: sample kept -> [sample kept, its relatives in VCF order]. A sample
+    without relatives in the PCA is not a cluster."""
+    clusters: dict[str, list[str]] = {}
+    for relative, kept in projected_why.items():
+        clusters.setdefault(kept, [kept]).append(relative)
+    return clusters
+
+
+@dataclass
+class ClusterShare:
+    """For one PC: the related cluster carrying the largest share of the PC's sum of squared
+    scores. even_share is what the cluster would carry if every sample counted the same
+    (its size divided by the number of PCA samples): a share far above it means the
+    cluster (a family) drives that PC."""
+
+    pc: int
+    cluster: str  # the sample kept for the cluster
+    size: int
+    share: float
+    even_share: float
+
+
+def largest_cluster_share(
+    pca: PcaResult, clusters: dict[str, list[str]], n_pcs: int = 4
+) -> list[ClusterShare]:
+    """Per PC (PC1 to n_pcs), the related cluster with the largest share of the sum of
+    squared scores over the PCA samples (descriptive; ticket 23, after the scientific
+    review, DECISION, director, 2026-11-24: shown without a threshold). Empty without
+    clusters."""
+    in_pca = pca.samples[: pca.n_individuals]
+    rows = []
+    for k in range(min(n_pcs, pca.coordinates.shape[1])):
+        squares = pca.coordinates[: pca.n_individuals, k] ** 2
+        total = float(squares.sum())
+        best = None
+        for kept, members in clusters.items():
+            present = [in_pca.index(s) for s in members if s in in_pca]
+            if len(present) < 2 or total == 0:
+                continue
+            share = float(squares[present].sum()) / total
+            if best is None or share > best.share:
+                best = ClusterShare(k + 1, kept, len(present), share, len(present) / len(in_pca))
+        if best is not None:
+            rows.append(best)
+    return rows

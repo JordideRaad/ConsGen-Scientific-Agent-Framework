@@ -10,7 +10,7 @@ from pathlib import Path
 from sciagent.chromosomes import ChromosomeSelection
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
-from sciagent.pca import PcaResult
+from sciagent.pca import PcaResult, largest_cluster_share, related_clusters
 from sciagent.samplechecks import (
     HETEROZYGOSITY_CHECK,
     SampleChecksResult,
@@ -890,6 +890,8 @@ def _pca(r: ReportInputs) -> list[str]:
     shown = unrelated is not None and unrelated.status == "assessed"
     lines += _unrelated_text(unrelated, p, t)
     lines += _eigen_table(p, unrelated if shown else None)
+    if shown:
+        lines += _cluster_share_table(p, unrelated)
     for figure in p.figures:
         lines += [f"![{figure.stem}]({figure.name})", ""]
     lines += _coordinates_table(p, unrelated if shown else None)
@@ -914,9 +916,11 @@ def _unrelated_text(unrelated: PcaResult | None, full: PcaResult, thresholds: di
         f"**Unrelated individuals** (ticket 23; DECISION, director, 2026-11-24): "
         f"{unrelated.n_individuals} of {full.n_individuals}, with no pair at KING-robust "
         f">= {bound} (T9, second degree or closer) inside the set; from each related "
-        "cluster the sample with the lowest missingness is kept (ties: first in the VCF). A "
-        "pair that is not assessed (fewer than T17 shared sites, or no kinship value) does "
-        "not count as related (ASSUMPTION).",
+        "cluster the sample with the lowest missingness (T6, over all biallelic SNPs, "
+        "section 4) is kept (ties: first in the VCF). A pair that is not assessed (fewer than "
+        "T17 shared sites, or no kinship value) does not count as related (ASSUMPTION). "
+        "Pairs at third-degree level or more distant stay in the set (DECISION, director, "
+        "2026-11-24), so such a pair can still drive a PC of the unrelated PCA.",
         "",
     ]
     if unrelated.projected:
@@ -938,7 +942,10 @@ def _unrelated_text(unrelated: PcaResult | None, full: PcaResult, thresholds: di
         f"{unrelated.n_sites_pruned} sites (same steps as above, frequencies from the unrelated "
         "set; sites without a minor allele in the unrelated set are left out, as they have no "
         "variance; ASSUMPTION). Relatives are projected with PLINK 2 `--score` and the PCs' "
-        "allele weights (glossary: Projected sample).",
+        "allele weights (glossary: Projected sample). A projected sample is pulled towards "
+        "the origin (projection shrinkage, a known property of projection onto PCs computed "
+        "from other samples), so an open marker at the inner edge of its cluster is expected "
+        "and does not by itself suggest mixed ancestry.",
         "",
         "DISPLAY CHOICE (DECISION, director, 2026-11-24): the sign of a PC is arbitrary, so "
         "each unrelated PC is flipped where needed to point the same way as the same PC with "
@@ -977,6 +984,29 @@ def _eigen_table(full: PcaResult, unrelated: PcaResult | None) -> list[str]:
         "variance-standardized relationship matrix (computed in code).",
         "",
     ]
+
+
+def _cluster_share_table(full: PcaResult, unrelated: PcaResult) -> list[str]:
+    """Per PC of the PCA with relatives kept, the related cluster with the largest share of
+    the PC's sum of squared scores, next to its even share (descriptive, no threshold)."""
+    rows = largest_cluster_share(full, related_clusters(unrelated.projected_why))
+    if not rows:
+        return []
+    lines = [
+        "Families can drive PCs when relatives are kept. Per PC (with relatives kept): the "
+        "related cluster carrying the largest share of the PC's sum of squared scores, and "
+        "the share it would carry if every sample counted the same (descriptive; DECISION, "
+        "director, 2026-11-24). A share far above the even share means that family drives "
+        "the PC.",
+        "",
+        "| PC (all) | Related cluster (sample kept) | Samples | Share of the PC | Even share |",
+        "|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| PC{r.pc} | {_code(r.cluster)} | {r.size} | {r.share:.1%} | {r.even_share:.1%} |"
+        for r in rows
+    ]
+    return lines + [""]
 
 
 def _coordinates_table(full: PcaResult, unrelated: PcaResult | None) -> list[str]:

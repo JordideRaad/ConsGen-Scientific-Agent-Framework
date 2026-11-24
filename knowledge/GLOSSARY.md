@@ -165,9 +165,24 @@ Entry format:
 **Source:** STANDARD (a direct count). In this project: DECISION (director, 2026-11-24). Approved by the director, 2026-11-24.
 
 ### Projected sample (PCA)
-**Definition:** A sample placed onto PCA axes computed without it, using the PCs' allele weights (PLINK 2 `--score`). Used for relatives left out of the unrelated set.
+**Definition:** A sample placed onto PCA axes computed without it, using the PCs' allele weights (PLINK 2 `--score`). Used for relatives left out of the unrelated set. A projected sample is pulled towards the origin (projection shrinkage), so it sits nearer the centre than it would if it had been in the PCA.
 **Not to be confused with:** a sample in the PCA, which shapes the axes.
-**Source:** DECISION (director, 2026-11-24; ticket 23). Approved by the director, 2026-11-24.
+**Source:** DECISION (director, 2026-11-24; ticket 23). Shrinkage: STANDARD (Lee, Zou & Wright 2010, Ann. Stat.; Zhang, Dey & Lee 2020, Bioinformatics). Approved by the director, 2026-11-24.
+
+### Related cluster (unrelated set)
+**Definition:** PCA samples linked by KING-robust kinship at or above the T9 second-degree bound (0.0884), directly or through other samples. A pair that is not assessed does not link. The unrelated set keeps one sample per cluster.
+**Not to be confused with:** a family or pedigree (a cluster can join samples that are unrelated to each other, such as two parents linked through their offspring); the degree bins of single pairs.
+**Source:** DECISION (director, 2026-11-24; ticket 23, Q14). Approved by the director, 2026-11-24.
+
+### Unrelated set (PCA)
+**Definition:** The PCA samples with no pair at KING-robust >= the T9 second-degree bound inside the set: from each related cluster the sample with the lowest missingness (T6; ties: first in the VCF). Third-degree and more distant pairs stay in it. The second PCA is computed on it.
+**Not to be confused with:** a maximal unrelated set (such as PLINK 2 `--king-cutoff`), which can keep more samples per cluster; the site-statistic samples (one per individual, relatives kept).
+**Source:** DECISION (director, 2026-11-24; ticket 23, Q14). Approved by the director, 2026-11-24.
+
+### Samples between groups (PCA)
+**Definition:** Samples nearer the centre (mean) of another sampling group's unrelated samples than of their own group's, on PC1-PC2 of the unrelated PCA, with the PC scores scaled by sqrt(eigenvalue). Descriptive, not a flag.
+**Not to be confused with:** a sample swap (one possible explanation, with migration and admixture); relatives across sampling groups (a pair flag from kinship).
+**Source:** ASSUMPTION (ticket 23, Q6, Q15); distance scaling: DECISION (director, 2026-11-24). Approved by the director, 2026-11-24.
 
 ### Shared sites (of a pair)
 **Definition:** The retained sites where both samples of a pair have a genotype call. KING-robust kinship and concordance rest on them (T17).

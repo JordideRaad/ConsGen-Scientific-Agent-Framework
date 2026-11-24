@@ -45,3 +45,10 @@ Built (2026-11-24): "every other sample projected" is read as the glossary defin
 relatives left out of the unrelated set; left-out replicates and failed samples are still not
 projected (spec: PCA). The swapped-sample test uses a two-group synthetic dataset (fast)
 rather than the simulator.
+
+After the scientific review (level 3, simulated seed 1; DECISION, director, 2026-11-24): keep
+the second-degree bound and state that third-degree pairs stay in the set (seed 1: the
+half-sib pair group3_05/06, KING 0.051, drives unrelated PC3); state projection shrinkage;
+name the missingness (T6); show per PC the related cluster with the largest share. Quick
+check on seed 1, for information: one per cluster keeps 64 (0.0884) or 63 (0.0442) individuals;
+PLINK 2 `--king-cutoff` keeps 67 (0.0884) or 66 (0.0442).

@@ -534,6 +534,11 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
   PC1-PC3 with two panels each (own axis scales; projected relatives as open markers); PC1 to
   PC4 per sample for both PCAs and a "Projected" column; the projected relatives with the
   sample kept for their cluster.
+- After the scientific review (DECISION, director, 2026-11-24): the bound stays at the second
+  degree, and the report says that third-degree pairs stay in the set and can drive a PC; the
+  report states projection shrinkage; it names the missingness that chooses the sample kept
+  (T6); and per PC of the first PCA it shows the related cluster with the largest share of
+  the PC's sum of squared scores next to its even share (descriptive, no threshold).
 - Samples between groups (Q6, Q15; ASSUMPTION, descriptive): a sample nearer the centre (mean)
   of another group's unrelated samples than of its own group's, on PC1-PC2 of the unrelated
   PCA, with scores scaled by sqrt(eigenvalue). Every sample of the PCA is compared, projected
