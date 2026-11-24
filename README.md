@@ -208,6 +208,22 @@ or scaffolds enter the QC (for example, leaving out the sex chromosomes); the de
 shows how. If your data are private, keep the data, the reports and the figures out of
 this repository and out of any AI service.
 
+### Checking a report (reviewer tools)
+
+Four read-only commands look behind a finished QC report (ticket 21). They read the report's
+folder and print a short summary; they change nothing:
+
+```bash
+.venv/Scripts/sciagent check stats --report <report>.md --min-dp 10     # missingness, H_O, F_HOM at a stricter depth
+.venv/Scripts/sciagent check overlap --report <report>.md --a <sample> --b <sample>   # the sites behind a kinship
+.venv/Scripts/sciagent check summary --report <report>.md --column batch   # missingness and depth per batch
+.venv/Scripts/sciagent check provenance --report <report>.md               # checksums, thresholds, versions
+```
+
+Their output names samples and groups. The AI reviewer (the `scientific-review` skill) uses
+them on simulated and public data only; for your own data, run them yourself and read the
+output (CLAUDE.md rule 6).
+
 ### Development set-up
 
 ```bash

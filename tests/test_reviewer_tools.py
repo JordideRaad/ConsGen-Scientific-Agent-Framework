@@ -16,8 +16,6 @@ from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 from sciagent.errors import QcInputError
 from sciagent.qc import run_qc
 
-XFAIL = pytest.mark.xfail(strict=True, reason="ticket 21: not implemented yet")
-
 
 def report_with_shallow_hets(tmp_path):
     """20 individuals at 300 unlinked sites, two batches. g1's heterozygous calls all have
@@ -52,7 +50,6 @@ def _folder_checksums(folder):
 # --- recompute_sample_stats ---------------------------------------------------------------
 
 
-@XFAIL
 def test_recomputed_stats_at_t1_equal_the_report_and_a_stricter_depth_drops_shallow_hets(
     tmp_path, plink2
 ):
@@ -76,7 +73,6 @@ def test_recomputed_stats_at_t1_equal_the_report_and_a_stricter_depth_drops_shal
     assert stats["g2"].obs_het_new == pytest.approx(stats["g2"].obs_het_report)
 
 
-@XFAIL
 def test_a_depth_below_t1_is_refused(tmp_path, plink2):
     # Planted error: below T1 the QC already set those calls to missing; they cannot return.
     from sciagent.reviewtools import recompute_sample_stats
@@ -90,7 +86,6 @@ def test_a_depth_below_t1_is_refused(tmp_path, plink2):
 # --- pair_overlap -------------------------------------------------------------------------
 
 
-@XFAIL
 def test_pair_overlap_recomputes_plinks_king_robust(tmp_path, plink2):
     # Known answer: Manichaikul et al. 2010, Eq. 11, from the shared-site counts, equals the
     # KING-robust value PLINK 2 wrote for the report.
@@ -105,7 +100,6 @@ def test_pair_overlap_recomputes_plinks_king_robust(tmp_path, plink2):
         assert overlap.shared_sites <= 300
 
 
-@XFAIL
 def test_pair_overlap_shows_how_few_sites_a_kinship_rests_on(tmp_path, plink2):
     # Planted error: g7 is missing at 90% of the sites; its kinship rests on about 30.
     from sciagent.reviewtools import pair_overlap
@@ -125,7 +119,6 @@ def test_pair_overlap_shows_how_few_sites_a_kinship_rests_on(tmp_path, plink2):
 # --- summarise_by -------------------------------------------------------------------------
 
 
-@XFAIL
 def test_summary_by_batch_shows_the_lower_depth_batch(tmp_path, plink2):
     # Known answer: batch b1 (g1-g10) has DP 20 except g1's shallow hets; b2 (g11-g20) DP 12.
     from sciagent.reviewtools import summarise_by
@@ -140,7 +133,6 @@ def test_summary_by_batch_shows_the_lower_depth_batch(tmp_path, plink2):
     assert summary["b1"].mean_missingness == summary["b2"].mean_missingness == 0.0
 
 
-@XFAIL
 def test_summary_lists_replicate_copies_side_by_side(tmp_path, plink2):
     from sciagent.reviewtools import summarise_by
 
@@ -162,7 +154,6 @@ def test_summary_lists_replicate_copies_side_by_side(tmp_path, plink2):
     assert [c.sample for c in copies["g11"]] == ["g11", "g12"]
 
 
-@XFAIL
 def test_an_unknown_column_is_refused(tmp_path, plink2):
     from sciagent.reviewtools import summarise_by
 
@@ -175,7 +166,6 @@ def test_an_unknown_column_is_refused(tmp_path, plink2):
 # --- check_provenance ---------------------------------------------------------------------
 
 
-@XFAIL
 def test_an_untouched_report_passes_every_provenance_check(tmp_path, plink2):
     from sciagent.reviewtools import check_provenance
 
@@ -186,7 +176,6 @@ def test_an_untouched_report_passes_every_provenance_check(tmp_path, plink2):
     assert checks and all(c.ok for c in checks), [c for c in checks if not c.ok]
 
 
-@XFAIL
 def test_a_changed_input_threshold_or_tool_version_is_reported_by_name(tmp_path, plink2):
     # Planted errors: the VCF changed after the run, the config's T7 changed, and the
     # provenance records another PLINK 2 version than the one installed.
@@ -220,7 +209,6 @@ def test_a_changed_input_threshold_or_tool_version_is_reported_by_name(tmp_path,
 # --- Shared rules -------------------------------------------------------------------------
 
 
-@XFAIL
 def test_a_folder_without_provenance_is_refused(tmp_path):
     from sciagent.reviewtools import check_provenance
 
@@ -231,7 +219,6 @@ def test_a_folder_without_provenance_is_refused(tmp_path):
         check_provenance(report)
 
 
-@XFAIL
 def test_the_tools_change_nothing_in_the_report_folder(tmp_path, plink2):
     from sciagent.reviewtools import (
         check_provenance,
@@ -252,7 +239,6 @@ def test_the_tools_change_nothing_in_the_report_folder(tmp_path, plink2):
     assert _folder_checksums(folder) == before
 
 
-@XFAIL
 def test_the_check_commands_run_and_warn_about_private_data(tmp_path, plink2, capsys):
     from sciagent.cli import main
 
