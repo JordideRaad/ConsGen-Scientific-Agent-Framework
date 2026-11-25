@@ -51,3 +51,5 @@ Before building (DECISION, director, 2026-11-25):
 3. Seams: `load_config` (the default); `run_qc` -> pair-check result and section 7 text; eval config, scoring and summary on hand-made outcomes; one small `check_dataset` run with the PCA on.
 4. The group spread line: count, centre and scaled MAD over the site-statistic samples' medians (as the T18 limit); the number below T11 over every sample of the group with a median.
 5. The PCA runs in both swap cases (within group as the control) and in the clean datasets (background rate). Clean datasets run with the PCA when any case of the eval config sets `pca = true`.
+
+Director review (2026-11-25): glossary change approved; the t11_rule comparison configs (variants 0, 2, 4) agreed; the T12 minimum for the spread table confirmed; the eval results need further discussion before approval.
