@@ -138,3 +138,56 @@ def test_the_substructure_configs_load(split, monkeypatch):
     assert cases == ["swap between groups", "swap within group"]
     comparison = load_sensitivity_config(Path(f"evals/t11_rule_substructure_{split}.toml"))
     assert [v["value"] for v in comparison["variants"]] == [2.0, 3.0, 4.0]
+
+
+# --- Review findings (ticket 25) --------------------------------------------------------
+
+REVIEW = pytest.mark.xfail(strict=True, reason="ticket 25 review findings")
+
+
+@REVIEW
+def test_relatives_that_need_more_than_half_the_group_are_refused(tmp_path):
+    # Planted error (review finding): with 8 individuals per population, a full-sib family of
+    # 2 parents and 4 offspring plus a half-sib pair (8 relatives) leaves no founders for the
+    # second half; the subdivision cannot balance the halves and must be refused.
+    path = sim_config(
+        tmp_path,
+        extra={"subdivided_population": '"group3"', "subpopulation_split_generations": 50},
+        individuals_per_population=8,
+        offspring_per_family=4,
+    )
+    with pytest.raises(SimConfigError, match="half"):
+        simulate(path, 1, tmp_path / "out")
+
+
+@REVIEW
+def test_a_default_truth_file_does_not_list_the_new_settings(tmp_path):
+    # Guard (review finding): without a subdivision the truth file's config is as before.
+    result = simulate(sim_config(tmp_path, **SMALL), 7, tmp_path / "out")
+
+    config = truth(result)["config"]
+    assert "subdivided_population" not in config
+    assert "subpopulation_split_generations" not in config
+
+
+@REVIEW
+def test_true_fst_lists_the_groups_and_only_the_halves_as_extra_pair(tmp_path):
+    result = simulate(sim_config(tmp_path, extra=SPLIT_150, **SMALL), 3, tmp_path / "out")
+
+    assert set(truth(result)["true_fst"]) == {
+        "group1-group2",
+        "group1-group3",
+        "group2-group3",
+        "group3_a-group3_b",
+    }
+
+
+@REVIEW
+def test_halves_that_split_after_the_groups_can_be_simulated(tmp_path):
+    # Planted error (found by the eval run): with the halves splitting 50 generations ago,
+    # after the groups' split at 150, msprime needs its events in time order. Known answer:
+    # expected F_ST between the halves about 50 / 2050 = 0.024; accepted 0.005 to 0.06.
+    extra = {"subdivided_population": '"group3"', "subpopulation_split_generations": 50}
+    result = simulate(sim_config(tmp_path, extra=extra, **SMALL), 3, tmp_path / "out")
+
+    assert 0.005 < truth(result)["true_fst"]["group3_a-group3_b"] < 0.06
