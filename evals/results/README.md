@@ -5,10 +5,12 @@ the details with provenance (`.json`: configs with checksums, software versions,
 
 | Run | What it is |
 |---|---|
-| [`config_20261122T124834`](config_20261122T124834.md) | **Current.** Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Notes below. |
-| [`t11_rule_substructure_50_20261125T082801`](t11_rule_substructure_50_20261125T082801.md) | Ticket 25: the T11 rule comparison on a simulation where group3 is two subpopulations split 50 generations ago; git commit `9828db8`, clean tree. Awaiting director decision. Notes at the end of this file. |
-| [`t11_rule_substructure_150_20261125T083809`](t11_rule_substructure_150_20261125T083809.md) | Ticket 25: the same, split 150 generations ago; git commit `9828db8` (marked uncommitted: only the result files of the run before it were present). Awaiting director decision. |
-| [`t11_rule_20261124T185920`](t11_rule_20261124T185920.md) | Ticket 24: the T11 rule comparison (absolute against relative, k = 2, 3, 4), git commit `56ac4b9`, clean tree. Awaiting director decision. Notes at the end of this file. |
+| [`config_20261125T115528`](config_20261125T115528.md) | **Current baseline.** Ticket 26: every planted error type, 10 seeds, the relative T11 rule at k = 3 (the new default), the PCA on in the swap cases and the clean datasets; git commit `7e6715d`, clean tree. Notes at the end of this file. |
+| [`substructure_150_20261125T121619`](substructure_150_20261125T121619.md) | Ticket 26: the swap cases on the substructured simulation (split 150), relative rule k = 3, PCA on; git commit `76c3f30`, clean tree. Notes at the end of this file. |
+| [`config_20261122T124834`](config_20261122T124834.md) | Earlier baseline (absolute T11 rule). Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Kept for history; notes below. |
+| [`t11_rule_substructure_50_20261125T082801`](t11_rule_substructure_50_20261125T082801.md) | Ticket 25: the T11 rule comparison on a simulation where group3 is two subpopulations split 50 generations ago; git commit `9828db8`, clean tree. Decided: the relative rule at k = 3 (ticket 26). Notes at the end of this file. |
+| [`t11_rule_substructure_150_20261125T083809`](t11_rule_substructure_150_20261125T083809.md) | Ticket 25: the same, split 150 generations ago; git commit `9828db8` (marked uncommitted: only the result files of the run before it were present). Decided: the relative rule at k = 3 (ticket 26). |
+| [`t11_rule_20261124T185920`](t11_rule_20261124T185920.md) | Ticket 24: the T11 rule comparison (absolute against relative, k = 2, 3, 4), git commit `56ac4b9`, clean tree. Decided: the relative rule at k = 3 (ticket 26). Notes at the end of this file. |
 | [`config_20261122T110027`](config_20261122T110027.md) | Ticket 05 tracer run (undeclared duplicate only). Kept for history. |
 | [`sensitivity_20261122T192709`](sensitivity_20261122T192709.md) | **Current sensitivity run.** Ticket 14 re-run with the too-few-sites guard (T13 = 1,000), git commit `a2424a3`, clean tree. Same variants and datasets as ticket 13. Awaiting director approval. Notes at the end of this file. |
 | [`sensitivity_20261122T151308`](sensitivity_20261122T151308.md) | Ticket 13: sensitivity analysis (T1, T4, T5, T8, T11 halved and doubled; T8 floor), git commit `fec7f71`, clean tree. Approved by the director, 2026-11-22. Notes at the end of this file. |
@@ -18,7 +20,7 @@ Run the eval with `sciagent eval --config evals/config.toml` and the sensitivity
 
 **Status: approved by the director, 2026-11-22.** These are measurements, not decisions.
 
-## Notes on the current run
+## Notes on the earlier baseline (absolute T11 rule, ticket 12)
 
 The ticket requires an explanation for every catch rate of exactly 0 or 1 and for any false
 positives. The data are simulated (3 sampling groups of 25 individuals, 79 samples, 10,000
@@ -324,3 +326,67 @@ There is no rule here that is best on every row. The trade-off, in this simulati
 
 Options include choosing one rule, reporting both side by side, or using the relative rule
 with a group-level note when a group's medians are spread wide. The decision is the director's.
+
+## Notes on the relative T11 rule as the default (ticket 26)
+
+Runs: [`config_20261125T115528`](config_20261125T115528.md) (the main eval, git commit
+`7e6715d`) and [`substructure_150_20261125T121619`](substructure_150_20261125T121619.md) (the
+swap cases on the simulation where group3 is two subpopulations split 150 generations ago, git
+commit `76c3f30`). Both from a clean tree (provenance: no uncommitted changes), 10 seeds, the
+relative rule at k = 3 (T18 = 3; DECISION, director, 2026-11-25). The swap cases and the clean
+datasets ran with the PCA on, for its "samples between groups" list (a descriptive table, not a
+swap check; DECISION, director, 2026-11-25).
+
+These are measurements; approving them is the director's.
+
+### The new baseline against the old one
+
+- **Catch rates: unchanged in every row** against the earlier baseline
+  (`config_20261122T124834`), and equal to the k = 3 column of the ticket 24 comparison
+  (`t11_rule_20261124T185920`). **Checked** (the two `.md` summaries).
+- **Clean data: 26 of 790 samples flagged (3.3%)**, against 30 (3.8%) under the absolute rule:
+  14 heterozygosity findings (unchanged) and 16 extreme kinship pattern flags (20 before). Equal
+  to ticket 24's k = 3 run. **Checked.**
+- Without substructure the default change therefore costs no swap and removes 4 chance flags.
+
+### The PCA's list on the swaps (from the `.md` summaries)
+
+| Row | Main eval: listed / samples | Substructure 150: listed / samples | Substructure 150: missed by the swap checks, of those listed |
+|---|---|---|---|
+| Swap between groups (linked) | 7 / 7 | 7 / 7 | 0 of 0 |
+| Swap between groups (unlinked) | 13 / 13 | 13 / 13 | 6 of 6 |
+| Swap within group (control, linked) | 0 / 9 (2 not in the PCA) | 0 / 9 (2 not in the PCA) | 0 of 5 |
+| Swap within group (control, unlinked) | 0 / 11 | 0 / 11 | 0 of 11 |
+| Clean samples (background) | 0 / 750 compared (40 not in the PCA) | 0 / 750 compared (40 not in the PCA) | - |
+
+- **At strong substructure the relative rule misses 6 of 13 unlinked swapped samples (0.54),
+  as in ticket 25; the PCA lists all 6 between groups.** **Checked** (the table).
+- **The list gave no false listings:** 0 of 750 clean samples, also with group3 split in two,
+  and 0 of the within-group controls. **Checked.**
+- The samples "not in the PCA" are left out of it (one sample per individual, none above T6).
+  Each clean dataset has 79 samples of 75 individuals (sample sheets of the main eval's clean
+  seeds 1 to 3), so 4 replicates per dataset: 40 over 10 datasets. **Checked** (counts; not
+  matched sample by sample).
+- Clean data at split 150: 33 of 790 samples flagged (17 findings, 24 needs review); the 24
+  extreme kinship pattern flags equal ticket 25's k = 3 run. **Checked.**
+
+### What this shows, and what it cannot
+
+- In this simulation, the relative rule's misses at strong substructure are covered by the
+  PCA's list, with no clean sample listed. The claim of ticket 26 holds here.
+- **The list is not a flag** and is not in the catch rates: a reader must look at it. A swapped
+  sample caught only by the PCA appears in section 6 of the report, not in the flag table.
+- **The simulation's groups are far apart on PC1-PC2.** With groups closer together, or a
+  swap between two groups that are close, the list would catch fewer swaps and list more
+  clean samples. Not measured. **ASSUMPTION.**
+- The group spread line in section 7 (ticket 26): in the test design, a substructured group's
+  centre and count below T11 separate it clearly from an undivided group, while its scaled MAD
+  is wider by only 1.18 to 3.51 times (`group_spread_seeds.md`).
+- The sensitivity analysis was not re-run (DECISION, director, 2026-11-25: it waits); it keeps
+  the PCA off.
+
+### For the director
+
+- Approve or reject these results as the new baseline (approval boxes in each summary).
+- Whether the PCA's list should stay descriptive, now that it measurably covers the relative
+  rule's misses here, is a separate decision (DECISION, 2026-11-24: descriptive only).

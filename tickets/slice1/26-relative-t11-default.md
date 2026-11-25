@@ -17,24 +17,24 @@ strong substructure it misses about half of the unlinked swaps into the substruc
 
 **Status:** in-progress
 
-- [ ] T18 = 3 in `config/qc_default.toml` and `evals/qc_eval.toml`; T11 stays in the config
+- [x] T18 = 3 in `config/qc_default.toml` and `evals/qc_eval.toml`; T11 stays in the config
   (used by the descriptive count) and the spec, glossary ("Extreme kinship pattern") and
   `docs/decisions.md` say the relative rule is the default
-- [ ] Report, section 7: per sampling group, descriptive and without a threshold: the number
+- [x] Report, section 7: per sampling group, descriptive and without a threshold: the number
   of median kinships, their centre (median) and scaled MAD, and the number of samples whose
   median is below T11 (-0.05). Groups that are too small or have no spread say so
-- [ ] Known-answer test: on the shifted group of ticket 24 (two subpopulations) the report
+- [x] Known-answer test: on the shifted group of ticket 24 (two subpopulations) the report
   shows the group's centre and scaled MAD and that all 21 samples are below -0.05, while only
   the outlier is flagged; planted-error test: a substructured group shows a wider scaled MAD
   than an undivided one
-- [ ] The existing tests that assume the absolute rule by default are updated, each with a
+- [x] The existing tests that assume the absolute rule by default are updated, each with a
   comment; tests of the absolute rule keep it by setting T18 = 0
-- [ ] PCA measurement: the swap cases of `evals/substructure_150.toml` and `evals/config.toml`
+- [x] PCA measurement: the swap cases of `evals/substructure_150.toml` and `evals/config.toml`
   run with the PCA on, and the report says for each swapped sample whether the PCA lists it
   between groups (see question 1)
-- [ ] The main eval is re-run with the new default (new baseline; the earlier run stays for
+- [x] The main eval is re-run with the new default (new baseline; the earlier run stays for
   history) and a results note says what changed
-- [ ] A short results note with the numbers traced to the result files
+- [x] A short results note with the numbers traced to the result files
 
 **Decided by the director (2026-11-25), as proposed below:**
 1. How is the PCA's "samples between groups" list scored in the eval? Proposed: a separate,
