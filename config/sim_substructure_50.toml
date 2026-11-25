@@ -1,0 +1,52 @@
+# Ticket 25 (DECISION, director, 2026-11-25): the default simulation, except that group3 is
+# two subpopulations (group3_a, group3_b) that split 50 generations ago, sampled half
+# and half under the one label "group3" (a sampling group with substructure). Expected
+# Hudson's F_ST between the halves: t / (2N + t) = 50 / 2050 = about 0.02 (PARAMETER).
+# Simulation settings for Slice 1 (spec: Simulation; DECISION G-Q14: sizes in a config file).
+# Every value is a PARAMETER. The population settings are an ASSUMPTION aimed at modest
+# differentiation between groups (Hudson's F_ST about 0.05 to 0.10, checked by the tests).
+
+[simulation]
+subdivided_population = "group3"        # ticket 25: this population is two halves
+subpopulation_split_generations = 50   # generations since the halves split
+# Simulated biological populations; in the sample sheet each one becomes a sampling group
+# with the same name.
+population_names = ["group1", "group2", "group3"]
+individuals_per_population = 25
+n_chromosomes = 20                 # DECISION (director, 2026-11-21): 20 x 1 Morgan, see below
+chromosome_length = 6_000_000      # base pairs per chromosome
+snps_per_chromosome = 500          # biallelic SNPs kept per chromosome (20 x 500 = 10,000)
+
+# Relatives and replicates (kinds: DECISION G-Q14; numbers: PARAMETER). Relatives are counted inside
+# individuals_per_population; the rest of each population is unrelated founders.
+full_sib_families = 1             # per population: two sampled parents and their offspring
+offspring_per_family = 2          # sampled offspring per full-sib family
+half_sib_pairs = 1                # per population: two offspring sharing one (unsampled) parent
+replicate_pairs = 4               # over the whole dataset: individuals sequenced twice
+
+# Demography: three populations split at the same time from one ancestral population.
+# Expected Hudson's F_ST is about t / (2N + t) = 150 / 2150 = about 0.07.
+ancestral_ne = 1000                # effective population size before the split
+population_ne = 1000               # effective size of each population after the split
+split_generations = 150            # generations since the split
+# DECISION (director, 2026-11-21): 1.7e-7 per bp gives about 1 Morgan per 6 Mb chromosome,
+# a 20 M genetic map close to a vertebrate genome. With the earlier 1e-8 (0.06 M per
+# chromosome) relatives could not be told apart reliably by KING.
+recombination_rate = 1.7e-7        # per base pair per generation
+mutation_rate = 1e-8               # per base pair per generation
+
+# Sequencing: reads per genotype and genotype calling.
+mean_depth = 15.0                  # mean reads per genotype (negative binomial)
+depth_dispersion = 5.0             # negative binomial size: variance = mean + mean^2 / size
+sequencing_error_rate = 0.01       # chance that a read shows the other allele
+
+# Planted errors (ticket 09; spec: Simulation). All off by default, so the default dataset
+# is clean. Each can be switched on separately; the truth file lists what was planted.
+[planted_errors]
+undeclared_duplicate = false       # one individual sequenced twice, under two individual IDs
+swap_between_groups = false        # two samples from different groups exchange DNA
+swap_within_group = false          # two samples from one group exchange DNA (known-undetectable control)
+low_depth_mean = 0.0               # 0 = off; else one sample's mean depth, at most 0.8 x mean_depth (4 and 8 in the evals)
+sheet_errors = []                  # any of: "vcf_only", "sheet_only", "empty_id", "duplicated_id", "unknown_group"
+contamination_fraction = 0.0       # 0 = off; else the share of one sample's reads from another individual (0.1 and 0.3 in the evals)
+paralog_sites = 0                  # 0 = off; else the number of sites that are two collapsed copies of a locus

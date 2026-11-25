@@ -18,7 +18,6 @@ from sciagent.qc import run_qc
 from sciagent.simulate import simulate
 
 SIM_CONFIG = REPO_ROOT / "config" / "sim_default.toml"
-MARK = pytest.mark.xfail(strict=True, reason="ticket 25: substructure not built yet")
 
 
 def sim_config(tmp_path, name="sim.toml", extra=None, **changes):
@@ -45,7 +44,6 @@ def truth(result):
 # --- Settings ---------------------------------------------------------------------------
 
 
-@MARK
 def test_without_the_settings_the_simulation_is_unchanged(tmp_path):
     # Guard: an explicit "no subdivision" gives the same dataset as a config without it.
     plain = simulate(sim_config(tmp_path, "plain.toml", **SMALL), 7, tmp_path / "plain")
@@ -60,7 +58,6 @@ def test_without_the_settings_the_simulation_is_unchanged(tmp_path):
     assert plain.vcf.read_bytes() == explicit.vcf.read_bytes()
 
 
-@MARK
 @pytest.mark.parametrize(
     ("extra", "message"),
     [
@@ -70,13 +67,14 @@ def test_without_the_settings_the_simulation_is_unchanged(tmp_path):
             "subpopulation_split_generations must be",
         ),
         (
-            {"subdivided_population": '"group3"', "subpopulation_split_generations": 150},
+            {"subdivided_population": '"group3"', "subpopulation_split_generations": 200},
             "subpopulation_split_generations must be",
         ),
     ],
 )
 def test_impossible_substructure_settings_are_refused(tmp_path, extra, message):
-    # The last case: the subpopulations cannot split at or before the groups' own split.
+    # The last case: the subpopulations cannot split before the groups' own split (at the
+    # same time is allowed: DECISION, director, 2026-11-25).
     path = sim_config(tmp_path, extra=extra, split_generations=150)
     with pytest.raises(SimConfigError, match=message):
         simulate(path, 1, tmp_path / "out")
@@ -85,7 +83,6 @@ def test_impossible_substructure_settings_are_refused(tmp_path, extra, message):
 # --- Known answer -----------------------------------------------------------------------
 
 
-@MARK
 def test_the_halves_hold_half_of_group3_each_and_differ_by_the_expected_fst(tmp_path):
     # Known answer: expected Hudson's F_ST between the halves about t / (2N + t) = 150 / 2150
     # = 0.07 (N = 1,000); accepted 0.03 to 0.12 on 2,000 SNPs. The relatives live in group3_a.
@@ -109,7 +106,6 @@ def test_the_halves_hold_half_of_group3_each_and_differ_by_the_expected_fst(tmp_
 # --- Planted error: the shifted baseline ------------------------------------------------
 
 
-@MARK
 def test_a_subdivided_group_has_lower_median_kinship_than_an_undivided_one(tmp_path, plink2):
     # Planted error: the substructure shifts group3's median kinships down (pairs across the
     # halves are negative), which is what the absolute T11 rule cannot tell from outliers.
@@ -128,7 +124,6 @@ def test_a_subdivided_group_has_lower_median_kinship_than_an_undivided_one(tmp_p
 # --- Configs ----------------------------------------------------------------------------
 
 
-@MARK
 @pytest.mark.parametrize("split", [50, 150])
 def test_the_substructure_configs_load(split, monkeypatch):
     from sciagent.evaluate import load_eval_config

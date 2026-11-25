@@ -375,6 +375,15 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
      sampling group (ASSUMPTION, confirmed by the director, 2026-11-22).
 - The truth file lists the pedigree, the replicates, each planted error with the samples or
   sites affected and its strength, and the seed.
+- Substructure (ticket 25; DECISION, director, 2026-11-25): two optional settings make one
+  population two subpopulations (`subdivided_population`, `subpopulation_split_generations`,
+  at most `split_generations`; at the same time the halves are two of the populations that
+  split at once). Both halves carry the one sampling-group label; the relatives live in the
+  first half, and the founders balance the halves. The truth file records each individual's
+  subpopulation and the true F_ST between the halves. Used only by
+  `config/sim_substructure_50.toml` and `config/sim_substructure_150.toml` (expected F_ST
+  between the halves about 0.02 and 0.07; PARAMETER) and their evals, which score the swaps
+  and the clean data under both T11 rules; the default simulation is unchanged.
 
 ### Eval scoring (DECISION, G-Q15)
 
