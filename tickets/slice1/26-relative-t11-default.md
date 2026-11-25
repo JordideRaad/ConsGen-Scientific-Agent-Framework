@@ -36,10 +36,13 @@ strong substructure it misses about half of the unlinked swaps into the substruc
   history) and a results note says what changed
 - [ ] A short results note with the numbers traced to the result files
 
-**Open for the director (before building):**
+**Decided by the director (2026-11-25), as proposed below:**
 1. How is the PCA's "samples between groups" list scored in the eval? Proposed: a separate,
    descriptive row ("swapped samples listed between groups by the PCA"), not added to the
    swap checks, because the list is not a flag (DECISION, 2026-11-24: descriptive only).
 2. The sensitivity analysis varies T11 (-0.025, -0.1), which does nothing once T18 > 0.
    Proposed: replace those two variants by T18 = 2 and 4 (already in `evals/sensitivity.toml`)
    and leave the full sensitivity run for later.
+
+Answers (DECISION, director, 2026-11-25): 1. a separate, descriptive row, not a swap check;
+2. the T11 variants are replaced by T18 = 2 and 4, and the full sensitivity run waits.
