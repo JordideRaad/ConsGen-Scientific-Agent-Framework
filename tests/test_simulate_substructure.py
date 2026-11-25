@@ -142,10 +142,7 @@ def test_the_substructure_configs_load(split, monkeypatch):
 
 # --- Review findings (ticket 25) --------------------------------------------------------
 
-REVIEW = pytest.mark.xfail(strict=True, reason="ticket 25 review findings")
 
-
-@REVIEW
 def test_relatives_that_need_more_than_half_the_group_are_refused(tmp_path):
     # Planted error (review finding): with 8 individuals per population, a full-sib family of
     # 2 parents and 4 offspring plus a half-sib pair (8 relatives) leaves no founders for the
@@ -160,7 +157,6 @@ def test_relatives_that_need_more_than_half_the_group_are_refused(tmp_path):
         simulate(path, 1, tmp_path / "out")
 
 
-@REVIEW
 def test_a_default_truth_file_does_not_list_the_new_settings(tmp_path):
     # Guard (review finding): without a subdivision the truth file's config is as before.
     result = simulate(sim_config(tmp_path, **SMALL), 7, tmp_path / "out")
@@ -170,7 +166,6 @@ def test_a_default_truth_file_does_not_list_the_new_settings(tmp_path):
     assert "subpopulation_split_generations" not in config
 
 
-@REVIEW
 def test_true_fst_lists_the_groups_and_only_the_halves_as_extra_pair(tmp_path):
     result = simulate(sim_config(tmp_path, extra=SPLIT_150, **SMALL), 3, tmp_path / "out")
 
@@ -182,7 +177,6 @@ def test_true_fst_lists_the_groups_and_only_the_halves_as_extra_pair(tmp_path):
     }
 
 
-@REVIEW
 def test_halves_that_split_after_the_groups_can_be_simulated(tmp_path):
     # Planted error (found by the eval run): with the halves splitting 50 generations ago,
     # after the groups' split at 150, msprime needs its events in time order. Known answer:

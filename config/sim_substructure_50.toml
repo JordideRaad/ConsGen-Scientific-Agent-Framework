@@ -1,7 +1,9 @@
 # Ticket 25 (DECISION, director, 2026-11-25): the default simulation, except that group3 is
 # two subpopulations (group3_a, group3_b) that split 50 generations ago, sampled half
 # and half under the one label "group3" (a sampling group with substructure). Expected
-# Hudson's F_ST between the halves: t / (2N + t) = 50 / 2050 = about 0.02 (PARAMETER).
+# Hudson's F_ST between the halves: t / (2N + t) = 50 / 2050 = about 0.02 (ASSUMPTION:
+# a drift-only approximation; the split time is the PARAMETER; the simulator reports the
+# true F_ST).
 # Simulation settings for Slice 1 (spec: Simulation; DECISION G-Q14: sizes in a config file).
 # Every value is a PARAMETER. The population settings are an ASSUMPTION aimed at modest
 # differentiation between groups (Hudson's F_ST about 0.05 to 0.10, checked by the tests).
