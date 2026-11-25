@@ -137,9 +137,12 @@ current run; run them with
 
 ### Slice 1 results
 
-From run [`config_20261122T124834`](evals/results/config_20261122T124834.md) (approved by the
-director, 2026-11-22): 9 planted-error cases, 10 simulated datasets each, plus 10 clean
-datasets (3 sampling groups, 79 samples, 10,000 SNPs, mean depth 15).
+From run [`config_20261125T115528`](evals/results/config_20261125T115528.md) (approved by the
+director, 2026-11-25; the extreme kinship pattern uses the relative rule at k = 3): 9
+planted-error cases, 10 simulated datasets each, plus 10 clean datasets (3 sampling groups,
+79 samples, 10,000 SNPs, mean depth 15). The catch rates equal those of the earlier run
+under the absolute rule ([`config_20261122T124834`](evals/results/config_20261122T124834.md), kept
+for history).
 
 | Planted error | Catch rate |
 |---|---|
@@ -152,11 +155,12 @@ datasets (3 sampling groups, 79 samples, 10,000 SNPs, mean depth 15).
 | Low depth (mean 4 / 8) | 1.00 / 1.00 (10/10 each) |
 | Sample-sheet errors (5 types) | 1.00 (10/10 each) |
 | Paralog sites | 0.96 (1,913/2,000 sites) |
-| **Clean data: samples with a false-positive flag** | **3.8% (30 of 790)** |
+| **Clean data: samples with a false-positive flag** | **3.3% (26 of 790)**; 3.8% (30) under the absolute rule |
 
-A re-run with the relative T11 rule as the default (ticket 26,
-[`config_20261125T115528`](evals/results/config_20261125T115528.md)) gives the same catch
-rates and 3.3% (26 of 790) clean samples flagged; it awaits the director's approval.
+On a simulation where one group is two subpopulations ([`substructure_150_20261125T121619`](evals/results/substructure_150_20261125T121619.md)),
+the relative rule misses 6 of 13 unlinked swaps between groups; the PCA lists all 6 as
+"samples between groups" and no clean sample (a descriptive list, not a flag; one
+simulation design).
 
 What these results do not show: performance on real data, or on populations with weaker
 structure between groups than the simulation. A sensitivity analysis of the thresholds is in
