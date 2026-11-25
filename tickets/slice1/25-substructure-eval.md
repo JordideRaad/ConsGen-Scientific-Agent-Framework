@@ -27,7 +27,7 @@ Decided by the director (2026-11-25):
   the populations that split at once.
 
 - [x] Simulator: two optional settings, `subdivided_population` (a population name, or
-  "" for none, the default) and `subpopulation_split_generations` (more than 0, at most
+  "" for none, the default) and `subpopulation_split_generations` (more than 1, at most
   `split_generations`); a config without them gives exactly the same data as before
 - [x] The truth file records each individual's subpopulation and the true Hudson's F_ST
   between the halves; F_ST between sampling groups still uses the whole group

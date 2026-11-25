@@ -377,7 +377,7 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
   sites affected and its strength, and the seed.
 - Substructure (ticket 25; DECISION, director, 2026-11-25): two optional settings make one
   population two subpopulations (`subdivided_population`, `subpopulation_split_generations`,
-  at most `split_generations`; at the same time the halves are two of the populations that
+  more than 1 and at most `split_generations`; at the same time the halves are two of the populations that
   split at once). Both halves carry the one sampling-group label; the relatives live in the
   first half, and the founders balance the halves. The truth file records each individual's
   subpopulation and the true F_ST between the halves. Used only by

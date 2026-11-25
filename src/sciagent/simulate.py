@@ -188,6 +188,11 @@ def _check_subdivision(settings: dict, problem: Callable[[str], SimConfigError])
             raise problem(f"{name} must be a {expected.__name__}")
     subdivided = settings["subdivided_population"]
     if not subdivided:
+        if settings["subpopulation_split_generations"]:
+            raise problem(
+                "subpopulation_split_generations is set but subdivided_population is empty; "
+                "name the population to split, or set the split time to 0"
+            )
         return
     if subdivided not in settings["population_names"]:
         raise problem(
@@ -205,11 +210,19 @@ def _check_subdivision(settings: dict, problem: Callable[[str], SimConfigError])
             f"first half of {subdivided} ({first_half} individuals); use fewer families or "
             "more individuals_per_population"
         )
-    t = settings["subpopulation_split_generations"]
-    if not 0 < t <= settings["split_generations"]:
+    if settings["individuals_per_population"] - first_half < 1:
         raise problem(
-            f"subpopulation_split_generations must be more than 0 and at most "
-            f"split_generations ({settings['split_generations']}), got {t}"
+            f"the second half of {subdivided} would have no individuals; use at least 2 "
+            "individuals_per_population"
+        )
+    # The pedigree's parents live 1 generation ago (PlannedIndividual.generation), in the first
+    # half, so the halves must already exist then: they split more than 1 generation ago.
+    t = settings["subpopulation_split_generations"]
+    if not 1 < t <= settings["split_generations"]:
+        raise problem(
+            f"subpopulation_split_generations must be more than 1 (the pedigree's parents live "
+            f"1 generation ago) and at most split_generations ({settings['split_generations']}), "
+            f"got {t}"
         )
 
 

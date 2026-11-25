@@ -190,7 +190,6 @@ def test_halves_that_split_after_the_groups_can_be_simulated(tmp_path):
 # --- Bug review (ticket 25): settings refused with a clear message -----------------------
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 25 bug review")
 @pytest.mark.parametrize(
     ("extra", "changes", "message"),
     [
