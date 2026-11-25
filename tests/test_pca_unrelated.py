@@ -12,6 +12,7 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
+import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -370,3 +371,22 @@ def test_the_report_names_the_family_behind_a_pc_and_the_limits_of_the_method(tm
     assert "towards the origin" in section  # projection shrinkage
     assert "third-degree" in section  # pairs below the bound stay in the set
     assert "lowest missingness (T6" in section
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
+def test_only_samples_with_a_group_centre_count_as_compared():
+    # Planted error (bug review): a sample without a group, or whose group has no unrelated
+    # sample (only projected relatives), is not compared by the between-groups list, so it
+    # must not count as 'compared' (it would read as 'not listed').
+    from sciagent.pca import PcaResult, between_groups_compared
+
+    result = PcaResult(
+        status="assessed",
+        n_individuals=3,
+        samples=["a1", "b1", "n1", "a2", "c1"],  # a2 and c1 are projected relatives
+        eigenvalues=[2.0, 1.0],
+        coordinates=np.array([[1.0, 0], [-1, 0], [0, 1], [0.9, 0], [0, -1]]),
+    )
+    groups = {"a1": "A", "a2": "A", "b1": "B", "n1": "", "c1": "C"}
+
+    assert between_groups_compared(result, groups) == ["a1", "b1", "a2"]

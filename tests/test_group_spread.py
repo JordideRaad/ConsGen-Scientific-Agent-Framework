@@ -10,6 +10,7 @@ substructure stays visible now that the relative rule (T18 = 3) is the default.
 import re
 
 import numpy as np
+import pytest
 from conftest import ABSOLUTE_RULE_CONFIG, QC_TEST_CONFIG, write_dataset
 from test_t11_relative import flagged, shifted_group
 
@@ -106,3 +107,20 @@ def test_a_group_without_spread_says_so(tmp_path, plink2):
 
     assert result.pair_checks.group_spread["d"].scaled_mad == 0
     assert "no spread" in spread_row(section_7(result), "d")[3]
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
+def test_a_group_with_fewer_than_t12_medians_says_so_in_the_spread_table(tmp_path, plink2):
+    # Planted error (bug review): with T17 = 3000 no pair of the 2000-site group is assessed,
+    # so the group has no median kinship; its row must give the reason, not '0' and dashes.
+    # DECISION (director, 2026-11-24): the relative limit needs T12 medians; the spread uses
+    # the same minimum.
+    from test_t11_relative import config_with
+
+    vcf, sheet = shifted_group(tmp_path)
+    config = config_with(tmp_path, min_shared_sites=3000)
+
+    result = run_qc(vcf, sheet, config, tmp_path / "out", pca=False, pdf=False)
+
+    row = spread_row(section_7(result), "g")
+    assert row[1] == "0" and "fewer than T12 median kinships" in row[3]

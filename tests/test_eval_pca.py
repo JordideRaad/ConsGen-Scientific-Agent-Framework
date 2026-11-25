@@ -51,10 +51,19 @@ def swap(samples, linked):
     }
 
 
+CASES = [{"name": n} for n in ("swap between groups", "swap within group", "duplicate")]
+
+
+def outcome(case, planted, pca, flags=(), assessed=True):
+    return {"case": case, "seed": 1, "planted": planted, "flags": list(flags),
+            "samples": 40, "checks_assessed": assessed, "pca": pca}  # fmt: skip
+
+
 def flag(check, *samples):
     return {"source": "pair", "kind": "needs review", "check": check, "samples": list(samples)}
 
 
+@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_checks():
     # Known answer, hand-made outcomes. Seed 1: a (linked) caught by a swap check and listed;
     # b (unlinked) missed by the swap checks but listed. Seed 2: c (unlinked) missed and not
@@ -69,6 +78,7 @@ def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_check
             "planted": [swap(["a", "b"], [True, False])],
             "flags": [flag("relatives across sampling groups", "a", "z")],
             "samples": 40,
+            "checks_assessed": True,
             "pca": pca1,
         },
         {
@@ -77,6 +87,7 @@ def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_check
             "planted": [swap(["c", "d"], [False, False])],
             "flags": [flag("extreme kinship pattern", "y")],
             "samples": 40,
+            "checks_assessed": True,
             "pca": pca2,
         },
         {
@@ -85,16 +96,25 @@ def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_check
             "planted": [],
             "flags": [],
             "samples": 40,
+            "checks_assessed": True,
             "pca": {
                 "status": "assessed",
                 "compared": [f"s{k}" for k in range(38)],
                 "listed": ["s1", "s2"],
             },
         },  # fmt: skip
-        {"case": "duplicate", "seed": 1, "planted": [], "flags": [], "samples": 40, "pca": None},
+        {
+            "case": "duplicate",
+            "seed": 1,
+            "planted": [],
+            "flags": [],
+            "samples": 40,
+            "checks_assessed": True,
+            "pca": None,
+        },
     ]
 
-    rows = {r.name: r for r in evaluate.pca_listing(outcomes)}
+    rows = {r.name: r for r in evaluate.pca_listing(outcomes, CASES)}
 
     assert set(rows) == {
         "swap between groups (linked)",
@@ -115,6 +135,7 @@ def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_check
     assert (clean.samples, clean.listed, clean.not_listed, clean.not_in_pca) == (40, 2, 36, 2)
 
 
+@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_a_pca_that_was_not_assessed_puts_its_samples_not_in_the_pca():
     # Planted error: a PCA that could not run must not count its swapped samples as "not
     # listed" (that would read as the PCA having looked and found nothing).
@@ -125,17 +146,55 @@ def test_a_pca_that_was_not_assessed_puts_its_samples_not_in_the_pca():
             "planted": [{**swap(["a", "b"], [False, True]), "type": "swap within group"}],
             "flags": [],
             "samples": 40,
+            "checks_assessed": True,
             "pca": {"status": "not assessed: too few sites", "compared": [], "listed": []},
         }
     ]
 
-    rows = {r.name: r for r in evaluate.pca_listing(outcomes)}
+    rows = {r.name: r for r in evaluate.pca_listing(outcomes, CASES)}
 
     assert set(rows) == {
         "swap within group (control, linked)",
         "swap within group (control, unlinked)",
     }
     assert all(r.not_in_pca == 1 and r.listed == r.not_listed == 0 for r in rows.values())
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
+def test_swaps_whose_checks_could_not_run_are_not_counted_as_missed():
+    # Planted error (bug review): with too few retained sites (T13) the swap checks never ran;
+    # the catch-rate table scores these swaps 'not assessed', so the PCA table must too.
+    pca = {"status": "assessed", "compared": ["a", "b"], "listed": ["a"]}
+    planted = [swap(["a", "b"], [False, False])]
+    outcomes = [outcome("swap between groups", planted, pca, assessed=False)]
+
+    (row,) = evaluate.pca_listing(outcomes, CASES)
+
+    assert (row.missed_by_swap_checks, row.missed_and_listed) == (0, 0)
+    assert row.swap_checks_not_assessed == 2
+    assert (row.listed, row.not_listed) == (1, 1)  # the PCA itself did run
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
+def test_the_listing_follows_the_config_order_and_keeps_the_clean_row_apart():
+    # Planted error (bug review): a case named like the clean row merged into it (and crashed);
+    # rows were sorted by name, not in the config's case order as the catch-rate rows are.
+    pca = {"status": "assessed", "compared": ["a", "b"], "listed": []}
+    cases = [{"name": "within"}, {"name": "clean datasets"}]
+    outcomes = [
+        outcome("clean datasets", [swap(["a", "b"], [True, True])], pca),
+        outcome("within", [{**swap(["a", "b"], [True, True]), "type": "swap within group"}], pca),
+        outcome(None, [], pca),
+    ]
+
+    rows = evaluate.pca_listing(outcomes, cases)
+
+    assert [r.name for r in rows] == [
+        "within (control, linked)",
+        "clean datasets (linked)",
+        "clean datasets",
+    ]
+    assert rows[-1].missed_by_swap_checks is None and rows[1].missed_by_swap_checks == 2
 
 
 @pytest.mark.slow
