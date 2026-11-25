@@ -185,3 +185,41 @@ def test_halves_that_split_after_the_groups_can_be_simulated(tmp_path):
     result = simulate(sim_config(tmp_path, extra=extra, **SMALL), 3, tmp_path / "out")
 
     assert 0.005 < truth(result)["true_fst"]["group3_a-group3_b"] < 0.06
+
+
+# --- Bug review (ticket 25): settings refused with a clear message -----------------------
+
+
+@pytest.mark.xfail(strict=True, reason="ticket 25 bug review")
+@pytest.mark.parametrize(
+    ("extra", "changes", "message"),
+    [
+        # The pedigree's parents live 1 generation ago: the halves must split before that.
+        (
+            {"subdivided_population": '"group3"', "subpopulation_split_generations": 1},
+            {},
+            "subpopulation_split_generations must be more than 1",
+        ),
+        # Two individuals at least, so that the second half is not empty.
+        (
+            {"subdivided_population": '"group3"', "subpopulation_split_generations": 50},
+            {
+                "individuals_per_population": 1,
+                "full_sib_families": 0,
+                "half_sib_pairs": 0,
+                "replicate_pairs": 0,
+            },
+            "second half",
+        ),
+        # A split time without a population to split is a mistake, not silently ignored.
+        (
+            {"subdivided_population": '""', "subpopulation_split_generations": 50},
+            {},
+            "subdivided_population",
+        ),
+    ],
+)
+def test_substructure_settings_that_cannot_work_are_refused(tmp_path, extra, changes, message):
+    path = sim_config(tmp_path, extra=extra, **changes)
+    with pytest.raises(SimConfigError, match=message):
+        simulate(path, 1, tmp_path / "out")
