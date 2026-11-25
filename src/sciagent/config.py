@@ -1,5 +1,5 @@
-"""Load and check the QC config file (TOML) that holds the thresholds T1 to T13 (and the
-optional floor on the scaled MAD for T8)."""
+"""Load and check the QC config file (TOML) that holds the thresholds T1 to T18 (T18 and the
+floor on the scaled MAD for T8 are optional)."""
 
 import math
 import tomllib
@@ -34,6 +34,7 @@ THRESHOLD_TYPES = {
     "pca_min_individuals": int,  # T15
     "het_flag_min_depth": int,  # T16
     "min_shared_sites": int,  # T17
+    "extreme_kinship_relative_mads": float,  # T18 (optional)
 }
 
 # The T-number of each threshold in the spec's threshold table, used in reports.
@@ -61,6 +62,7 @@ THRESHOLD_LABELS = {
     "pca_min_individuals": "T15",
     "het_flag_min_depth": "T16",
     "min_shared_sites": "T17",
+    "extreme_kinship_relative_mads": "T18",
 }
 
 # The range of values each threshold can possibly take (not a recommended range): a value
@@ -90,13 +92,16 @@ THRESHOLD_RANGES = {
     "pca_min_individuals": (4, None),  # PC1 to PC3 are drawn, so at least 4 individuals
     "het_flag_min_depth": (1, None),  # a read depth
     "min_shared_sites": (1, None),  # a number of sites
+    "extreme_kinship_relative_mads": (0, None),  # k scaled MADs; 0 = the absolute rule
 }
 
 
 # Optional thresholds and the value used when a config leaves them out.
 # PARAMETER (DECISION, director, 2026-11-22): a floor on the scaled MAD of the heterozygosity
 # outlier rule (T8); 0 = no floor, so a config without it behaves as before ticket 13.
-OPTIONAL_THRESHOLDS = {"het_outlier_min_scaled_mad": 0.0}
+# PARAMETER (DECISION, director, 2026-11-24; ticket 24): T18, k of the relative rule for the
+# extreme kinship pattern; 0 = the absolute rule (T11), so a config without it is unchanged.
+OPTIONAL_THRESHOLDS = {"het_outlier_min_scaled_mad": 0.0, "extreme_kinship_relative_mads": 0.0}
 
 
 def load_config(path: Path) -> dict[str, float | int]:

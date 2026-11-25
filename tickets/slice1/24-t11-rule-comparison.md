@@ -8,15 +8,24 @@ Q16: measure first, then decide).
 
 **Blocked by:** 20
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
-- [ ] A relative T11 rule as an option in the QC config (default off): a sample is flagged when
+- [x] A relative T11 rule as an option in the QC config (default off): a sample is flagged when
   its median kinship lies below its group's median of the per-sample medians minus k x the
   scaled MAD (k a PARAMETER), as T8 does for F_HOM
-- [ ] Eval: the absolute rule (-0.05) and the relative rule at k = 3, on the same datasets;
+- [x] Eval: the absolute rule (-0.05) and the relative rule at k = 3, on the same datasets;
   the catch rates for swaps between groups (linked and unlinked) and the false-positive share
-- [ ] Sensitivity analysis: the relative rule at k = 2 and k = 4
-- [ ] A short results note in `evals/results/README.md`, with the numbers traced to the result
+- [x] Sensitivity analysis: the relative rule at k = 2 and k = 4
+- [x] A short results note in `evals/results/README.md`, with the numbers traced to the result
   files, and the choice left to the director; T11 stays as it is until the director decides
-- [ ] Known-answer test: in a group whose median kinship is shifted down as a whole, the
+- [x] Known-answer test: in a group whose median kinship is shifted down as a whole, the
   absolute rule flags every sample and the relative rule flags only the true outlier
+
+Decided by the director before building (2026-11-24): the rule is one optional key, T18
+`extreme_kinship_relative_mads` (0 = the absolute rule); no floor on the scaled MAD (a group
+whose medians have no spread is not assessed); the comparison runs from a dedicated config,
+`evals/t11_rule.toml` (k = 2, 3, 4 on the eval's datasets), and `evals/sensitivity.toml` gets
+k = 2 and 4 for future runs.
+
+Run 2026-11-24 (`evals/results/t11_rule_20261124T185920`, commit `56ac4b9`); results note in
+`evals/results/README.md`. The choice of rule is open for the director.

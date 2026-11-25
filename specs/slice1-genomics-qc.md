@@ -278,6 +278,7 @@ they come after 28 November and will be measured against this baseline (DECISION
 | T15 | Minimum individuals for the PCA (one sample per individual) | 10 | PARAMETER (DECISION, director, 2026-11-23, Q19). Reason: sampling noise alone gives an expected r² of about 1/n between unlinked sites (Hudson 1985, via "Estimating linkage disequilibrium from genotypes under Hardy-Weinberg equilibrium", PMC7045472), so with few individuals the noise approaches the r² threshold of T14 (ASSUMPTION). Its range starts at 4, because PC1 to PC3 are drawn |
 | T16 | Stricter genotype depth for the evidence of a heterozygosity flag (F_HOM recomputed at it) | DP 10 | PARAMETER (DECISION, director, 2026-11-24; ticket 20) |
 | T17 | Minimum shared sites for a pair's kinship; below it the pair is "not assessed" | 1,000 | PARAMETER (DECISION, director, 2026-11-24; ticket 20) |
+| T18 | Relative rule for the extreme kinship pattern: k in "below the group's median of the per-sample medians minus k x scaled MAD" (no floor); 0 = the absolute rule (T11). Optional | 0 (off) | PARAMETER (DECISION, director, 2026-11-24; ticket 24; for measurement, T11 unchanged until the director decides) |
 
 The cited sources were verified on 2026-11-23: each reference was read and checked for
 the value it recommends. Quotes and the copies read are in `docs/threshold-sources.md`; the
@@ -286,7 +287,8 @@ wording of T2, T3, T7 and T8 above follows the director's decisions on the findi
 
 **Sensitivity analysis** (DECISION, G-Q13, G-Q17): T1, T4, T5, T8 and T11, one at a time,
 each halved and doubled; report the change in catch rates, false-positive rates and the
-number of flagged samples. Also a floor on the scaled MAD of T8 at 0.015 and 0.020
+number of flagged samples. Also T18 (the relative T11 rule) at k = 2 and 4 (ticket 24; its
+comparison runs from `evals/t11_rule.toml`). Also a floor on the scaled MAD of T8 at 0.015 and 0.020
 (DECISION, director, 2026-11-22). T1 halved is 3 (for whole read depths "below 2.5" is
 "below 3"). The eval's datasets are simulated once and every variant runs on the same ones.
 The summary ranks the thresholds by their largest absolute change against the baseline in
@@ -299,7 +301,9 @@ any catch rate or in the false-positive share (DECISION, director, 2026-11-22).
   concordance at or above T10, not declared), *replicate discordance* (declared replicates
   below the duplicate bin or below T10).
 - **Needs review** (DECISION, G-Q9): a first- or second-degree pair spanning different
-  sampling groups; a sample with an extreme kinship pattern (T11).
+  sampling groups; a sample with an extreme kinship pattern (T11; or with T18 > 0 the
+  relative rule, where a group whose medians have no spread, or with fewer than T12 median
+  kinships, is not assessed; ticket 24).
 - **Listed, not flagged:** first- and second-degree pairs within a sampling group, and
   third-degree pairs within a sampling group (DECISION, director, 2026-11-24; ticket 20).
   Pairs with fewer than T17 shared sites are not assessed and are listed by name; if their

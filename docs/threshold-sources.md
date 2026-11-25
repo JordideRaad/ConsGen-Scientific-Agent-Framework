@@ -41,3 +41,9 @@ nothing to verify.
 - Manichaikul A et al. (2010). Bioinformatics 26(22):2867–2873. KING manual:
   https://www.kingrelatedness.com/manual.shtml
 - PLINK v2.0.0-b.1.4 (7 Nov 2026), `plink2 --help geno`
+
+## T18 (ticket 24)
+
+T18, k of the relative rule for the extreme kinship pattern, cites no source: it is a
+PARAMETER for measurement (DECISION, director, 2026-11-24). The form, the median plus or minus
+k scaled MADs (MAD x 1.4826), is the robust outlier rule that T8 already uses for F_HOM.
