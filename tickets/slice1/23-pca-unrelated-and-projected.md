@@ -8,7 +8,7 @@ difference (DECISION, director, 2026-11-24, grilling Q6, Q7, Q12 to Q15).
 
 **Blocked by:** 20
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-25)
 
 - [x] The unrelated set (Q14): no pair with KING-robust >= 0.0884 (first or second degree)
   within the set; from each related cluster the sample with the lowest missingness is kept

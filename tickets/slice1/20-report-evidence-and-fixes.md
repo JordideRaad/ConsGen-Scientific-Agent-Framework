@@ -8,7 +8,7 @@ methodology changes except the new thresholds T16 and T17.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-25)
 
 - [x] Undeclared duplicates (Q1): when duplicate-level pairs are not declared as replicates,
   section 3 and the summary say so: "N duplicate-level pairs are not declared as replicates;

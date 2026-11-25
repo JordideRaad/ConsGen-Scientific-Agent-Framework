@@ -8,7 +8,7 @@ Q16: measure first, then decide).
 
 **Blocked by:** 20
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-25)
 
 - [x] A relative T11 rule as an option in the QC config (default off): a sample is flagged when
   its median kinship lies below its group's median of the per-sample medians minus k x the

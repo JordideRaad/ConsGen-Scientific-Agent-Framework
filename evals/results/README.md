@@ -5,8 +5,8 @@ the details with provenance (`.json`: configs with checksums, software versions,
 
 | Run | What it is |
 |---|---|
-| [`config_20261125T115528`](config_20261125T115528.md) | **Current baseline.** Ticket 26: every planted error type, 10 seeds, the relative T11 rule at k = 3 (the new default), the PCA on in the swap cases and the clean datasets; git commit `7e6715d`, clean tree. Notes at the end of this file. |
-| [`substructure_150_20261125T121619`](substructure_150_20261125T121619.md) | Ticket 26: the swap cases on the substructured simulation (split 150), relative rule k = 3, PCA on; git commit `76c3f30`, clean tree. Notes at the end of this file. |
+| [`config_20261125T115528`](config_20261125T115528.md) | **Current baseline** (approved by the director, 2026-11-25). Ticket 26: every planted error type, 10 seeds, the relative T11 rule at k = 3 (the new default), the PCA on in the swap cases and the clean datasets; git commit `7e6715d`, clean tree. Notes at the end of this file. |
+| [`substructure_150_20261125T121619`](substructure_150_20261125T121619.md) | Ticket 26: the swap cases on the substructured simulation (split 150), relative rule k = 3, PCA on; git commit `76c3f30`, clean tree. Approved as a measurement of this design (2026-11-25). Notes at the end of this file. |
 | [`config_20261122T124834`](config_20261122T124834.md) | Earlier baseline (absolute T11 rule). Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Kept for history; notes below. |
 | [`t11_rule_substructure_50_20261125T082801`](t11_rule_substructure_50_20261125T082801.md) | Ticket 25: the T11 rule comparison on a simulation where group3 is two subpopulations split 50 generations ago; git commit `9828db8`, clean tree. Decided: the relative rule at k = 3 (ticket 26). Notes at the end of this file. |
 | [`t11_rule_substructure_150_20261125T083809`](t11_rule_substructure_150_20261125T083809.md) | Ticket 25: the same, split 150 generations ago; git commit `9828db8` (marked uncommitted: only the result files of the run before it were present). Decided: the relative rule at k = 3 (ticket 26). |
@@ -385,8 +385,12 @@ These are measurements; approving them is the director's.
 - The sensitivity analysis was not re-run (DECISION, director, 2026-11-25: it waits); it keeps
   the PCA off.
 
-### For the director
+### Director's decisions (2026-11-25)
 
-- Approve or reject these results as the new baseline (approval boxes in each summary).
-- Whether the PCA's list should stay descriptive, now that it measurably covers the relative
-  rule's misses here, is a separate decision (DECISION, 2026-11-24: descriptive only).
+- The main eval is approved as the published baseline.
+- The substructure run is approved as a measurement of this simulation design, not as a
+  general claim.
+- The PCA's list stays descriptive; making it a flag would be a change of method that needs
+  its own grilling and an eval with closer groups.
+- Later (not now): section 7 could point to the PCA list in section 6 when a group's centre is
+  low, so a swap caught only by the PCA is not overlooked.
