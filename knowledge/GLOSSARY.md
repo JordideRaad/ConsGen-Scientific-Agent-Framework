@@ -185,6 +185,16 @@ Entry format:
 **Not to be confused with:** a sample swap (one possible explanation, with migration and admixture); relatives across sampling groups (a pair flag from kinship).
 **Source:** ASSUMPTION (ticket 23, Q6, Q15); distance scaling: DECISION (director, 2026-11-24). Approved by the director, 2026-11-24.
 
+### Subpopulation (simulation)
+**Definition:** One of the two halves of a subdivided simulated population (for example group3_a and group3_b), split from it `subpopulation_split_generations` ago. Both halves carry the one sampling-group label in the sample sheet; the truth file records which half each individual lives in.
+**Not to be confused with:** a sampling group (a label in the sample sheet); a biological population in general.
+**Source:** DECISION (director, 2026-11-25; ticket 25). Approved by the director, 2026-11-25.
+
+### Sampling group with substructure
+**Definition:** A sampling group whose individuals come from more than one partly separated breeding unit, so that pairs across the units are less related than pairs within them and the group's median kinships are shifted down as a whole. Simulated in ticket 25 by a subdivided population.
+**Not to be confused with:** an extreme kinship pattern of one sample; population structure between sampling groups.
+**Source:** DECISION (director, 2026-11-25; ticket 25). Approved by the director, 2026-11-25.
+
 ### Shared sites (of a pair)
 **Definition:** The retained sites where both samples of a pair have a genotype call. KING-robust kinship and concordance rest on them (T17).
 **Not to be confused with:** retained sites (the sites kept by variant QC, T13), of which the shared sites are a subset.
