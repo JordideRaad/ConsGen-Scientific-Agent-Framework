@@ -10,6 +10,30 @@ This project focuses on designing and implementing AI-powered decision-support s
 its QC workflow and eval suite were approved by the director on 2026-11-23. Its extension
 (chromosome selection, PCA, a PDF report) is done too; its MCP server and agent come next.
 
+**What exists today, and what does not.** Built and tested: the deterministic QC workflow
+(`sciagent qc`), the planted-error eval suite and sensitivity analysis (`sciagent eval`,
+`sciagent sensitivity`), and read-only reviewer tools for an AI reviewer (`sciagent check`).
+The AI side so far is the governed, AI-assisted way this repository is built: an LLM coding
+agent works under `CLAUDE.md` and project skills (`.claude/skills/`: test-first development,
+independent code and scientific review, grilling before decisions), and a human approves every
+methodological choice. **Not built yet:** the MCP server that exposes the tools to an LLM, and
+the agent that investigates flagged samples; the Python package does not call an LLM today.
+
+## For reviewers: where to look
+
+- **Results first:** [Slice 1 results](#slice-1-results) below, and the notes in
+  [`evals/results/README.md`](evals/results/README.md) (catch rates, false positives, what
+  each run cannot show).
+- **How the AI is governed:** [`CLAUDE.md`](CLAUDE.md) (rules: code does the maths, labelled
+  analytical choices, read-only tools, public and simulated data only) and the skills in
+  `.claude/skills/`.
+- **How a decision is made and recorded:** [`docs/decisions.md`](docs/decisions.md), the
+  tickets in [`tickets/slice1/`](tickets/slice1/README.md), the spec in
+  [`specs/slice1-genomics-qc.md`](specs/slice1-genomics-qc.md) and the
+  [glossary](knowledge/GLOSSARY.md).
+- **The code:** [`src/sciagent/`](src/sciagent/) (QC checks, eval scoring, provenance) and
+  [`tests/`](tests/) (known-answer and planted-error tests for every check).
+
 ---
 
 ## Why this project
@@ -37,14 +61,14 @@ This repository explores how to build AI systems for this kind of work so that t
 
 ![How the building blocks of an AI system fit together](docs/figures/ai-system-building-blocks-slide.png)
 
-| Layer | In this project |
-|---|---|
-| Model + context | An LLM, given project instructions (`CLAUDE.md`), the domain glossary and an analysis spec |
-| Instructions | `CLAUDE.md` (always loaded) and project skills (loaded when relevant) |
-| Tools | Validated Python/R functions and bioinformatics CLIs, exposed as an MCP server |
-| Orchestration | Fixed workflows by default; a single agent for investigating flagged results; subagents only where measured |
-| Quality | Unit tests, known-answer tests, an eval suite with planted errors, an independent review step |
-| Oversight | Human approval before any report or recommendation is final |
+| Layer | In this project | Built? |
+|---|---|---|
+| Model + context | An LLM, given project instructions (`CLAUDE.md`), the domain glossary and an analysis spec | Yes, for the coding agent that builds this repository |
+| Instructions | `CLAUDE.md` (always loaded) and project skills (loaded when relevant) | Yes (`.claude/skills/`) |
+| Tools | Validated Python/R functions and bioinformatics CLIs, exposed as an MCP server | Tools and CLI yes; MCP server planned |
+| Orchestration | Fixed workflows by default; a single agent for investigating flagged results; subagents only where measured | Fixed QC workflow yes; agent planned |
+| Quality | Unit tests, known-answer tests, an eval suite with planted errors, an independent review step | Yes, for the deterministic QC; an eval of an LLM reviewer is planned |
+| Oversight | Human approval before any report or recommendation is final | Yes (approval section in every report and eval summary) |
 
 A one-page reference of these concepts: [`docs/figures/ai-system-building-blocks.png`](docs/figures/ai-system-building-blocks.png).
 
@@ -81,7 +105,7 @@ Supports genetic management by preparing and checking inputs for established too
 - Literature and protocol retrieval with source traceability
 - Extracting the shared foundation (knowledge base, skills, tool wrappers, eval harness) into a reusable template
 
-## Repository structure (planned; grows with each slice)
+## Repository structure (grows with each slice)
 
 ```
 CLAUDE.md            How the AI coding agent works in this repo
@@ -96,8 +120,8 @@ docs/
 knowledge/
   GLOSSARY.md        Canonical biological and technical terminology
 specs/               Analysis specifications (one per analysis)
-skills/              Project skills (one folder per skill, each with a SKILL.md)
-src/                 Python package: tools, MCP server, agent workflow
+skills/              Project skills to share (the skills in use are in .claude/skills/)
+src/                 Python package: QC tools, eval, reviewer tools (MCP server and agent: planned)
 r/                   R scripts called by the Python tools
 tests/               Unit and known-answer tests
 evals/               Eval cases, planted-error datasets, results
@@ -129,6 +153,10 @@ datasets (3 sampling groups, 79 samples, 10,000 SNPs, mean depth 15).
 | Sample-sheet errors (5 types) | 1.00 (10/10 each) |
 | Paralog sites | 0.96 (1,913/2,000 sites) |
 | **Clean data: samples with a false-positive flag** | **3.8% (30 of 790)** |
+
+A re-run with the relative T11 rule as the default (ticket 26,
+[`config_20261125T115528`](evals/results/config_20261125T115528.md)) gives the same catch
+rates and 3.3% (26 of 790) clean samples flagged; it awaits the director's approval.
 
 What these results do not show: performance on real data, or on populations with weaker
 structure between groups than the simulation. A sensitivity analysis of the thresholds is in

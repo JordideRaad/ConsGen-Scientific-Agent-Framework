@@ -79,3 +79,4 @@ recorded here.
 | 2026-11-25 | Ticket 26, PCA in the eval: both swap cases (between groups, and within group as the control) run with the PCA on, and so do the clean datasets (a background rate of samples listed between groups); the list is a separate descriptive table, not a swap check | ticket 26 |
 | 2026-11-25 | A QC config without a T18 line keeps the absolute rule (T18 = 0), so an older config reproduces its results; the default config sets T18 = 3 | `config.py`; spec: thresholds; ticket 26 |
 | 2026-11-23 | PDF report with fpdf2, from the same content as the Markdown, on every QC run, off in the eval and sensitivity analysis | spec: Slice 1 extension; ticket 18 |
+| 2026-11-25 | Priorities to 30 November: an honest README with a reviewer guide, a read-only MCP server over the existing tools (new dependency `mcp` approved), a pilot eval of the AI reviewer on planted-error reports, a one-page explainer | conversation, 2026-11-25 |
