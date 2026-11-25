@@ -9,7 +9,7 @@ at every site (no linkage), so its expected kinship with each parent is 0.25.
 import json
 
 import numpy as np
-from conftest import QC_TEST_CONFIG, write_dataset
+from conftest import ABSOLUTE_RULE_CONFIG, QC_TEST_CONFIG, write_dataset
 
 from sciagent.qc import run_qc
 
@@ -159,7 +159,10 @@ def test_a_sample_with_strongly_negative_kinship_to_all_needs_review(tmp_path, p
         tmp_path, [("g", 21)], np.column_stack([counts(haps), counts(stranger)])
     )
 
-    result = run(tmp_path, vcf, sheet)
+    # Ticket 26: this tests the absolute rule (T11), no longer the default, so T18 = 0.
+    # Under the relative rule (k = 3) g20 (median -0.023) is flagged too: the group's
+    # scaled MAD is only 0.008.
+    result = run_qc(vcf, sheet, ABSOLUTE_RULE_CONFIG, tmp_path / "out")
 
     found = flags(result, "extreme kinship pattern")
     assert [f.sample_a for f in found] == ["g21"]
