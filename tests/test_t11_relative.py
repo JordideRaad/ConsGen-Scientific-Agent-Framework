@@ -38,7 +38,6 @@ def config_with(tmp_path, drop=(), **settings):
 # --- T18 in the config ------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_t18_defaults_to_the_relative_rule_at_k_3():
     # Ticket 26 (DECISION, director, 2026-11-25): the relative rule at k = 3 is the
     # default, in the QC config and in the eval's copy of it.
@@ -176,14 +175,15 @@ def test_the_report_names_the_rule_and_its_values(tmp_path, plink2):
     assert "relative rule" in choices and "T18" in choices and "k = 3" in choices
 
 
-def test_the_comparison_config_runs_the_relative_rule_at_k_2_3_and_4(monkeypatch):
+def test_the_comparison_config_runs_the_absolute_rule_and_k_2_and_4(monkeypatch):
+    # Ticket 26: the baseline is now k = 3, so the comparison varies 0 (absolute), 2, 4.
     from sciagent.sensitivity import load_sensitivity_config
 
     monkeypatch.chdir(REPO_ROOT)  # the config's paths are relative to the repository root
     config = load_sensitivity_config(Path("evals/t11_rule.toml"))
 
     variants = [(v["threshold"], v["value"]) for v in config["variants"]]
-    assert variants == [("extreme_kinship_relative_mads", k) for k in (2.0, 3.0, 4.0)]
+    assert variants == [("extreme_kinship_relative_mads", k) for k in (0.0, 2.0, 4.0)]
 
 
 def test_a_group_without_a_relative_limit_is_reported_not_assessed(tmp_path, plink2, monkeypatch):

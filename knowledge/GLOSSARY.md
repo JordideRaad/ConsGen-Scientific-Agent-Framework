@@ -110,10 +110,10 @@ Entry format:
 **Source:** DECISION (spec, G-Q9; director, 2026-11-20). Approved by the director, 2026-11-21.
 
 ### Extreme kinship pattern
-**Definition:** A sample whose median KING-robust kinship to the other samples of its own sampling group (declared replicates left out) is below the limit of the rule in use: T11 (absolute rule, the default), or with T18 > 0 its group's median of the per-sample medians minus T18 x scaled MAD (relative rule). A "needs review" flag: it can reflect contamination or a sample from another population, but also chance (about 5% of unrelated samples on simulated data at T11 = −0.05).
+**Definition:** A sample whose median KING-robust kinship to the other samples of its own sampling group (declared replicates left out) is below the limit of the rule in use: with T18 > 0 (the default, T18 = 3) its group's median of the per-sample medians minus T18 x scaled MAD (relative rule), or with T18 = 0 T11 (absolute rule). A "needs review" flag: it can reflect contamination or a sample from another population, but also chance (about 5% of unrelated samples on simulated data at T11 = −0.05).
 **Not to be confused with:** A heterozygosity outlier (based on F_HOM, one sample at a time).
-**Rules:** absolute (median below T11, the default) or, for measurement, relative (T18 = k > 0: below the group's median of the per-sample medians minus k x scaled MAD; ticket 24).
-**Source:** DECISION (director, 2026-11-21); relative rule DECISION (director, 2026-11-24). Approved by the director, 2026-11-21 and 2026-11-24.
+**Rules:** relative (T18 = k > 0: below the group's median of the per-sample medians minus k x scaled MAD; ticket 24; the default at k = 3 since ticket 26) or absolute (T18 = 0: median below T11). A config without T18 keeps the absolute rule.
+**Source:** DECISION (director, 2026-11-21); relative rule DECISION (director, 2026-11-24); relative rule as the default DECISION (director, 2026-11-25). Approved by the director, 2026-11-21 and 2026-11-24; the 2026-11-25 change is proposed, not yet approved.
 
 ### Sample swap
 **Definition:** Two samples whose DNA was exchanged (for example two tubes swapped in the lab): the VCF column labelled with one sample holds the other's genotypes, while the sample sheet still describes the labels. A swap is detectable only through a link to the DNA's true individual: a replicate of that individual, or a first- or second-degree relative in its true sampling group. A swap within a sampling group without such links is not detectable without a pedigree (Slice 2).

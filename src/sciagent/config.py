@@ -100,7 +100,8 @@ THRESHOLD_RANGES = {
 # PARAMETER (DECISION, director, 2026-11-22): a floor on the scaled MAD of the heterozygosity
 # outlier rule (T8); 0 = no floor, so a config without it behaves as before ticket 13.
 # PARAMETER (DECISION, director, 2026-11-24; ticket 24): T18, k of the relative rule for the
-# extreme kinship pattern; 0 = the absolute rule (T11), so a config without it is unchanged.
+# extreme kinship pattern; 0 = the absolute rule (T11), so a config without it is unchanged
+# (DECISION, director, 2026-11-25, ticket 26: also now that the default config sets T18 = 3).
 OPTIONAL_THRESHOLDS = {"het_outlier_min_scaled_mad": 0.0, "extreme_kinship_relative_mads": 0.0}
 
 

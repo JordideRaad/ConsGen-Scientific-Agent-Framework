@@ -766,11 +766,12 @@ def _kinship_rule_note(t: dict) -> str:
     k = t["extreme_kinship_relative_mads"]
     if k == 0:
         return (
-            "- The extreme kinship pattern uses the absolute rule (T11; T18 = 0). A relative "
-            "rule (T18 > 0) is available for comparison (ticket 24)."
+            "- The extreme kinship pattern uses the absolute rule (T11; T18 = 0), not the "
+            "default relative rule (T18 = 3; DECISION, director, 2026-11-25, ticket 26)."
         )
     return (
-        f"- PARAMETER (ticket 24; DECISION, director, 2026-11-24): the extreme kinship pattern "
+        f"- PARAMETER (tickets 24 and 26; DECISION, director, 2026-11-24 and 2026-11-25; "
+        "default k = 3): the extreme kinship pattern "
         f"uses the relative rule (T18: k = {k:g}; no published basis): a sample is flagged "
         "when its median kinship is below its group's median of the per-sample median "
         "kinships minus k x scaled MAD (no floor; at least T12 medians), instead of T11."

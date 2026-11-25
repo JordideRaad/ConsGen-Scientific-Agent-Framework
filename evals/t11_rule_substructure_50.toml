@@ -2,10 +2,11 @@
 # (group3 split 50 generations ago).
 # T11 rule comparison (ticket 24; DECISION, director, 2026-11-24: measure first, then decide).
 # Run with the sensitivity tool: sciagent sensitivity --config evals/t11_rule_substructure_50.toml
-# Baseline: the eval's QC config (evals/qc_eval.toml) with the absolute rule (T11 = -0.05,
-# T18 = 0). Each variant switches to the relative rule at one k (T18): a sample is flagged when
+# Baseline: the eval's QC config (evals/qc_eval.toml), since ticket 26 the relative rule at
+# k = 3 (T18 = 3; until ticket 26 it was the absolute rule, T18 = 0). A sample is flagged when
 # its median kinship is below its group's median of the per-sample medians minus k x scaled
-# MAD. The eval's datasets (10 seeds) are simulated once and reused for every variant.
+# MAD. The variants: the absolute rule (T18 = 0, T11 = -0.05), and k = 2 and 4. The eval's
+# datasets (10 seeds) are simulated once and reused for every variant.
 
 [sensitivity]
 eval_config = "evals/substructure_50.toml"
@@ -14,13 +15,13 @@ results_dir = "evals/results"
 
 [[variant]]
 threshold = "extreme_kinship_relative_mads"
-value = 2.0
-note = "relative rule, k = 2 (sensitivity)"
+value = 0.0
+note = "absolute rule (T11 = -0.05; the default until ticket 26)"
 
 [[variant]]
 threshold = "extreme_kinship_relative_mads"
-value = 3.0
-note = "relative rule, k = 3 (as T8 for F_HOM; the comparison the ticket asks for)"
+value = 2.0
+note = "relative rule, k = 2 (sensitivity)"
 
 [[variant]]
 threshold = "extreme_kinship_relative_mads"

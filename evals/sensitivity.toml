@@ -52,16 +52,8 @@ threshold = "het_outlier_mads"
 value = 6.0
 note = "T8 doubled"
 
-# T11, baseline -0.05
-[[variant]]
-threshold = "extreme_kinship_median"
-value = -0.025
-note = "T11 halved (closer to 0: more samples flagged)"
-
-[[variant]]
-threshold = "extreme_kinship_median"
-value = -0.10
-note = "T11 doubled (fewer samples flagged)"
+# T11 is not varied: with the relative rule (T18 > 0, the default) it is not applied; T18
+# is varied instead (DECISION, director, 2026-11-25, ticket 26).
 
 # T8 floor on the scaled MAD, baseline 0 = no floor (DECISION, director, 2026-11-22)
 [[variant]]
@@ -74,8 +66,8 @@ threshold = "het_outlier_min_scaled_mad"
 value = 0.020
 note = "T8 floor 0.020"
 
-# T18, baseline 0 = the absolute T11 rule (ticket 24; DECISION, director, 2026-11-24).
-# The comparison itself (k = 2, 3, 4) runs from evals/t11_rule.toml.
+# T18, baseline k = 3 (the relative T11 rule; DECISION, director, 2026-11-25, ticket 26).
+# The comparison with the absolute rule (T18 = 0) runs from evals/t11_rule.toml.
 [[variant]]
 threshold = "extreme_kinship_relative_mads"
 value = 2.0
