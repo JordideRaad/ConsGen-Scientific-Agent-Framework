@@ -1,0 +1,45 @@
+# 26: The relative T11 rule as the default, with group spread in the report
+
+**What to build:** the director's choice after the measurements of tickets 24 and 25
+(DECISION, director, 2026-11-25): the extreme kinship pattern uses the relative rule at
+k = 3 (T18 = 3) by default. The report adds per sampling group a descriptive line, so that a
+group with substructure stays visible and the absolute rule's signal does not disappear. The
+claim that the PCA's "samples between groups" list covers the swaps the relative rule misses
+is measured instead of assumed.
+
+**Why (from the results notes in `evals/results/README.md`):** on 790 clean samples the
+relative rule at k = 3 gave 16 to 24 extreme-kinship flags in all three designs (no, weak and
+strong substructure), the absolute rule 20 to 252 (240 of them in one substructured group).
+Without substructure k = 3 catches every swap between groups, as the absolute rule does; with
+strong substructure it misses about half of the unlinked swaps into the substructured group.
+
+**Blocked by:** 25
+
+**Status:** ready-for-agent
+
+- [ ] T18 = 3 in `config/qc_default.toml` and `evals/qc_eval.toml`; T11 stays in the config
+  (used by the descriptive count) and the spec, glossary ("Extreme kinship pattern") and
+  `docs/decisions.md` say the relative rule is the default
+- [ ] Report, section 7: per sampling group, descriptive and without a threshold: the number
+  of median kinships, their centre (median) and scaled MAD, and the number of samples whose
+  median is below T11 (-0.05). Groups that are too small or have no spread say so
+- [ ] Known-answer test: on the shifted group of ticket 24 (two subpopulations) the report
+  shows the group's centre and scaled MAD and that all 21 samples are below -0.05, while only
+  the outlier is flagged; planted-error test: a substructured group shows a wider scaled MAD
+  than an undivided one
+- [ ] The existing tests that assume the absolute rule by default are updated, each with a
+  comment; tests of the absolute rule keep it by setting T18 = 0
+- [ ] PCA measurement: the swap cases of `evals/substructure_150.toml` and `evals/config.toml`
+  run with the PCA on, and the report says for each swapped sample whether the PCA lists it
+  between groups (see question 1)
+- [ ] The main eval is re-run with the new default (new baseline; the earlier run stays for
+  history) and a results note says what changed
+- [ ] A short results note with the numbers traced to the result files
+
+**Open for the director (before building):**
+1. How is the PCA's "samples between groups" list scored in the eval? Proposed: a separate,
+   descriptive row ("swapped samples listed between groups by the PCA"), not added to the
+   swap checks, because the list is not a flag (DECISION, 2026-11-24: descriptive only).
+2. The sensitivity analysis varies T11 (-0.025, -0.1), which does nothing once T18 > 0.
+   Proposed: replace those two variants by T18 = 2 and 4 (already in `evals/sensitivity.toml`)
+   and leave the full sensitivity run for later.
