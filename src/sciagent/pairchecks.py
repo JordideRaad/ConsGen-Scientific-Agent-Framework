@@ -102,6 +102,8 @@ class PairChecksResult:
     kinship_pattern_too_few_medians: with the relative rule, groups with fewer than T12
         site-statistic samples that have a median kinship, not assessed for check d.
     not_in_a_group: samples without a sampling group, not assessed for checks c and d.
+    group_spread: per sampling group of at least T12 individuals, the spread of its
+        median kinships (descriptive, whichever rule is used; ticket 26).
     """
 
     pairs: list[PairRow]
@@ -116,6 +118,7 @@ class PairChecksResult:
     kinship_pattern_no_spread: list[str] = field(default_factory=list)
     kinship_pattern_too_few_medians: list[str] = field(default_factory=list)
     not_in_a_group: list[str] = field(default_factory=list)
+    group_spread: dict[str, "GroupSpread"] = field(default_factory=dict)
 
 
 def degree_of(kinship: float, t: dict[str, float | int]) -> str:
@@ -300,6 +303,43 @@ class GroupLimit(NamedTuple):
 
     limit: float
     text: str
+
+
+class GroupSpread(NamedTuple):
+    """The median kinships of one sampling group, described without a threshold
+    (ticket 26). A low centre, with many samples below T11, can point to substructure within
+    the group (two subpopulations under one label: the Wahlund effect); the spread tends to be
+    wider too, but less reliably (1.2 to 3.5 times in the ticket 26 test design)."""
+
+    n_medians: int  # site-statistic samples with a median kinship
+    centre: float | None  # their median; None without medians
+    scaled_mad: float | None  # their scaled MAD (0 = no spread); None without medians
+    n_below_t11: int  # samples of the group (all, not only site-statistic) below T11
+    n_samples: int  # samples of the group with a median kinship
+
+
+def group_spread(
+    medians: dict[str, float],
+    group: dict[str, str],
+    reference: set[str],
+    groups: set[str],
+    t11: float,
+) -> dict[str, GroupSpread]:
+    """Per sampling group, the spread of the per-sample median kinships (ticket 26).
+
+    DECISION (director, 2026-11-25): the number of medians, the centre and the scaled MAD
+    use the site-statistic samples (`reference`), as the relative limit does, so they match
+    the T18 limit in a flag; the number below T11 counts every sample of the group with a
+    median, which is what the absolute rule would flag."""
+    spread = {}
+    for g in sorted(groups):
+        in_group = {s: m for s, m in medians.items() if group[s] == g and math.isfinite(m)}
+        values = np.array([m for s, m in in_group.items() if s in reference])
+        centre = float(np.median(values)) if len(values) else None
+        mad = scaled_mad(values, centre) if centre is not None else None
+        below = sum(m < t11 for m in in_group.values())
+        spread[g] = GroupSpread(len(values), centre, mad, below, len(in_group))
+    return spread
 
 
 def relative_limit(medians: list[float], k: float) -> RelativeLimit | None:
@@ -497,6 +537,10 @@ def run_pair_checks(
         pairs, samples, group, individual, site_stat_samples, t, sample_stats
     )
     flags += pattern_flags
+    assessed_groups = {group[s] for s in samples if group[s]} - set(too_small)
+    spread = group_spread(
+        medians, group, set(site_stat_samples), assessed_groups, t["extreme_kinship_median"]
+    )
 
     def order(name: str) -> int:
         return position.get(name, -1)
@@ -515,4 +559,5 @@ def run_pair_checks(
         kinship_pattern_no_spread=no_spread,
         kinship_pattern_too_few_medians=too_few,
         not_in_a_group=[s for s in samples if not group[s]],
+        group_spread=spread,
     )

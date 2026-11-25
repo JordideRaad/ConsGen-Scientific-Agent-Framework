@@ -729,6 +729,7 @@ def _relatedness(r: ReportInputs) -> list[str]:
             + ", ".join(_cell(g) for g in p.kinship_pattern_too_few_medians)
             + ".",
         ]
+    lines += _group_spread(p, r.thresholds)
     replicates = [x for x in p.pairs if x.declared_replicates]
     if replicates:
         lines += [
@@ -754,6 +755,39 @@ def _relatedness(r: ReportInputs) -> list[str]:
             f"![{p.figure.stem}]({p.figure.name})",
         ]
     return lines + [""] + _negative_kinship(r)
+
+
+def _group_spread(p: PairChecksResult, t: dict) -> list[str]:
+    """Section 7: per sampling group, the spread of its median kinships (ticket 26;
+    descriptive, no threshold), and the groups too small to describe."""
+    groups = sorted(set(p.group_spread) | set(p.kinship_pattern_too_small))
+    if not groups:
+        return []
+    t11 = t["extreme_kinship_median"]
+    lines = [
+        "",
+        "Median kinship within each sampling group (descriptive, no threshold; ticket 26). "
+        "Medians, centre (their median) and scaled MAD use the site-statistic samples, "
+        "as the relative rule (T18) does; 'Below T11' counts every sample of the group "
+        f"whose median kinship is below T11 = {t11:g}, which is what the absolute rule would "
+        "flag. A low centre, with many samples below T11, can point to substructure within "
+        "the group (two subpopulations under one label: the Wahlund effect); the spread then "
+        "tends to be wider too, but less reliably (ticket 26 tests).",
+        "",
+        "| Sampling group | Medians | Centre | Scaled MAD | Below T11 |",
+        "|---|---|---|---|---|",
+    ]
+    for g in groups:
+        s = p.group_spread.get(g)
+        if s is None:
+            lines.append(f"| {_cell(g)} | - | - | - | not assessed (fewer than T12 individuals) |")
+            continue
+        mad = "0 (no spread)" if s.scaled_mad == 0 else _number(s.scaled_mad)
+        lines.append(
+            f"| {_cell(g)} | {s.n_medians} | {_number(s.centre)} | {mad} | "
+            f"{s.n_below_t11} of {s.n_samples} |"
+        )
+    return lines
 
 
 def _t11_use(t: dict) -> str:

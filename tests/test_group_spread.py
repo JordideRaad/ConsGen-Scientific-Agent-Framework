@@ -10,7 +10,6 @@ substructure stays visible now that the relative rule (T18 = 3) is the default.
 import re
 
 import numpy as np
-import pytest
 from conftest import ABSOLUTE_RULE_CONFIG, QC_TEST_CONFIG, write_dataset
 from test_t11_relative import flagged, shifted_group
 
@@ -30,7 +29,6 @@ def spread_row(section, group):
     return [cell.strip() for cell in rows[0].strip("|").split("|")]
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_a_shifted_group_shows_its_centre_spread_and_all_samples_below_t11(tmp_path, plink2):
     # Known answer: the shifted group of ticket 24 (two subpopulations, Wahlund effect: every
     # median between -0.065 and -0.129, and g21 from a third population at about -0.33).
@@ -49,7 +47,6 @@ def test_a_shifted_group_shows_its_centre_spread_and_all_samples_below_t11(tmp_p
     assert spread_row(section_7(result), "g") == ["g", "21", centre, mad, "21 of 21"]
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_the_group_spread_is_shown_under_the_absolute_rule_too(tmp_path, plink2):
     vcf, sheet = shifted_group(tmp_path)
 
@@ -77,7 +74,6 @@ def two_groups_and_a_small_one(tmp_path):
     return write_dataset(tmp_path, [("s", 20), ("u", 20), ("t", 4)], genotypes, chroms=chroms)
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_a_substructured_group_shows_a_wider_spread_than_an_undivided_one(tmp_path, plink2):
     # Planted error: group s is two subpopulations under one label; u is one population.
     vcf, sheet = two_groups_and_a_small_one(tmp_path)
@@ -85,8 +81,13 @@ def test_a_substructured_group_shows_a_wider_spread_than_an_undivided_one(tmp_pa
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False, pdf=False)
 
     spread = result.pair_checks.group_spread
-    assert spread["s"].scaled_mad > 2 * spread["u"].scaled_mad
-    assert spread["s"].centre < spread["u"].centre
+    # Over seeds 20 to 29 of this design the ratio of the scaled MADs was 1.18 to 3.51 (always
+    # wider), while the centre (-0.077 to -0.099 against -0.012 to 0.002) and the number below
+    # T11 (18 to 20 of 20 against 0 to 1) separate the groups clearly: the spread is the weaker
+    # signal, so only "wider" is asserted, with no factor.
+    assert spread["s"].scaled_mad > spread["u"].scaled_mad
+    assert spread["s"].centre < -0.05 < spread["u"].centre
+    assert spread["s"].n_below_t11 >= 15 and spread["u"].n_below_t11 <= 1
     section = section_7(result)
     assert spread_row(section, "s")[1] == "20" and spread_row(section, "u")[1] == "20"
     # The group below T12 says so, rather than disappearing from the table.
@@ -94,7 +95,6 @@ def test_a_substructured_group_shows_a_wider_spread_than_an_undivided_one(tmp_pa
     assert "fewer than T12" in spread_row(section, "t")[-1]
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_a_group_without_spread_says_so(tmp_path, plink2):
     # Planted error: five identical samples (kinship 0.5 to each other), so every median is the
     # same and the scaled MAD is 0; the line must say "no spread", not show a spread of 0.
