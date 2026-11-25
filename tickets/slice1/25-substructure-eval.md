@@ -9,7 +9,7 @@ before choosing the T11 rule).
 
 **Blocked by:** 24
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-25)
 
 Decided by the director (2026-11-25):
 - A separate simulation config, so that the current eval and sensitivity baselines stay

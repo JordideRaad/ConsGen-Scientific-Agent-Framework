@@ -15,7 +15,7 @@ strong substructure it misses about half of the unlinked swaps into the substruc
 
 **Blocked by:** 25
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-25)
 
 - [x] T18 = 3 in `config/qc_default.toml` and `evals/qc_eval.toml`; T11 stays in the config
   (used by the descriptive count) and the spec, glossary ("Extreme kinship pattern") and
