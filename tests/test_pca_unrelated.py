@@ -12,7 +12,6 @@ pure function) and run_qc (result.pca.unrelated and the report).
 import json
 
 import numpy as np
-import pytest
 from conftest import QC_TEST_CONFIG, write_dataset
 from test_pair_checks import child, counts, founders
 
@@ -373,7 +372,6 @@ def test_the_report_names_the_family_behind_a_pc_and_the_limits_of_the_method(tm
     assert "lowest missingness (T6" in section
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_only_samples_with_a_group_centre_count_as_compared():
     # Planted error (bug review): a sample without a group, or whose group has no unrelated
     # sample (only projected relatives), is not compared by the between-groups list, so it

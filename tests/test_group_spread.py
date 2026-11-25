@@ -10,7 +10,6 @@ substructure stays visible now that the relative rule (T18 = 3) is the default.
 import re
 
 import numpy as np
-import pytest
 from conftest import ABSOLUTE_RULE_CONFIG, QC_TEST_CONFIG, write_dataset
 from test_t11_relative import flagged, shifted_group
 
@@ -82,10 +81,9 @@ def test_a_substructured_group_shows_a_wider_spread_than_an_undivided_one(tmp_pa
     result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False, pdf=False)
 
     spread = result.pair_checks.group_spread
-    # Over seeds 20 to 29 of this design the ratio of the scaled MADs was 1.18 to 3.51 (always
-    # wider), while the centre (-0.077 to -0.099 against -0.012 to 0.002) and the number below
-    # T11 (18 to 20 of 20 against 0 to 1) separate the groups clearly: the spread is the weaker
-    # signal, so only "wider" is asserted, with no factor.
+    # Over seeds 20 to 29 of this design (evals/results/group_spread_seeds.md) the spread was
+    # always wider but by varying factors, while the centre and the number below T11 separate
+    # the groups clearly: the spread is the weaker signal, so only "wider" is asserted.
     assert spread["s"].scaled_mad > spread["u"].scaled_mad
     assert spread["s"].centre < -0.05 < spread["u"].centre
     assert spread["s"].n_below_t11 >= 15 and spread["u"].n_below_t11 <= 1
@@ -109,7 +107,6 @@ def test_a_group_without_spread_says_so(tmp_path, plink2):
     assert "no spread" in spread_row(section_7(result), "d")[3]
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_a_group_with_fewer_than_t12_medians_says_so_in_the_spread_table(tmp_path, plink2):
     # Planted error (bug review): with T17 = 3000 no pair of the 2000-site group is assessed,
     # so the group has no median kinship; its row must give the reason, not '0' and dashes.

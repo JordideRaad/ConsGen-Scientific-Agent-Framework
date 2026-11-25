@@ -331,7 +331,8 @@ sections: 1 Summary; 2 Inputs and provenance; 3 Sample-sheet validation; 4 Varia
 (chromosome selection, then sites removed per filter, in order); 5 Sample flags (with the
 possible causes of a heterozygosity flag, per direction, when there is one; ticket 19);
 6 Population structure (PCA; ticket 17, moved before relatedness in ticket 19); 7
-Relatedness (flagged pairs, listed pairs; why KING-robust can be strongly negative, pairs
+Relatedness (flagged pairs, listed pairs; per sampling group the median kinships' count,
+centre, scaled MAD and number below T11, ticket 26; why KING-robust can be strongly negative, pairs
 that could not be estimated, and the 10 most negative pairs with the less heterozygous
 sample's H_O, F_HOM, missingness and mean depth; ticket 19); 8 Analytical choices with
 labels; 9 Limitations; 10 Needs director approval, on a page of its own in the PDF. With

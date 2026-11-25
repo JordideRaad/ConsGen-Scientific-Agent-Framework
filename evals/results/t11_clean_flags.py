@@ -20,8 +20,15 @@ def group_of(sample: str) -> str:
 
 def main(path: Path) -> None:
     result = json.loads(path.read_text(encoding="utf-8"))
-    runs = [("absolute (T11 = -0.05)", result["baseline"])]
-    runs += [(f"relative, k = {v['value']:g}", v) for v in result["variants"]]
+
+    # Until ticket 26 the baseline was the absolute rule; since then it is k = 3 and the
+    # absolute rule is the variant T18 = 0. The result file does not record the baseline's
+    # rule, so the baseline is named as such (see the run's eval config and commit).
+    def rule(k: float) -> str:
+        return "absolute (T11)" if k == 0 else f"relative, k = {k:g}"
+
+    runs = [("baseline (the eval's QC config at run time)", result["baseline"])]
+    runs += [(rule(v["value"]), v) for v in result["variants"]]
     print(f"Source: `{path.as_posix()}` (git commit {result['provenance']['git']['commit'][:7]})")
     print()
     print(

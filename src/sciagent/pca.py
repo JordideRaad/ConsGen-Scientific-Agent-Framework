@@ -432,6 +432,17 @@ def _align_signs(result: PcaResult, reference: PcaResult) -> None:
             result.coordinates[:, k] *= -1
 
 
+def between_groups_compared(result: PcaResult, groups: dict[str, str]) -> list[str]:
+    """The samples the between-groups list compares (ticket 26 bug review): every sample of
+    the PCA, also a projected one, whose own sampling group has an unrelated sample (so a
+    centre). A sample without a group, or whose group has only projected relatives, is not
+    compared. In the order of `result.samples`; empty when the PCA was not assessed."""
+    if result.status != "assessed" or result.coordinates.shape[1] < 2:
+        return []
+    with_centre = {groups[s] for s in result.samples[: result.n_individuals] if groups.get(s)}
+    return [s for s in result.samples if groups.get(s, "") in with_centre]
+
+
 def between_groups(
     result: PcaResult, groups: dict[str, str], order: list[str]
 ) -> list[BetweenGroups]:
@@ -444,7 +455,8 @@ def between_groups(
     projected one, is compared; a sample without a group, or whose group has no unrelated
     sample, is not. Returned in `order` (VCF order).
     """
-    if result.status != "assessed" or result.coordinates.shape[1] < 2:
+    compared = set(between_groups_compared(result, groups))
+    if not compared:
         return []
     scaled = result.coordinates[:, :2] * np.sqrt(np.array(result.eigenvalues[:2]))
     points: dict[str, list[np.ndarray]] = {}
@@ -454,9 +466,9 @@ def between_groups(
     centres = {g: np.mean(rows, axis=0) for g, rows in points.items()}
     listed = []
     for k, s in enumerate(result.samples):
-        own = groups.get(s, "")
-        if own not in centres:
+        if s not in compared:
             continue
+        own = groups[s]
         distance = {g: float(np.linalg.norm(scaled[k] - c)) for g, c in centres.items()}
         nearest = min(distance, key=distance.get)
         if nearest != own and distance[nearest] < distance[own]:

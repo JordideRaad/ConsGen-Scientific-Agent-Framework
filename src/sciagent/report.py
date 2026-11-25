@@ -772,7 +772,8 @@ def _group_spread(p: PairChecksResult, t: dict) -> list[str]:
         f"whose median kinship is below T11 = {t11:g}, which is what the absolute rule would "
         "flag. A low centre, with many samples below T11, can point to substructure within "
         "the group (two subpopulations under one label: the Wahlund effect); the spread then "
-        "tends to be wider too, but less reliably (ticket 26 tests).",
+        "tends to be wider too, but less reliably. Groups with fewer than T12 median kinships "
+        "get no scaled MAD.",
         "",
         "| Sampling group | Medians | Centre | Scaled MAD | Below T11 |",
         "|---|---|---|---|---|",
@@ -782,7 +783,14 @@ def _group_spread(p: PairChecksResult, t: dict) -> list[str]:
         if s is None:
             lines.append(f"| {_cell(g)} | - | - | - | not assessed (fewer than T12 individuals) |")
             continue
-        mad = "0 (no spread)" if s.scaled_mad == 0 else _number(s.scaled_mad)
+        # DECISION (director, 2026-11-24): the relative limit needs at least T12 medians; the
+        # spread uses the same minimum (ticket 26 bug review).
+        if s.n_medians < t["min_group_size"]:
+            mad = "- (fewer than T12 median kinships)"
+        elif s.scaled_mad == 0:
+            mad = "0 (no spread)"
+        else:
+            mad = _number(s.scaled_mad)
         lines.append(
             f"| {_cell(g)} | {s.n_medians} | {_number(s.centre)} | {mad} | "
             f"{s.n_below_t11} of {s.n_samples} |"

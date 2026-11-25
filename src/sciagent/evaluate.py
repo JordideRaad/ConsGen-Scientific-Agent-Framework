@@ -26,6 +26,7 @@ from pathlib import Path
 from sciagent.config import load_config
 from sciagent.errors import QcInputError
 from sciagent.guards import too_few_sites
+from sciagent.pca import between_groups_compared
 from sciagent.plantederrors import PLANTED_TYPES
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import git_state, now, sha256
@@ -97,6 +98,8 @@ class PcaListingRow:
         above T6, or the PCA was not assessed).
     missed_by_swap_checks: swapped samples no swap check caught (None for the clean row);
     missed_and_listed: of those, the ones the PCA lists between groups.
+    swap_checks_not_assessed: swapped samples in datasets where the sample and pair checks
+        could not run (T13), as 'not assessed' in the catch-rate rows: not counted as missed.
     """
 
     name: str
@@ -106,6 +109,7 @@ class PcaListingRow:
     not_in_pca: int = 0
     missed_by_swap_checks: int | None = 0
     missed_and_listed: int | None = 0
+    swap_checks_not_assessed: int | None = 0
 
 
 @dataclass
@@ -323,8 +327,8 @@ def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path, pca: bool = Fa
 
 def _pca_outcome(result) -> dict:
     """The PCA on unrelated individuals in compact form: its status, the samples it
-    compared (its own and the projected relatives) and those it lists between groups. A
-    PCA that was not assessed compares nothing."""
+    compared (its own samples and projected relatives whose group has a centre) and those
+    it lists between groups. A PCA that was not assessed compares nothing."""
     unrelated = result.unrelated if result is not None else None
     if result is None or result.status != "assessed" or unrelated is None:
         status = result.status if result is not None else "not run"
@@ -333,7 +337,7 @@ def _pca_outcome(result) -> dict:
         return {"status": unrelated.status, "compared": [], "listed": []}
     return {
         "status": "assessed",
-        "compared": list(unrelated.samples),
+        "compared": between_groups_compared(unrelated, result.groups),
         "listed": [b.sample for b in unrelated.between_groups],
     }
 
@@ -575,17 +579,19 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
     return rows, clean
 
 
-SWAP_TYPES = {"swap between groups": "", "swap within group": CONTROL_SUFFIX}
+SWAP_TYPES = ("swap between groups", "swap within group")
 CLEAN_ROW = "clean datasets"
 
 
-def pca_listing(outcomes: list[dict]) -> list[PcaListingRow]:
+def pca_listing(outcomes: list[dict], cases: list[dict]) -> list[PcaListingRow]:
     """Per swapped sample, whether the PCA on unrelated individuals lists it between
     groups, and beside it whether a swap check caught it; and for the clean datasets the
-    share of all samples listed (the background rate). Rows as the catch-rate rows, split
-    by link; only datasets that ran the PCA count (ticket 26; DECISION, director,
-    2026-11-25: descriptive, not a swap check)."""
-    rows: dict[str, PcaListingRow] = {}
+    share of all samples listed (the background rate). Rows as the catch-rate rows (the same
+    swap scorers, keyed by case and sub-row, in config order), with the clean row last; only
+    datasets that ran the PCA count (ticket 26; DECISION, director, 2026-11-25: descriptive,
+    not a swap check)."""
+    clean_key = (None, "")  # apart from every case, whatever its name
+    rows: dict[tuple[str | None, str], PcaListingRow] = {}
     for outcome in sorted(outcomes, key=lambda o: (o["case"] or "", o["seed"])):
         pca = outcome.get("pca")
         if pca is None:
@@ -593,8 +599,13 @@ def pca_listing(outcomes: list[dict]) -> list[PcaListingRow]:
         compared, listed = set(pca["compared"]), set(pca["listed"])
         if outcome["case"] is None:
             row = rows.setdefault(
-                CLEAN_ROW,
-                PcaListingRow(CLEAN_ROW, missed_by_swap_checks=None, missed_and_listed=None),
+                clean_key,
+                PcaListingRow(
+                    CLEAN_ROW,
+                    missed_by_swap_checks=None,
+                    missed_and_listed=None,
+                    swap_checks_not_assessed=None,
+                ),
             )
             row.samples += outcome["samples"]
             row.listed += len(listed & compared)
@@ -604,10 +615,10 @@ def pca_listing(outcomes: list[dict]) -> list[PcaListingRow]:
         for error in outcome["planted"]:
             if error["type"] not in SWAP_TYPES:
                 continue
-            prefix = SWAP_TYPES[error["type"]] or " ("
-            for s in error["samples"]:
-                name = f"{outcome['case']}{prefix}{_link(error, s)})"
-                row = rows.setdefault(name, PcaListingRow(name))
+            # The swap scorers give one (sub-row, verdict, [sample]) per swapped sample.
+            for suffix, verdict, (s,) in SCORERS[error["type"]](error, outcome["flags"]):
+                key = (outcome["case"], suffix)
+                row = rows.setdefault(key, PcaListingRow(outcome["case"] + suffix))
                 row.samples += 1
                 if s not in compared:
                     row.not_in_pca += 1
@@ -615,10 +626,19 @@ def pca_listing(outcomes: list[dict]) -> list[PcaListingRow]:
                     row.listed += 1
                 else:
                     row.not_listed += 1
-                if _verdict(_flags_on(outcome["flags"], {s}), SWAP_CHECKS) != "caught":
+                if not outcome["checks_assessed"]:
+                    row.swap_checks_not_assessed += 1
+                elif verdict != "caught":
                     row.missed_by_swap_checks += 1
-                    row.missed_and_listed += s in listed and s in compared
-    return [rows[name] for name in sorted(rows, key=lambda n: (n == CLEAN_ROW, n))]
+                    if s in compared and s in listed:
+                        row.missed_and_listed += 1
+    order = {c["name"]: i for i, c in enumerate(cases)}
+
+    def position(key: tuple[str | None, str]) -> tuple[bool, int, str]:
+        case, suffix = key
+        return (case is None, order.get(case, len(order)), suffix)
+
+    return [rows[key] for key in sorted(rows, key=position)]
 
 
 def _pca_listing_md(rows: list[PcaListingRow]) -> list[str]:
@@ -634,18 +654,21 @@ def _pca_listing_md(rows: list[PcaListingRow]) -> list[str]:
         "check caught it. The list is descriptive (DECISION, director, 2026-11-24 and "
         "2026-11-25): it changes no catch rate above. The clean row is the background rate: "
         "every sample of the clean datasets. 'Not in the PCA': left out (a replicate, a "
-        "sample above T6) or the PCA was not assessed.",
+        "sample above T6) or the PCA was not assessed. 'Swap checks not assessed': the "
+        "sample and pair checks could not run (T13), as in the catch-rate rows; not counted "
+        "as missed.",
         "",
         "| Row | Samples | Listed between groups | Not listed | Not in the PCA | "
-        "Missed by the swap checks | Of those, listed |",
-        "|---|---|---|---|---|---|---|",
+        "Missed by the swap checks | Of those, listed | Swap checks not assessed |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         missed = "-" if r.missed_by_swap_checks is None else r.missed_by_swap_checks
         both = "-" if r.missed_and_listed is None else r.missed_and_listed
+        unassessed = "-" if r.swap_checks_not_assessed is None else r.swap_checks_not_assessed
         lines.append(
             f"| {r.name} | {r.samples} | {r.listed} | {r.not_listed} | {r.not_in_pca} | "
-            f"{missed} | {both} |"
+            f"{missed} | {both} | {unassessed} |"
         )
     return lines
 
@@ -815,7 +838,7 @@ def run_eval(eval_config: Path) -> EvalResult:
         outcomes = [_run_dataset(task) for task in tasks]
 
     cases, clean = score_outcomes(outcomes, config["cases"])
-    listing = pca_listing(outcomes)
+    listing = pca_listing(outcomes, config["cases"])
     provenance = {
         "seeds": config["seeds"],
         "configs": {

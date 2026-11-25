@@ -309,7 +309,7 @@ class GroupSpread(NamedTuple):
     """The median kinships of one sampling group, described without a threshold
     (ticket 26). A low centre, with many samples below T11, can point to substructure within
     the group (two subpopulations under one label: the Wahlund effect); the spread tends to be
-    wider too, but less reliably (1.2 to 3.5 times in the ticket 26 test design)."""
+    wider too, but less reliably (evals/results/group_spread_seeds.md)."""
 
     n_medians: int  # site-statistic samples with a median kinship
     centre: float | None  # their median; None without medians

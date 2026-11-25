@@ -63,7 +63,6 @@ def flag(check, *samples):
     return {"source": "pair", "kind": "needs review", "check": check, "samples": list(samples)}
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_checks():
     # Known answer, hand-made outcomes. Seed 1: a (linked) caught by a swap check and listed;
     # b (unlinked) missed by the swap checks but listed. Seed 2: c (unlinked) missed and not
@@ -135,7 +134,6 @@ def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_check
     assert (clean.samples, clean.listed, clean.not_listed, clean.not_in_pca) == (40, 2, 36, 2)
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_a_pca_that_was_not_assessed_puts_its_samples_not_in_the_pca():
     # Planted error: a PCA that could not run must not count its swapped samples as "not
     # listed" (that would read as the PCA having looked and found nothing).
@@ -160,7 +158,6 @@ def test_a_pca_that_was_not_assessed_puts_its_samples_not_in_the_pca():
     assert all(r.not_in_pca == 1 and r.listed == r.not_listed == 0 for r in rows.values())
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_swaps_whose_checks_could_not_run_are_not_counted_as_missed():
     # Planted error (bug review): with too few retained sites (T13) the swap checks never ran;
     # the catch-rate table scores these swaps 'not assessed', so the PCA table must too.
@@ -175,7 +172,6 @@ def test_swaps_whose_checks_could_not_run_are_not_counted_as_missed():
     assert (row.listed, row.not_listed) == (1, 1)  # the PCA itself did run
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26 review: not built yet")
 def test_the_listing_follows_the_config_order_and_keeps_the_clean_row_apart():
     # Planted error (bug review): a case named like the clean row merged into it (and crashed);
     # rows were sorted by name, not in the config's case order as the catch-rate rows are.
