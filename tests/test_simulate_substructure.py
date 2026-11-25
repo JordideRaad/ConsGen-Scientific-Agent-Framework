@@ -137,7 +137,8 @@ def test_the_substructure_configs_load(split, monkeypatch):
     cases = [c["name"] for c in load_eval_config(Path(f"evals/substructure_{split}.toml"))["cases"]]
     assert cases == ["swap between groups", "swap within group"]
     comparison = load_sensitivity_config(Path(f"evals/t11_rule_substructure_{split}.toml"))
-    assert [v["value"] for v in comparison["variants"]] == [2.0, 3.0, 4.0]
+    # Ticket 26: the baseline is now k = 3, so the comparison varies 0 (absolute), 2, 4.
+    assert [v["value"] for v in comparison["variants"]] == [0.0, 2.0, 4.0]
 
 
 # --- Review findings (ticket 25) --------------------------------------------------------

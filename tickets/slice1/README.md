@@ -30,6 +30,7 @@ director on 2026-11-20. Numbered in dependency order (blockers first).
 | 23 | PCA with relatives kept and on unrelated individuals, side by side (added 2026-11-24) | 20 |
 | 24 | T11 rule comparison: absolute or relative (added 2026-11-24) | 20 |
 | 25 | Measure the T11 rules on a sampling group with substructure (added 2026-11-25) | 24 |
+| 26 | The relative T11 rule as the default, with group spread in the report (added 2026-11-25) | 25 |
 
 Two tracks: QC (01 → 02, 03 → 04 → 05, 06) and simulation (07 → 08 → 09, 10). They join
 at 11.

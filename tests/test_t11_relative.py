@@ -38,12 +38,17 @@ def config_with(tmp_path, drop=(), **settings):
 # --- T18 in the config ------------------------------------------------------------------
 
 
-def test_t18_defaults_to_the_absolute_rule():
-    assert load_config(DEFAULT_QC_CONFIG)["extreme_kinship_relative_mads"] == 0
+def test_t18_defaults_to_the_relative_rule_at_k_3():
+    # Ticket 26 (DECISION, director, 2026-11-25): the relative rule at k = 3 is the
+    # default, in the QC config and in the eval's copy of it.
+    assert load_config(DEFAULT_QC_CONFIG)["extreme_kinship_relative_mads"] == 3
+    assert load_config(REPO_ROOT / "evals" / "qc_eval.toml")["extreme_kinship_relative_mads"] == 3
     assert THRESHOLD_LABELS["extreme_kinship_relative_mads"] == "T18"
 
 
 def test_a_config_without_t18_keeps_the_absolute_rule(tmp_path):
+    # DECISION (director, 2026-11-25, ticket 26): a config without the T18 line keeps
+    # the absolute rule, so an older config reproduces its results.
     path = config_with(tmp_path, drop=("extreme_kinship_relative_mads",))
     assert "extreme_kinship_relative_mads" not in path.read_text(encoding="utf-8")
 
@@ -117,7 +122,15 @@ def test_a_shifted_group_the_absolute_rule_flags_all_the_relative_rule_only_the_
     # Known answer (ticket 24): the group's median kinship is shifted down as a whole.
     vcf, sheet = shifted_group(tmp_path)
 
-    absolute = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "absolute", pca=False, pdf=False)
+    # Ticket 26: the default is now the relative rule, so the absolute rule is set.
+    absolute = run_qc(
+        vcf,
+        sheet,
+        config_with(tmp_path, extreme_kinship_relative_mads=0),
+        tmp_path / "absolute",
+        pca=False,
+        pdf=False,
+    )
     relative = run_qc(
         vcf,
         sheet,
@@ -140,7 +153,8 @@ def test_the_report_names_the_rule_and_its_values(tmp_path, plink2):
     absolute = run_qc(
         vcf,
         sheet,
-        config_with(tmp_path, extreme_kinship_median=-0.06),
+        # Ticket 26: the default is now the relative rule, so the absolute rule is set.
+        config_with(tmp_path, extreme_kinship_median=-0.06, extreme_kinship_relative_mads=0),
         tmp_path / "absolute",
         pca=False,
         pdf=False,
@@ -161,14 +175,15 @@ def test_the_report_names_the_rule_and_its_values(tmp_path, plink2):
     assert "relative rule" in choices and "T18" in choices and "k = 3" in choices
 
 
-def test_the_comparison_config_runs_the_relative_rule_at_k_2_3_and_4(monkeypatch):
+def test_the_comparison_config_runs_the_absolute_rule_and_k_2_and_4(monkeypatch):
+    # Ticket 26: the baseline is now k = 3, so the comparison varies 0 (absolute), 2, 4.
     from sciagent.sensitivity import load_sensitivity_config
 
     monkeypatch.chdir(REPO_ROOT)  # the config's paths are relative to the repository root
     config = load_sensitivity_config(Path("evals/t11_rule.toml"))
 
     variants = [(v["threshold"], v["value"]) for v in config["variants"]]
-    assert variants == [("extreme_kinship_relative_mads", k) for k in (2.0, 3.0, 4.0)]
+    assert variants == [("extreme_kinship_relative_mads", k) for k in (0.0, 2.0, 4.0)]
 
 
 def test_a_group_without_a_relative_limit_is_reported_not_assessed(tmp_path, plink2, monkeypatch):

@@ -729,6 +729,7 @@ def _relatedness(r: ReportInputs) -> list[str]:
             + ", ".join(_cell(g) for g in p.kinship_pattern_too_few_medians)
             + ".",
         ]
+    lines += _group_spread(p, r.thresholds)
     replicates = [x for x in p.pairs if x.declared_replicates]
     if replicates:
         lines += [
@@ -756,6 +757,47 @@ def _relatedness(r: ReportInputs) -> list[str]:
     return lines + [""] + _negative_kinship(r)
 
 
+def _group_spread(p: PairChecksResult, t: dict) -> list[str]:
+    """Section 7: per sampling group, the spread of its median kinships (ticket 26;
+    descriptive, no threshold), and the groups too small to describe."""
+    groups = sorted(set(p.group_spread) | set(p.kinship_pattern_too_small))
+    if not groups:
+        return []
+    t11 = t["extreme_kinship_median"]
+    lines = [
+        "",
+        "Median kinship within each sampling group (descriptive, no threshold; ticket 26). "
+        "Medians, centre (their median) and scaled MAD use the site-statistic samples, "
+        "as the relative rule (T18) does; 'Below T11' counts every sample of the group "
+        f"whose median kinship is below T11 = {t11:g}, which is what the absolute rule would "
+        "flag. A low centre, with many samples below T11, can point to substructure within "
+        "the group (two subpopulations under one label: the Wahlund effect); the spread then "
+        "tends to be wider too, but less reliably. Groups with fewer than T12 median kinships "
+        "get no scaled MAD.",
+        "",
+        "| Sampling group | Medians | Centre | Scaled MAD | Below T11 |",
+        "|---|---|---|---|---|",
+    ]
+    for g in groups:
+        s = p.group_spread.get(g)
+        if s is None:
+            lines.append(f"| {_cell(g)} | - | - | - | not assessed (fewer than T12 individuals) |")
+            continue
+        # DECISION (director, 2026-11-24): the relative limit needs at least T12 medians; the
+        # spread uses the same minimum (ticket 26 bug review).
+        if s.n_medians < t["min_group_size"]:
+            mad = "- (fewer than T12 median kinships)"
+        elif s.scaled_mad == 0:
+            mad = "0 (no spread)"
+        else:
+            mad = _number(s.scaled_mad)
+        lines.append(
+            f"| {_cell(g)} | {s.n_medians} | {_number(s.centre)} | {mad} | "
+            f"{s.n_below_t11} of {s.n_samples} |"
+        )
+    return lines
+
+
 def _t11_use(t: dict) -> str:
     """A note when T11 was not applied because the relative rule (T18) replaced it."""
     return "; not applied in this run, T18 > 0" if t["extreme_kinship_relative_mads"] else ""
@@ -766,11 +808,12 @@ def _kinship_rule_note(t: dict) -> str:
     k = t["extreme_kinship_relative_mads"]
     if k == 0:
         return (
-            "- The extreme kinship pattern uses the absolute rule (T11; T18 = 0). A relative "
-            "rule (T18 > 0) is available for comparison (ticket 24)."
+            "- The extreme kinship pattern uses the absolute rule (T11; T18 = 0), not the "
+            "default relative rule (T18 = 3; DECISION, director, 2026-11-25, ticket 26)."
         )
     return (
-        f"- PARAMETER (ticket 24; DECISION, director, 2026-11-24): the extreme kinship pattern "
+        f"- PARAMETER (tickets 24 and 26; DECISION, director, 2026-11-24 and 2026-11-25; "
+        "default k = 3): the extreme kinship pattern "
         f"uses the relative rule (T18: k = {k:g}; no published basis): a sample is flagged "
         "when its median kinship is below its group's median of the per-sample median "
         "kinships minus k x scaled MAD (no floor; at least T12 medians), instead of T11."

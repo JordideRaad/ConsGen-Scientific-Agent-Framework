@@ -26,6 +26,7 @@ from pathlib import Path
 from sciagent.config import load_config
 from sciagent.errors import QcInputError
 from sciagent.guards import too_few_sites
+from sciagent.pca import between_groups_compared
 from sciagent.plantederrors import PLANTED_TYPES
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import git_state, now, sha256
@@ -86,13 +87,41 @@ class CleanResult:
 
 
 @dataclass
+class PcaListingRow:
+    """How many samples of one row the PCA lists between groups (ticket 26; descriptive,
+    not a swap check: DECISION, director, 2026-11-25).
+
+    samples: the swapped samples of this row (or every sample of the clean datasets).
+    listed / not_listed: compared by the PCA on unrelated individuals, and in its
+        "samples between groups" list or not.
+    not_in_pca: not compared (left out of the PCA, for example a replicate or a sample
+        above T6, or the PCA was not assessed).
+    missed_by_swap_checks: swapped samples no swap check caught (None for the clean row);
+    missed_and_listed: of those, the ones the PCA lists between groups.
+    swap_checks_not_assessed: swapped samples in datasets where the sample and pair checks
+        could not run (T13), as 'not assessed' in the catch-rate rows: not counted as missed.
+    """
+
+    name: str
+    samples: int = 0
+    listed: int = 0
+    not_listed: int = 0
+    not_in_pca: int = 0
+    missed_by_swap_checks: int | None = 0
+    missed_and_listed: int | None = 0
+    swap_checks_not_assessed: int | None = 0
+
+
+@dataclass
 class EvalResult:
-    """The scored cases, the clean-data false positives and the summary files."""
+    """The scored cases, the clean-data false positives and the summary files, and the
+    PCA listing (empty when no case runs the PCA; ticket 26)."""
 
     cases: list[CaseResult]
     clean: CleanResult
     summary_md: Path
     summary_json: Path
+    pca_listing: list[PcaListingRow] = field(default_factory=list)
 
 
 def _folder_name(name: str) -> str:
@@ -164,7 +193,13 @@ def load_eval_config(path: Path) -> dict:
     cases = raw.get("case", [])
     names = []
     for case in cases:
-        if set(case) != {"name", "planted"} or not isinstance(case["planted"], dict):
+        # Ticket 26: a case may run the PCA (pca = true), for the descriptive listing.
+        if "pca" in case and not isinstance(case["pca"], bool):
+            raise QcInputError(
+                f"eval config {path}: case '{case.get('name')}': pca must be true or false"
+            )
+        keys = set(case) - {"pca"}
+        if keys != {"name", "planted"} or not isinstance(case["planted"], dict):
             raise QcInputError(
                 f"eval config {path}: each [[case]] needs a name and a planted table"
             )
@@ -248,12 +283,14 @@ def simulate_dataset(task: dict) -> SimResult:
     return simulate(sim_config, task["seed"], folder / "data")
 
 
-def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path) -> dict:
+def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path, pca: bool = False) -> dict:
     """Run the QC on a simulated dataset. Returns the planted errors (read fresh from the
-    truth file), the number of samples and every flag the QC raised, in a compact form."""
+    truth file), the number of samples and every flag the QC raised, in a compact form,
+    and with pca=True the PCA's between-groups list (see _pca_outcome)."""
     # The PCA and the PDF report are not scored: off in the eval (DECISION, director,
-    # 2026-11-23).
-    qc = run_qc(sim.vcf, sim.sample_sheet, qc_config, out_dir, pca=False, pdf=False)
+    # 2026-11-23), unless a case asks for the PCA's listing (DECISION, director,
+    # 2026-11-25, ticket 26: descriptive, never a catch rate).
+    qc = run_qc(sim.vcf, sim.sample_sheet, qc_config, out_dir, pca=pca, pdf=False)
     checks_assessed = too_few_sites(qc.variant_qc.n_retained, load_config(qc_config)) is None
     truth = json.loads(sim.truth.read_text(encoding="utf-8"))
     flags = [
@@ -284,13 +321,33 @@ def check_dataset(sim: SimResult, qc_config: Path, out_dir: Path) -> dict:
         "samples": len(qc.sample_missingness),
         "flags": flags,
         "checks_assessed": checks_assessed,
+        "pca": _pca_outcome(qc.pca) if pca else None,
+    }
+
+
+def _pca_outcome(result) -> dict:
+    """The PCA on unrelated individuals in compact form: its status, the samples it
+    compared (its own samples and projected relatives whose group has a centre) and those
+    it lists between groups. A PCA that was not assessed compares nothing."""
+    unrelated = result.unrelated if result is not None else None
+    if result is None or result.status != "assessed" or unrelated is None:
+        status = result.status if result is not None else "not run"
+        return {"status": status, "compared": [], "listed": []}
+    if unrelated.status != "assessed":
+        return {"status": unrelated.status, "compared": [], "listed": []}
+    return {
+        "status": "assessed",
+        "compared": between_groups_compared(unrelated, result.groups),
+        "listed": [b.sample for b in unrelated.between_groups],
     }
 
 
 def _run_dataset(task: dict) -> dict:
     """Simulate one dataset and run the QC on it (one eval task)."""
     sim = simulate_dataset(task)
-    outcome = check_dataset(sim, Path(task["qc_config"]), Path(task["folder"]) / "qc")
+    outcome = check_dataset(
+        sim, Path(task["qc_config"]), Path(task["folder"]) / "qc", pca=task.get("pca", False)
+    )
     return {"case": task["case"], "seed": task["seed"], **outcome}
 
 
@@ -522,7 +579,106 @@ def score_outcomes(outcomes: list[dict], cases: list[dict]) -> tuple[list[CaseRe
     return rows, clean
 
 
-def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -> str:
+SWAP_TYPES = ("swap between groups", "swap within group")
+CLEAN_ROW = "clean datasets"
+
+
+def pca_listing(outcomes: list[dict], cases: list[dict]) -> list[PcaListingRow]:
+    """Per swapped sample, whether the PCA on unrelated individuals lists it between
+    groups, and beside it whether a swap check caught it; and for the clean datasets the
+    share of all samples listed (the background rate). Rows as the catch-rate rows (the same
+    swap scorers, keyed by case and sub-row, in config order), with the clean row last; only
+    datasets that ran the PCA count (ticket 26; DECISION, director, 2026-11-25: descriptive,
+    not a swap check)."""
+    clean_key = (None, "")  # apart from every case, whatever its name
+    rows: dict[tuple[str | None, str], PcaListingRow] = {}
+    for outcome in sorted(outcomes, key=lambda o: (o["case"] or "", o["seed"])):
+        pca = outcome.get("pca")
+        if pca is None:
+            continue
+        compared, listed = set(pca["compared"]), set(pca["listed"])
+        if outcome["case"] is None:
+            row = rows.setdefault(
+                clean_key,
+                PcaListingRow(
+                    CLEAN_ROW,
+                    missed_by_swap_checks=None,
+                    missed_and_listed=None,
+                    swap_checks_not_assessed=None,
+                ),
+            )
+            row.samples += outcome["samples"]
+            row.listed += len(listed & compared)
+            row.not_listed += len(compared - listed)
+            row.not_in_pca += outcome["samples"] - len(compared)
+            continue
+        for error in outcome["planted"]:
+            if error["type"] not in SWAP_TYPES:
+                continue
+            # The swap scorers give one (sub-row, verdict, [sample]) per swapped sample.
+            for suffix, verdict, (s,) in SCORERS[error["type"]](error, outcome["flags"]):
+                key = (outcome["case"], suffix)
+                row = rows.setdefault(key, PcaListingRow(outcome["case"] + suffix))
+                row.samples += 1
+                if s not in compared:
+                    row.not_in_pca += 1
+                elif s in listed:
+                    row.listed += 1
+                else:
+                    row.not_listed += 1
+                if not outcome["checks_assessed"]:
+                    row.swap_checks_not_assessed += 1
+                elif verdict != "caught":
+                    row.missed_by_swap_checks += 1
+                    if s in compared and s in listed:
+                        row.missed_and_listed += 1
+    order = {c["name"]: i for i, c in enumerate(cases)}
+
+    def position(key: tuple[str | None, str]) -> tuple[bool, int, str]:
+        case, suffix = key
+        return (case is None, order.get(case, len(order)), suffix)
+
+    return [rows[key] for key in sorted(rows, key=position)]
+
+
+def _pca_listing_md(rows: list[PcaListingRow]) -> list[str]:
+    """The summary's PCA section (ticket 26), or nothing when no case ran the PCA."""
+    if not rows:
+        return []
+    lines = [
+        "",
+        "## PCA: samples listed between groups (descriptive, not a swap check)",
+        "",
+        "Per swapped sample: whether the PCA on unrelated individuals lists it as nearer "
+        "another sampling group's centre than its own (PC1-PC2), and beside it whether a swap "
+        "check caught it. The list is descriptive (DECISION, director, 2026-11-24 and "
+        "2026-11-25): it changes no catch rate above. The clean row is the background rate: "
+        "every sample of the clean datasets. 'Not in the PCA': left out (a replicate, a "
+        "sample above T6) or the PCA was not assessed. 'Swap checks not assessed': the "
+        "sample and pair checks could not run (T13), as in the catch-rate rows; not counted "
+        "as missed.",
+        "",
+        "| Row | Samples | Listed between groups | Not listed | Not in the PCA | "
+        "Missed by the swap checks | Of those, listed | Swap checks not assessed |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in rows:
+        missed = "-" if r.missed_by_swap_checks is None else r.missed_by_swap_checks
+        both = "-" if r.missed_and_listed is None else r.missed_and_listed
+        unassessed = "-" if r.swap_checks_not_assessed is None else r.swap_checks_not_assessed
+        lines.append(
+            f"| {r.name} | {r.samples} | {r.listed} | {r.not_listed} | {r.not_in_pca} | "
+            f"{missed} | {both} | {unassessed} |"
+        )
+    return lines
+
+
+def _summary_md(
+    cases: list[CaseResult],
+    clean: CleanResult,
+    provenance: dict,
+    listing: list[PcaListingRow] | None = None,
+) -> str:
     """The summary report: catch rates, false positives and the director's approval."""
     lines = [
         "# Eval summary",
@@ -579,6 +735,7 @@ def _summary_md(cases: list[CaseResult], clean: CleanResult, provenance: dict) -
         "",
         "Provenance (configs with checksums, software versions, git commit) is in the JSON file "
         "with the same name.",
+        *_pca_listing_md(listing or []),
         "",
         "## Needs director approval",
         "",
@@ -626,9 +783,20 @@ def start_worker() -> None:
 def dataset_tasks(config: dict, work: Path) -> list[dict]:
     """One task per dataset: a clean dataset and one per case, for every seed."""
     tasks = []
+    # DECISION (director, 2026-11-25, ticket 26): the clean datasets run the PCA when any
+    # case does, for the background rate of samples listed between groups.
+    clean_pca = any(case.get("pca", False) for case in config["cases"])
     for seed in config["seeds"]:
         clean_folder = work / CLEAN_FOLDER / f"seed{seed}"
-        tasks.append({"case": None, "seed": seed, "planted": {}, "folder": str(clean_folder)})
+        tasks.append(
+            {
+                "case": None,
+                "seed": seed,
+                "planted": {},
+                "folder": str(clean_folder),
+                "pca": clean_pca,
+            }
+        )
         for case in config["cases"]:
             folder = work / _folder_name(case["name"]) / f"seed{seed}"
             tasks.append(
@@ -637,6 +805,7 @@ def dataset_tasks(config: dict, work: Path) -> list[dict]:
                     "seed": seed,
                     "planted": case["planted"],
                     "folder": str(folder),
+                    "pca": case.get("pca", False),
                 }
             )
     for task in tasks:
@@ -669,6 +838,7 @@ def run_eval(eval_config: Path) -> EvalResult:
         outcomes = [_run_dataset(task) for task in tasks]
 
     cases, clean = score_outcomes(outcomes, config["cases"])
+    listing = pca_listing(outcomes, config["cases"])
     provenance = {
         "seeds": config["seeds"],
         "configs": {
@@ -687,11 +857,12 @@ def run_eval(eval_config: Path) -> EvalResult:
     results_dir.mkdir(parents=True, exist_ok=True)
     stem = new_summary_stem(results_dir, config["path"].stem, started)
     summary_md, summary_json = results_dir / f"{stem}.md", results_dir / f"{stem}.json"
-    write_text_lf(summary_md, _summary_md(cases, clean, provenance))
+    write_text_lf(summary_md, _summary_md(cases, clean, provenance, listing))
     record = {
         "cases": [{**asdict(c), "catch_rate": c.catch_rate} for c in cases],
         "clean": asdict(clean),
+        "pca_listing": [asdict(r) for r in listing],
         "provenance": provenance,
     }
     write_text_lf(summary_json, json.dumps(record, indent=2, allow_nan=False))
-    return EvalResult(cases, clean, summary_md, summary_json)
+    return EvalResult(cases, clean, summary_md, summary_json, listing)

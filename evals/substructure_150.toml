@@ -18,7 +18,9 @@ workers = 6                                 # datasets simulated and checked in 
 [[case]]
 name = "swap between groups"
 planted = { swap_between_groups = true }
+pca = true   # the PCA's between-groups list, descriptive (ticket 26)
 
 [[case]]
 name = "swap within group"
 planted = { swap_within_group = true }
+pca = true   # the control for that list (ticket 26)

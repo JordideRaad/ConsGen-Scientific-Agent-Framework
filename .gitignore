@@ -49,3 +49,6 @@ tools/*
 
 # QC reports from local runs (eval summaries go in evals/results/)
 reports/
+
+# Personal reference material, not part of the project (ticket 26).
+reference/

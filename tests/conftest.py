@@ -2,6 +2,7 @@
 
 import atexit
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -33,6 +34,17 @@ def _write_test_config() -> Path:
 
 
 QC_TEST_CONFIG = _write_test_config()
+
+# The test config with the absolute rule for the extreme kinship pattern (T18 = 0, T11
+# applies), for the tests of that rule (ticket 26: the default became T18 = 3).
+ABSOLUTE_RULE_CONFIG = QC_TEST_CONFIG.with_name("qc_test_absolute.toml")
+_absolute, _changed = re.subn(
+    r"(?m)^extreme_kinship_relative_mads = [0-9.]+",
+    "extreme_kinship_relative_mads = 0",
+    QC_TEST_CONFIG.read_text(encoding="utf-8"),
+)
+assert _changed == 1, "the test config has no T18 line to set to 0"
+ABSOLUTE_RULE_CONFIG.write_text(_absolute, encoding="utf-8")
 
 # Three samples, four sites. Missing genotypes are "./." or ".".
 #   S1: no missing genotypes        -> missingness 0/4 = 0.0
