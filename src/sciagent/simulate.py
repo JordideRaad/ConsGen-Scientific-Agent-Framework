@@ -5,7 +5,8 @@ Steps, per chromosome:
    population, and mutations on it (the true genotypes). In the sample sheet each
    population becomes one sampling group (a label) with the same name.
    A small pedigree inside each population (msprime fixed-pedigree model) gives known
-   parent-offspring, full-sib and half-sib pairs.
+   parent-offspring, full-sib and half-sib pairs. Optionally (ticket 25) one population is
+   two subpopulations, sampled half and half under its one label (a group with substructure).
 2. A fixed number of biallelic SNPs is chosen at random.
 3. Read level: for each genotype a read depth is drawn (negative binomial), each read
    shows one of the two alleles (with a small sequencing error rate), and a genotype is
@@ -18,7 +19,9 @@ All randomness comes from one seed, so the same seed always gives the same datas
 
 import csv
 import json
+import math
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass
 from importlib import metadata
 from itertools import combinations
@@ -52,6 +55,18 @@ SETTING_TYPES = {
     "depth_dispersion": float,
     "sequencing_error_rate": float,
 }
+
+# Optional settings (ticket 25; DECISION, director, 2026-11-25) and their values when a config
+# leaves them out: no population is subdivided, so the simulation is as before.
+OPTIONAL_SETTINGS = {"subdivided_population": "", "subpopulation_split_generations": 0}
+OPTIONAL_TYPES = {"subdivided_population": str, "subpopulation_split_generations": int}
+SUBPOPULATIONS = ("a", "b")  # a subdivided population's two halves: <name>_a and <name>_b
+
+
+def half_names(population: str) -> list[str]:
+    """The msprime names of a subdivided population's two halves (ticket 25)."""
+    return [f"{population}_{x}" for x in SUBPOPULATIONS]
+
 
 # The ancestral population's name in msprime; a simulated population cannot use it.
 ANCESTRAL = "ancestral"
@@ -108,10 +123,10 @@ def load_sim_config(path: Path) -> dict:
         raise problem(f"not valid TOML: {error}") from None
     if "simulation" not in raw or set(raw) - {"simulation", "planted_errors"}:
         raise problem("must contain a [simulation] section and optionally [planted_errors]")
-    settings = raw["simulation"]
+    settings = {**OPTIONAL_SETTINGS, **raw["simulation"]}
 
     missing = sorted(set(SETTING_TYPES) - set(settings))
-    unknown = sorted(set(settings) - set(SETTING_TYPES))
+    unknown = sorted(set(settings) - set(SETTING_TYPES) - set(OPTIONAL_SETTINGS))
     if missing or unknown:
         raise problem(f"missing settings {missing or 'none'}, unknown settings {unknown or 'none'}")
     for name, expected in SETTING_TYPES.items():
@@ -153,6 +168,7 @@ def load_sim_config(path: Path) -> dict:
         raise problem(f"n_chromosomes must be 1 to {MAX_CHROMOSOMES}")
     if not 0 < settings["sequencing_error_rate"] < 0.5:
         raise problem("sequencing_error_rate must be between 0 and 0.5")
+    _check_subdivision(settings, problem)
     # Planted errors (ticket 09): absent section = none.
     settings["planted_errors"] = plantederrors.check_planted_errors(
         raw.get("planted_errors", {}),
@@ -161,6 +177,53 @@ def load_sim_config(path: Path) -> dict:
         settings["n_chromosomes"] * settings["snps_per_chromosome"],
     )
     return settings
+
+
+def _check_subdivision(settings: dict, problem: Callable[[str], SimConfigError]) -> None:
+    """Check the optional subdivision (ticket 25): a known population, split into its two
+    halves at most as long ago as the split between the populations (DECISION, director,
+    2026-11-25: at the same time, the halves are two of the populations that split at once)."""
+    for name, expected in OPTIONAL_TYPES.items():
+        if not isinstance(settings[name], expected) or isinstance(settings[name], bool):
+            raise problem(f"{name} must be a {expected.__name__}")
+    subdivided = settings["subdivided_population"]
+    if not subdivided:
+        if settings["subpopulation_split_generations"]:
+            raise problem(
+                "subpopulation_split_generations is set but subdivided_population is empty; "
+                "name the population to split, or set the split time to 0"
+            )
+        return
+    if subdivided not in settings["population_names"]:
+        raise problem(
+            f"subdivided_population '{subdivided}' is not one of population_names "
+            f"{settings['population_names']}"
+        )
+    halves = set(half_names(subdivided))
+    if halves & set(settings["population_names"]):
+        raise problem(f"the names {sorted(halves)} are needed for the subpopulations")
+    # The relatives live in the first half; founders fill both halves (_assign_halves).
+    first_half = math.ceil(settings["individuals_per_population"] / 2)
+    if _related_per_population(settings) > first_half:
+        raise problem(
+            f"the {_related_per_population(settings)} relatives per population do not fit in the "
+            f"first half of {subdivided} ({first_half} individuals); use fewer families or "
+            "more individuals_per_population"
+        )
+    if settings["individuals_per_population"] - first_half < 1:
+        raise problem(
+            f"the second half of {subdivided} would have no individuals; use at least 2 "
+            "individuals_per_population"
+        )
+    # The pedigree's parents live 1 generation ago (PlannedIndividual.generation), in the first
+    # half, so the halves must already exist then: they split more than 1 generation ago.
+    t = settings["subpopulation_split_generations"]
+    if not 1 < t <= settings["split_generations"]:
+        raise problem(
+            f"subpopulation_split_generations must be more than 1 (the pedigree's parents live "
+            f"1 generation ago) and at most split_generations ({settings['split_generations']}), "
+            f"got {t}"
+        )
 
 
 def _related_per_population(settings: dict) -> int:
@@ -173,10 +236,13 @@ def _related_per_population(settings: dict) -> int:
 class PlannedIndividual:
     """One individual of the simulated pedigree.
 
+    population: the sampling group (its label in the sample sheet).
     generation: 1 = parents, 0 = offspring and unrelated individuals (msprime's time,
         in generations before the present).
     father, mother: individual names, or None for a founder (no parents in the pedigree).
     sampled: True if the individual is sequenced (has a sample in the VCF).
+    deme: the msprime population the individual lives in: its sampling group, or one half
+        of a subdivided population (ticket 25).
     """
 
     name: str
@@ -185,6 +251,10 @@ class PlannedIndividual:
     father: str | None = None
     mother: str | None = None
     sampled: bool = True
+    deme: str = ""
+
+    def __post_init__(self) -> None:
+        self.deme = self.deme or self.population
 
 
 def _pedigree_plan(settings: dict) -> list[PlannedIndividual]:
@@ -222,7 +292,27 @@ def _pedigree_plan(settings: dict) -> list[PlannedIndividual]:
                 plan.append(PlannedIndividual(next(names), pop, 0, sire.name, dam.name))
         for name in names:  # the remaining names: unrelated founders
             plan.append(PlannedIndividual(name, pop, generation=0))
+    if settings["subdivided_population"]:
+        _assign_halves(plan, settings)
     return plan
+
+
+def _assign_halves(plan: list[PlannedIndividual], settings: dict) -> None:
+    """Put the subdivided population's individuals in its two halves (ticket 25; DECISION,
+    director, 2026-11-25): every relative and unsampled parent in the first half, then the
+    unrelated founders so that the first half holds half of the sampled individuals (rounded
+    up) and the second half the rest."""
+    pop = settings["subdivided_population"]
+    first, second = half_names(pop)
+    members = [p for p in plan if p.population == pop]
+    founders = [p for p in members if p.sampled and p.generation == 0 and p.father is None]
+    # Places left in the first half after the relatives (checked to be 0 or more).
+    room = math.ceil(settings["individuals_per_population"] / 2)
+    room -= sum(p.sampled for p in members if p not in founders)
+    for p in members:
+        p.deme = first
+    for k, p in enumerate(founders):
+        p.deme = first if k < room else second
 
 
 def _relationships(plan: list[PlannedIndividual]) -> list[dict[str, str]]:
@@ -252,25 +342,42 @@ def _pedigree_tables(plan: list[PlannedIndividual], settings: dict):
     for p in plan:
         parents = None if p.father is None else [ids[p.father], ids[p.mother]]
         ids[p.name] = builder.add_individual(
-            time=p.generation, parents=parents, population=p.population, is_sample=p.sampled
+            time=p.generation, parents=parents, population=p.deme, is_sample=p.sampled
         )
     return builder.finalise(sequence_length=settings["chromosome_length"]), ids
 
 
 def _demography(settings: dict) -> msprime.Demography:
-    """The populations split at the same time from one ancestral population.
+    """The populations split at the same time from one ancestral population. A subdivided
+    population (ticket 25) splits again, subpopulation_split_generations ago, into two halves.
 
     ASSUMPTION: a simple split model with constant sizes and no migration.
+    ASSUMPTION (ticket 25): each half has the effective size of a whole population
+    (population_ne), so the subdivided population is twice as large after its split, and the
+    halves drift apart as fast as the populations do.
     """
+    subdivided = settings["subdivided_population"]
+    halves = half_names(subdivided) if subdivided else []
+    # When the halves split as long ago as the populations, they are two of the populations
+    # that split at once, and the subdivided population itself is never a population.
+    at_once = bool(subdivided) and (
+        settings["subpopulation_split_generations"] == settings["split_generations"]
+    )
+    populations = [n for n in settings["population_names"] if not (at_once and n == subdivided)]
     demography = msprime.Demography()
     demography.add_population(name=ANCESTRAL, initial_size=settings["ancestral_ne"])
-    for name in settings["population_names"]:
+    for name in populations + halves:
         demography.add_population(name=name, initial_size=settings["population_ne"])
     demography.add_population_split(
         time=settings["split_generations"],
-        derived=settings["population_names"],
+        derived=populations + (halves if at_once else []),
         ancestral=ANCESTRAL,
     )
+    if subdivided and not at_once:
+        demography.add_population_split(
+            time=settings["subpopulation_split_generations"], derived=halves, ancestral=subdivided
+        )
+        demography.sort_events()  # msprime needs its events in time order (more recent first)
     return demography
 
 
@@ -400,7 +507,8 @@ def _simulate_reads(
 def _true_fst(tree_sequences: list, settings: dict) -> dict[str, float]:
     """Hudson's F_ST between each pair of populations, on the true genotypes of the SNPs
     written to the VCF, using only founders (sampled individuals without parents in the
-    pedigree), so that relatives do not inflate it.
+    pedigree), so that relatives do not inflate it. A subdivided population (ticket 25) counts
+    as one group (both halves pooled), and one more pair is added: its two halves.
 
     DECISION (director, 2026-11-21): Hudson et al. (1992), F_ST = 1 - pi_within / pi_between,
     where pi_within is the mean nucleotide diversity of the two groups and pi_between their
@@ -409,11 +517,18 @@ def _true_fst(tree_sequences: list, settings: dict) -> dict[str, float]:
     as recommended by Bhatia et al. 2013). Not tskit's own Fst statistic, which uses a
     different denominator and gives about half the value.
     """
-    names = settings["population_names"]
-    pairs = list(combinations(range(len(names)), 2))
+    names = list(settings["population_names"])
+    pairs = list(combinations(range(len(names)), 2))  # every pair of sampling groups
+    subdivided = settings["subdivided_population"]
+    if subdivided:  # ticket 25: and the pair of the two halves
+        names += half_names(subdivided)
+        pairs.append((len(names) - 2, len(names) - 1))
     within, between = [], []  # one row per chromosome, one column per pair of groups
     for ts in tree_sequences:
-        sets = [_founder_nodes(ts, p) for p in _group_population_ids(ts, names)]
+        sets = [
+            [n for p in ids for n in _founder_nodes(ts, p)]
+            for ids in _group_population_ids(ts, names, subdivided)
+        ]
         diversity = ts.diversity(sets, mode="site")
         within.append([(diversity[a] + diversity[b]) / 2 for a, b in pairs])
         between.append(ts.divergence(sets, indexes=pairs, mode="site"))
@@ -431,10 +546,15 @@ def _founder_nodes(ts, population: int) -> list[int]:
     return nodes
 
 
-def _group_population_ids(ts, names: list[str]) -> list[int]:
-    """The tree-sequence population id of each group, in the order of `names`."""
+def _group_population_ids(ts, names: list[str], subdivided: str = "") -> list[list[int]]:
+    """The tree-sequence population ids of each group, in the order of `names`: one id, or
+    for a subdivided population the ids of both halves (its samples live there)."""
     by_name = {pop.metadata["name"]: pop.id for pop in ts.populations()}
-    return [by_name[name] for name in names]
+    halves = half_names(subdivided) if subdivided else []
+    return [
+        [by_name[h] for h in halves] if subdivided and name == subdivided else [by_name[name]]
+        for name in names
+    ]
 
 
 GT_TEXT = {-1: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
@@ -611,7 +731,12 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
 
     truth = {
         "seed": seed,
-        "config": settings,
+        # Without a subdivision, the optional settings are left out, as before ticket 25.
+        "config": {
+            k: v
+            for k, v in settings.items()
+            if k not in OPTIONAL_SETTINGS or settings["subdivided_population"]
+        },
         "software": {name: metadata.version(name) for name in ("msprime", "tskit", "numpy")},
         "samples": samples,
         "pedigree": [
@@ -621,6 +746,8 @@ def simulate(sim_config: Path, seed: int, out_dir: Path) -> SimResult:
                 "father": p.father,
                 "mother": p.mother,
                 "sampled": p.sampled,
+                # ticket 25: the half of a subdivided population (absent otherwise)
+                **({"subpopulation": p.deme} if settings["subdivided_population"] else {}),
             }
             for p in plan
         ],
