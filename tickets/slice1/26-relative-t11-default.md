@@ -15,7 +15,7 @@ strong substructure it misses about half of the unlinked swaps into the substruc
 
 **Blocked by:** 25
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] T18 = 3 in `config/qc_default.toml` and `evals/qc_eval.toml`; T11 stays in the config
   (used by the descriptive count) and the spec, glossary ("Extreme kinship pattern") and
@@ -46,3 +46,8 @@ strong substructure it misses about half of the unlinked swaps into the substruc
 
 Answers (DECISION, director, 2026-11-25): 1. a separate, descriptive row, not a swap check;
 2. the T11 variants are replaced by T18 = 2 and 4, and the full sensitivity run waits.
+
+Before building (DECISION, director, 2026-11-25):
+3. Seams: `load_config` (the default); `run_qc` -> pair-check result and section 7 text; eval config, scoring and summary on hand-made outcomes; one small `check_dataset` run with the PCA on.
+4. The group spread line: count, centre and scaled MAD over the site-statistic samples' medians (as the T18 limit); the number below T11 over every sample of the group with a median.
+5. The PCA runs in both swap cases (within group as the control) and in the clean datasets (background rate). Clean datasets run with the PCA when any case of the eval config sets `pca = true`.
