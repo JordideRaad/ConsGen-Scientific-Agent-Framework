@@ -520,7 +520,11 @@ tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unle
   on simulated data (the 3 sampling groups form separate clusters on PC1 and PC2); planted
   error (a sample swapped between groups sits in its true group's cluster).
 - Off in the eval and the sensitivity analysis (not scored), by an internal option; one
-  test checks that a normal `sciagent qc` run includes it.
+  test checks that a normal `sciagent qc` run includes it. Exception (DECISION, director,
+  2026-11-25, ticket 26): an eval case may set `pca = true`; the swap cases do, and then the
+  clean datasets run it too. The eval summary then shows, per swapped sample, whether the
+  unrelated PCA lists it between groups, beside whether a swap check caught it, with the
+  clean datasets as the background rate: a separate, descriptive table, not a swap check.
 
 ### PCA on unrelated individuals (ticket 23; DECISION, director, 2026-11-24)
 

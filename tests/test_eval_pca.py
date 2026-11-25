@@ -20,7 +20,6 @@ def with_pca(case: str, value: str = "true") -> str:
     return case + f"pca = {value}\n"
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_a_case_can_switch_the_pca_on_and_the_clean_datasets_follow(tmp_path):
     duplicate = '[[case]]\nname = "duplicate"\nplanted = { undeclared_duplicate = true }\n'
     config = load_eval_config(eval_config(tmp_path, cases=[with_pca(BETWEEN), duplicate]))
@@ -33,14 +32,12 @@ def test_a_case_can_switch_the_pca_on_and_the_clean_datasets_follow(tmp_path):
     assert pca_by_case[(None, 1)] is True  # clean: on because a case asks for the PCA
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_without_a_pca_case_nothing_runs_the_pca(tmp_path):
     config = load_eval_config(eval_config(tmp_path, cases=[BETWEEN]))
 
     assert not any(t["pca"] for t in dataset_tasks(config, tmp_path / "work"))
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_a_pca_setting_that_is_not_true_or_false_is_refused(tmp_path):
     with pytest.raises(QcInputError, match="pca must be true or false"):
         load_eval_config(eval_config(tmp_path, cases=[with_pca(BETWEEN, '"yes"')]))
@@ -58,7 +55,6 @@ def flag(check, *samples):
     return {"source": "pair", "kind": "needs review", "check": check, "samples": list(samples)}
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_checks():
     # Known answer, hand-made outcomes. Seed 1: a (linked) caught by a swap check and listed;
     # b (unlinked) missed by the swap checks but listed. Seed 2: c (unlinked) missed and not
@@ -119,7 +115,6 @@ def test_the_pca_listing_is_counted_per_swapped_sample_and_beside_the_swap_check
     assert (clean.samples, clean.listed, clean.not_listed, clean.not_in_pca) == (40, 2, 36, 2)
 
 
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_a_pca_that_was_not_assessed_puts_its_samples_not_in_the_pca():
     # Planted error: a PCA that could not run must not count its swapped samples as "not
     # listed" (that would read as the PCA having looked and found nothing).
@@ -144,7 +139,6 @@ def test_a_pca_that_was_not_assessed_puts_its_samples_not_in_the_pca():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(strict=True, reason="ticket 26: not built yet")
 def test_the_eval_runs_the_pca_and_reports_the_listing_apart_from_the_catch_rates(tmp_path, plink2):
     result = run_eval(eval_config(tmp_path, cases=[with_pca(BETWEEN)], seeds=(1,)))
 
