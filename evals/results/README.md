@@ -6,6 +6,8 @@ the details with provenance (`.json`: configs with checksums, software versions,
 | Run | What it is |
 |---|---|
 | [`config_20261122T124834`](config_20261122T124834.md) | **Current.** Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Notes below. |
+| [`t11_rule_substructure_50_20261125T082801`](t11_rule_substructure_50_20261125T082801.md) | Ticket 25: the T11 rule comparison on a simulation where group3 is two subpopulations split 50 generations ago; git commit `9828db8`, clean tree. Awaiting director decision. Notes at the end of this file. |
+| [`t11_rule_substructure_150_20261125T083809`](t11_rule_substructure_150_20261125T083809.md) | Ticket 25: the same, split 150 generations ago; git commit `9828db8` (marked uncommitted: only the result files of the run before it were present). Awaiting director decision. |
 | [`t11_rule_20261124T185920`](t11_rule_20261124T185920.md) | Ticket 24: the T11 rule comparison (absolute against relative, k = 2, 3, 4), git commit `56ac4b9`, clean tree. Awaiting director decision. Notes at the end of this file. |
 | [`config_20261122T110027`](config_20261122T110027.md) | Ticket 05 tracer run (undeclared duplicate only). Kept for history. |
 | [`sensitivity_20261122T192709`](sensitivity_20261122T192709.md) | **Current sensitivity run.** Ticket 14 re-run with the too-few-sites guard (T13 = 1,000), git commit `a2424a3`, clean tree. Same variants and datasets as ticket 13. Awaiting director approval. Notes at the end of this file. |
@@ -248,3 +250,77 @@ samples whose check is "extreme kinship pattern"; samples per simulated group):
 - Choose the rule: keep the absolute T11 (-0.05); switch to the relative rule (T18 = 3 measured
   here as equal on swaps and slightly better on false positives); or first add a simulated
   group with substructure to the eval, to measure the case the ticket is about.
+
+## Notes on the T11 rule comparison with substructure (ticket 25)
+
+Runs: [`t11_rule_substructure_50_20261125T082801`](t11_rule_substructure_50_20261125T082801.md)
+(group3's halves split 50 generations ago; true F_ST between the halves expected about 0.02)
+and [`t11_rule_substructure_150_20261125T083809`](t11_rule_substructure_150_20261125T083809.md)
+(split 150 generations ago, at the groups' own split; expected about 0.07). Both from
+`sciagent sensitivity --config evals/t11_rule_substructure_<split>.toml`, git commit `9828db8`;
+10 seeds, the swap cases and the clean datasets only (DECISION, director, 2026-11-25). The 150
+run's provenance says "uncommitted changes": the only uncommitted files were the result files
+of the 50 run, written just before it (checked with `git status`). An earlier pair of runs
+was set aside: the 50 run crashed on a bug (msprime events out of order, fixed in `9828db8`)
+and the 150 run had an edited test file in the tree.
+
+These are measurements. **The choice of rule is the director's; T11 stays as it is until then.**
+
+### Clean data: extreme kinship pattern flags (of 790 clean samples, about 263 per group)
+
+Counted with `evals/results/t11_clean_flags.py` from the `.json` files:
+
+| Rule | Split 50: flags (group3) | Split 150: flags (group3) |
+|---|---|---|
+| Absolute (T11 = -0.05) | 46 (35) | 252 (240) |
+| Relative, k = 2 | 51 (13) | 39 (11) |
+| Relative, k = 3 | 23 (6) | 24 (7) |
+| Relative, k = 4 | 12 (4) | 7 (1) |
+
+For comparison, without substructure (ticket 24): absolute 20, k = 3 16.
+
+### Swaps between groups and the within-group control (from the `.md` summaries)
+
+| Row | Split | Absolute | k = 2 | k = 3 | k = 4 |
+|---|---|---|---|---|---|
+| Swap between groups (linked) | 50 / 150 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| Swap between groups (unlinked) | 50 / 150 | 1.00 / 1.00 | 1.00 / 0.85 | 0.92 / 0.54 | 0.85 / 0.54 |
+| Swap within group (control, unlinked) | 50 / 150 | 0.09 / 0.64 | 0.00 / 0.09 | 0.00 / 0.00 | 0.00 / 0.00 |
+
+### What this shows
+
+- **The absolute rule reproduces the problem from the director's data.** With strong
+  substructure (split 150) it flags 240 of group3's clean samples, about 91% (240 of about
+  263), against 2 and 10 in the other groups. With weak substructure (split 50) it flags 35 in
+  group3, against 5 and 6. **Checked** (table above).
+- **The absolute rule's perfect swap scores at split 150 are partly empty.** Because nearly
+  every group3 sample is flagged anyway, a swap involving group3 is "caught" whatever its DNA.
+  The within-group control, which should stay near 0, is "caught" in 0.64 of cases. That
+  control can also swap DNA between group3's two halves, which is then partly detectable.
+  **Checked** (the control row) / **ASSUMPTION** (that the control's catches come from the
+  blanket flagging, not from cross-half swaps; not separated).
+- **The relative rule (k = 3) removes the false positives but misses swaps into a
+  substructured group.** At split 150 it catches 7 of 13 unlinked swapped samples. Every miss
+  is in a dataset whose swap involves group3; in the two datasets where only the group3-labelled
+  sample was scored (seeds 6 and 9), that sample was missed (`.json`, case details). A group
+  made of two halves has a wide spread of median kinships, so its limit (median minus 3 scaled
+  MADs) sits low, and DNA from another group no longer falls below it. **Checked** (the misses)
+  / **ASSUMPTION** (the mechanism, from the rule's form; not measured per sample). At split 50
+  it catches 12 of 13.
+- **k = 2** at split 150 catches 11 of 13 with 39 clean flags; at split 50 it catches all, but
+  with 51 clean flags (more than the absolute rule's 46). **Checked.**
+
+### For the director
+
+There is no rule here that is best on every row. The trade-off, in this simulation:
+
+- Absolute (-0.05): every swap flagged, but a substructured group is flagged almost entirely,
+  so its flags carry little information.
+- Relative k = 3: few false positives in every design, but at strong substructure about half
+  of the unlinked swaps involving that group are missed. The PCA's "samples between groups"
+  list is a second, independent check for those, but it is not measured here (the PCA is off
+  in the eval).
+- Relative k = 2: in between.
+
+Options include choosing one rule, reporting both side by side, or using the relative rule
+with a group-level note when a group's medians are spread wide. The decision is the director's.

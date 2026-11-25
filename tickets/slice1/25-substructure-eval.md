@@ -38,5 +38,9 @@ Decided by the director (2026-11-25):
 - [x] Known-answer test: the true F_ST between the halves is near t / (2N + t), and each half
   holds about half of group3; planted-error test: in a substructured group the median
   kinships are shifted down against an unsubdivided group
-- [ ] Results note in `evals/results/README.md`, numbers traced to the result files; the
+- [x] Results note in `evals/results/README.md`, numbers traced to the result files; the
   choice of rule stays with the director
+
+Runs 2026-11-25 (`evals/results/t11_rule_substructure_50_20261125T082801` and
+`..._150_20261125T083809`, commit `9828db8`); results note in `evals/results/README.md`. The
+choice of rule is open for the director.
