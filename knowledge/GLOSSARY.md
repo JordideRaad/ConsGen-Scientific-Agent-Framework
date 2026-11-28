@@ -30,9 +30,9 @@ Entry format:
 **Source:** DECISION (director, 2026-11-20, grill-with-docs on Slice 1).
 
 ### Duplicate
-**Definition:** Two samples whose genotypes match closely although the sample sheet does not declare them as coming from the same individual. Always a finding: a data-integrity problem such as a sample swap or one individual entered twice.
+**Definition:** Two samples whose genotypes match closely although the sample sheet does not declare them as coming from the same individual: KING at duplicate level and concordance at or above T19 (0.95 for now). Always a finding: a data-integrity problem such as a sample swap or one individual entered twice. A duplicate-level pair below T19 is not a duplicate: probably close relatives (for example parent and offspring), to be checked against the pedigree.
 **Not to be confused with:** Replicate (a declared same-individual pair).
-**Source:** DECISION (director, 2026-11-20, grill-with-docs on Slice 1).
+**Source:** DECISION (director, 2026-11-20, grill-with-docs on Slice 1); T19: DECISION (director, 2026-11-28, ticket 30).
 
 ### Replicate discordance
 **Definition:** Two samples declared as replicates whose genotypes do not match closely. Always a finding; likely causes include a sample swap or contamination.
@@ -199,3 +199,13 @@ Entry format:
 **Definition:** The retained sites where both samples of a pair have a genotype call. KING-robust kinship and concordance rest on them (T17).
 **Not to be confused with:** retained sites (the sites kept by variant QC, T13), of which the shared sites are a subset.
 **Source:** DECISION (director, 2026-11-24; ticket 20). Approved by the director, 2026-11-24.
+
+### Contig
+**Definition:** One sequence named in the VCF's CHROM column: an assembled chromosome, an unplaced scaffold, or (in a de novo VCF) a catalog locus. The QC's chromosome selection and PLINK 2's working files work per contig.
+**Not to be confused with:** Chromosome (a biological chromosome; a contig is one only in a chromosome-level assembly); catalog locus.
+**Source:** DECISION (director, 2026-11-28, ticket 30).
+
+### Catalog locus
+**Definition:** In Stacks de novo output, one RAD locus assembled across all samples and numbered in the catalog; a de novo VCF uses that number as its CHROM. Its position in the genome is unknown.
+**Not to be confused with:** Chromosome or contig of a reference genome; a SNP (one catalog locus can hold several SNPs; the Baer's Pochard VCF keeps one per locus).
+**Source:** DECISION (director, 2026-11-28, ticket 30); usage as in the Dryad README of Chaille et al. 2024 ("CHROM: Catalog locus").

@@ -47,3 +47,13 @@ nothing to verify.
 T18, k of the relative rule for the extreme kinship pattern, cites no source: it is a
 PARAMETER for measurement (DECISION, director, 2026-11-24). The form, the median plus or minus
 k scaled MADs (MAD x 1.4826), is the robust outlier rule that T8 already uses for F_HOM.
+
+## T19 (ticket 30)
+
+T19, the concordance an undeclared duplicate-level pair needs to count as a duplicate, is a
+PARAMETER (DECISION, director, 2026-11-28). It was first set to 0.98; the eval tests then
+showed that simulated true duplicates fall below it, so it is 0.95 (equal to T10) for now.
+Basis: measured concordance: declared replicates in the full-size simulation (seed 27) 0.981–0.983, planted undeclared duplicates in the mini eval 0.971 and 0.984; Baer's Pochard 185–199 0.953 (0.961 at DP ≥ 20), 053 with 187/188/190 0.83–0.85. No replicate benchmark exists for real ddRAD data from this study. Baer's Pochard 185–199 is borderline (just above 0.95) and cannot be resolved
+without a replicate benchmark or the studbook. **Open:** no published benchmark for replicate
+concordance in RAD/ddRAD data has been read yet (backlog). To be included in the sensitivity
+analysis.

@@ -72,3 +72,15 @@ For each dataset: source, licence, the command that obtains it, file checksums a
   - `populations.snps.vcf`: `6c1ee6cb6fd26b9b1ff24cd252ece9e752838281bffb2c6fd4b2e0c6d35ed2cc`
   - `PopulationMap`: `c01cfef9c9899547b01bdda4cba7fb12cee51f735fae50f4ba3ac989bf8f7875`
 - **Date:** 2026-11-28.
+- **Sample sheet** (derived, `data/intermediate/baers_pochard/samples.csv`). DECISION
+  (director, 2026-11-28, ticket 30): one sampling group `captive_NA`; `sample_id` =
+  `individual_id` = the studbook number as in the VCF; sex `unknown` (not in the files);
+  batch `lane1` (one NovaSeq lane, paper). Command (Git Bash, repository root):
+
+  ```
+  mkdir -p data/intermediate/baers_pochard && { echo "sample_id,individual_id,sampling_group,sex,batch"; tr -d '\r' < data/raw/baers_pochard/PopulationMap | awk -F'\t' 'NF{print $1","$1",captive_NA,unknown,lane1"}'; } > data/intermediate/baers_pochard/samples.csv
+  ```
+
+  141 rows; the IDs match the VCF's 141 sample columns. SHA-256:
+  `2475d37877f574fd2fec526334eaed1ae83707b5ce447ff8a6879eeb77a3cc26`.
+- **QC run** (ticket 30): `.venv/Scripts/sciagent qc --vcf data/raw/baers_pochard/populations.snps.vcf --samples data/intermediate/baers_pochard/samples.csv --config config/qc_default.toml --out data/processed/qc_baers_pochard`

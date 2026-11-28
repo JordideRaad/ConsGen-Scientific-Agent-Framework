@@ -287,6 +287,7 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
 def write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) -> None:
     """Write a GT-only VCF of the given ALT counts (sites x samples, -1 = missing) with the
     given site IDs, for PLINK 2 (the sample checks at T16, the reviewer tools)."""
+    check_plink_contig_names(data.chrom)  # ticket 30: also for the reviewer tools
     code = {MISSING: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
     header = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(data.samples)
     with open(path, "w", encoding="utf-8", newline="\n") as out:

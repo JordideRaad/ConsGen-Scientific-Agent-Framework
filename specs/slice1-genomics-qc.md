@@ -281,6 +281,7 @@ server over the reviewer tools was moved into Slice 1 as ticket 27 (DECISION, di
 | T16 | Stricter genotype depth for the evidence of a heterozygosity flag (F_HOM recomputed at it) | DP 10 | PARAMETER (DECISION, director, 2026-11-24; ticket 20) |
 | T17 | Minimum shared sites for a pair's kinship; below it the pair is "not assessed" | 1,000 | PARAMETER (DECISION, director, 2026-11-24; ticket 20) |
 | T18 | Relative rule for the extreme kinship pattern: k in "below the group's median of the per-sample medians minus k x scaled MAD" (no floor); 0 = the absolute rule (T11). Optional: a config without it keeps the absolute rule | 3 | PARAMETER (DECISION, director, 2026-11-24, ticket 24; k = 3 the default: DECISION, director, 2026-11-25, ticket 26) |
+| T19 | Concordance for an undeclared duplicate-level pair to be a *duplicate*; below it the pair is "probably close relatives, check against the pedigree" (needs review). T10 still checks declared replicates | ≥ 0.95 | PARAMETER, equal to T10 for now (DECISION, director, 2026-11-28, ticket 30); basis: measured concordance: declared replicates in the full-size simulation (seed 27) 0.981–0.983, planted undeclared duplicates in the mini eval 0.971 and 0.984; Baer's Pochard 185–199 0.953 (0.961 at DP ≥ 20), 053 with 187/188/190 0.83–0.85. No replicate benchmark exists for real ddRAD data from this study; no published benchmark yet (`docs/threshold-sources.md`); to be included in the sensitivity analysis |
 
 The cited sources were verified on 2026-11-23: each reference was read and checked for
 the value it recommends. Quotes and the copies read are in `docs/threshold-sources.md`; the
@@ -301,7 +302,7 @@ any catch rate or in the false-positive share (DECISION, director, 2026-11-22).
 
 - **Findings** (an error is likely): sample-sheet errors, sample missingness above T7,
   heterozygosity outlier (T8), *duplicate* (KING at or above the duplicate bin and
-  concordance at or above T10, not declared), *replicate discordance* (declared replicates
+  concordance at or above T19, not declared; below T19, "probably close relatives", needs review: DECISION, director, 2026-11-28, ticket 30), *replicate discordance* (declared replicates
   below the duplicate bin or below T10).
 - **Needs review** (DECISION, G-Q9): a first- or second-degree pair spanning different
   sampling groups; a sample with an extreme kinship pattern (the relative rule, T18 > 0, the
@@ -625,6 +626,17 @@ mapping to a reference genome, removal of Z-linked loci and genetic sexing.
   chromosome names.** PLINK 2 assumes human chromosomes: chrX stops a run, and chromosomes
   named 23-26, X, Y or MT are treated as sex chromosomes or mitochondria. Needed before
   real data (for example ZW birds); not relevant for the simulated data.
+  - *Partly settled (DECISION, director, 2026-11-28, ticket 30):* in PLINK 2's working
+    files only, a contig name made only of digits (a Stacks de novo catalog locus) gets the
+    prefix `loc`; a clash with an existing contig name stops the run; the report says when
+    the prefix was used. Still open: names such as `X`, `Y`, `MT` or `chrZ` in
+    reference-mapped VCFs (a later ticket).
+  - *Baer's Pochard (DECISION, director, 2026-11-28, ticket 30):* Z/W loci cannot be
+    identified (de novo, sex unknown); all loci are kept and the limitation comes from the
+    dataset file (`--dataset`, `config/datasets/baers_pochard.toml`).
+  - *One SNP per RAD locus (G-Q7):* in the Baer's Pochard VCF every contig holds one SNP, so
+    LD pruning cannot act; the report says so (ticket 30, C6). Whether loci are physically
+    linked stays unknown.
 - **Candidate after 28 November (director, 2026-11-22): a direct low-depth flag.** Mean
   depth per sample is reported, not flagged; a low-depth library is caught through the
   missingness flag (T7, after the depth mask T1). A flag such as "mean depth more than 20%

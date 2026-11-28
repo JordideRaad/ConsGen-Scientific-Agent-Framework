@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from sciagent.chromosomes import ChromosomeSelection
+from sciagent.dataset import DatasetInfo
 from sciagent.guards import too_few_sites
 from sciagent.pairchecks import PairChecksResult, degree_bounds
 from sciagent.pca import PcaResult, largest_cluster_share, related_clusters
@@ -48,6 +49,9 @@ class ReportInputs:
     sheet_rows: dict[str, SampleRecord] = field(default_factory=dict)  # batch, individual
     # Contig names made only of digits, prefixed in PLINK 2's working files (ticket 30).
     plink_prefixed: list[str] = field(default_factory=list)
+    dataset_file: DatasetInfo | None = None  # the dataset file's limitations (ticket 30)
+    # True when no two retained sites share a contig (one SNP per RAD locus; ticket 30).
+    one_site_per_contig: bool = False
 
 
 MAX_LISTED_CHROMOSOMES = 10  # names shown for the include row (DECISION, director, 2026-11-23)
@@ -122,16 +126,17 @@ def _inputs(r: ReportInputs) -> list[str]:
 def _undeclared_duplicates(r: ReportInputs) -> list[str]:
     """Duplicate-level pairs the sheet does not declare as replicates (DECISION, director,
     2026-11-24, Q1): reported, never corrected automatically (CLAUDE.md rule 4)."""
-    pairs = [
-        p for p in r.pair_checks.pairs if p.degree == "duplicate" and not p.declared_replicates
-    ]
+    # Only pairs flagged as duplicates (KING and T19; DECISION, director, 2026-11-28,
+    # ticket 30): a duplicate-level pair below T19 is probably close relatives.
+    pairs = [p for p in r.pair_checks.pairs if "duplicate" in p.flags]
     if not pairs:
         return []
     n = len(pairs)
     names = "; ".join(f"{_code(p.sample_a)} and {_code(p.sample_b)}" for p in pairs)
     return [
-        f"**{n} duplicate-level pair{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} not "
-        f"declared as replicates** ({names}): downstream statistics count them as separate "
+        f"**{n} undeclared pair{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} flagged as "
+        f"{'a duplicate' if n == 1 else 'duplicates'}** (KING at duplicate level and "
+        f"concordance >= T19; {names}): downstream statistics count them as separate "
         "individuals (allele frequencies, heterozygote excess, F_HOM's median and spread, T11's "
         "medians and the PCA). If they are the same individual, fix the sample sheet and rerun; "
         "nothing is changed automatically."
@@ -257,7 +262,8 @@ def _plink_contig_names(r: ReportInputs) -> list[str]:
         "Contig names in PLINK 2's working files (DECISION, director, 2026-11-28, ticket 30): "
         f"{count} given the prefix `{PLINK_CONTIG_PREFIX}` (for example {_code(names[0])} -> "
         f"{_code(plink_contig_name(names[0]))}), so that PLINK 2 does not read them as human "
-        "chromosomes. All other files and this report keep the original names.",
+        "chromosomes. The input VCF, the filtered VCF and this report keep the original names; "
+        "PLINK 2's own tables in the work folder use the prefixed names.",
         "",
     ]
 
@@ -882,13 +888,18 @@ def _choices(r: ReportInputs) -> list[str]:
         f"het_outlier_min_scaled_mad = {r.thresholds['het_outlier_min_scaled_mad']}; where a "
         "group's scaled MAD is smaller, the floor sets the range (0 = no floor).",
         "- STANDARD (Manichaikul et al. 2010): KING-robust kinship degree bins (T9).",
-        "- DECISION (spec review, 2026-11-20): a duplicate needs KING at duplicate level and "
-        "concordance >= T10; declared replicates below either are a replicate discordance.",
+        "- DECISION (spec review, 2026-11-20): declared replicates need KING at duplicate "
+        "level and concordance >= T10; below either they are a replicate discordance.",
+        "- PARAMETER (DECISION, director, 2026-11-28, ticket 30): an undeclared pair is a "
+        "duplicate only with KING at duplicate level and concordance >= T19 "
+        f"({t['duplicate_min_concordance']}); below T19 it is probably close relatives (for "
+        "example parent and offspring) and needs review against the pedigree. Its basis "
+        "(concordances measured in ticket 30) is in docs/threshold-sources.md; there is no "
+        "replicate benchmark for real ddRAD data and no published benchmark yet.",
         "- DECISION (G-Q9): relatives across sampling groups and the extreme kinship pattern "
         "are 'needs review', not findings.",
         f"- ASSUMPTION: T10 (concordance {t['min_replicate_concordance']}) and T11 (median "
-        f"kinship {t['extreme_kinship_median']}{_t11_use(t)}) have no published basis; both are "
-        "in the sensitivity analysis.",
+        f"kinship {t['extreme_kinship_median']}{_t11_use(t)}) have no published basis.",
         _kinship_rule_note(t),
         "- Declared replicates are one individual, so they are never treated as relatives "
         "across groups; replicates that cannot be compared, undeclared duplicate-level "
@@ -925,7 +936,7 @@ def _choices(r: ReportInputs) -> list[str]:
         "- DECISION (director, 2026-11-23): when PLINK 2 cannot "
         "compute the PCA, or its step fails, the PCA is not assessed with the reason and the "
         "other checks are still reported.",
-        "- Thresholds from the config. This version uses T1 to T15; "
+        "- Thresholds from the config. This version uses T1 to T19; "
         "their labels "
         "are in the spec's threshold table:",
         "",
@@ -936,17 +947,57 @@ def _choices(r: ReportInputs) -> list[str]:
     return lines
 
 
-def _limitations(r: ReportInputs) -> list[str]:
-    return [
+def _nothing_pruned(p: PcaResult, r: ReportInputs) -> str:
+    """Say when LD pruning removed no sites, and why when the reason is known (ticket 30,
+    C6)."""
+    if p.n_sites_pruned != p.n_sites_before:
+        return ""
+    if r.one_site_per_contig:
+        return (
+            "LD pruning removed no sites: every contig holds one retained site, and PLINK 2 "
+            "prunes only within a contig. "
+        )
+    return "LD pruning removed no sites. "
+
+
+def _linkage_limitation(r: ReportInputs) -> str:
+    """The G-Q7 limitation, worded for one site per contig when that is the case (C6)."""
+    if r.one_site_per_contig:
+        return (
+            "- ASSUMPTION (G-Q7): every contig holds one retained site (for example one SNP "
+            "per RAD locus), so no two sites are on the same contig. Whether loci are "
+            "physically linked is unknown (no chromosome positions); linkage between loci "
+            "can still bias heterozygosity and kinship."
+        )
+    return (
         "- ASSUMPTION (G-Q7): no pruning for linkage disequilibrium (except for the PCA, T14) "
-        "and no thinning to one "
-        "SNP per RAD locus. Linked SNPs remain and can bias heterozygosity and kinship.",
-        "- Relatives stay in the allele-frequency and HWE calculations (ASSUMPTION, G-Q18).",
-    ] + (
-        ["- Checks not run in this version: " + "; ".join(r.checks_not_run) + "."]
-        if r.checks_not_run
-        else []
+        "and no thinning to one SNP per RAD locus. Linked SNPs remain and can bias "
+        "heterozygosity and kinship."
     )
+
+
+def _limitations(r: ReportInputs) -> list[str]:
+    return (
+        [
+            _linkage_limitation(r),
+            "- Relatives stay in the allele-frequency and HWE calculations (ASSUMPTION, G-Q18).",
+        ]
+        + (
+            ["- Checks not run in this version: " + "; ".join(r.checks_not_run) + "."]
+            if r.checks_not_run
+            else []
+        )
+        + _dataset_limitations(r)
+    )
+
+
+def _dataset_limitations(r: ReportInputs) -> list[str]:
+    """The limitations from the dataset file, each with its label (ticket 30, D3)."""
+    info = r.dataset_file
+    if info is None or not info.limitations:
+        return []
+    lines = ["", f"Dataset limitations (dataset file {_code(info.path.name)}, {info.name}):", ""]
+    return lines + [f"- {item.label}: {item.text}" for item in info.limitations]
 
 
 def _approval(r: ReportInputs) -> list[str]:
@@ -994,7 +1045,8 @@ def _pca(r: ReportInputs) -> list[str]:
     lines += [
         f"PCA on {p.n_individuals} individuals and {p.n_sites_pruned} sites "
         f"({p.n_sites_pruned} of {p.n_sites_before} retained sites kept after LD pruning). "
-        "Close relatives are kept and can pull a PC towards their family.",
+        + _nothing_pruned(p, r)
+        + "Close relatives are kept and can pull a PC towards their family.",
         "",
     ]
     unrelated = p.unrelated

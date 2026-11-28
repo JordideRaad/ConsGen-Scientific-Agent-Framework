@@ -43,3 +43,6 @@ in 09, 10 and 12; then the figures in 05 and 06; then the paralog parts of 10 an
 Never cut: known-answer tests, planted-error tests, provenance, the approval section.
 
 Status values: `ready-for-agent`, `in-progress`, `done` (done = approved by the director).
+
+**Slice 1 is frozen after ticket 30** (DECISION, director, 2026-11-28). Agreed later work is
+in `tickets/backlog.md`.

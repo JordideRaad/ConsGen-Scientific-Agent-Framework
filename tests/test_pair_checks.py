@@ -273,6 +273,36 @@ def test_undeclared_duplicate_level_pair_with_low_concordance_needs_review(tmp_p
     assert [(f.sample_a, f.sample_b, f.kind) for f in found] == [("g1", "g22", "needs review")]
 
 
+def test_a_duplicate_level_pair_below_t19_is_probably_close_relatives(tmp_path, plink2):
+    # B1 (DECISION, director, 2026-11-28, ticket 30): an undeclared pair is a duplicate only
+    # if KING is at duplicate level AND concordance >= T19 (0.95 for now, equal to T10).
+    # Planted case: g22 copies g1 with 6% of genotypes changed, so KING stays at duplicate
+    # level and concordance falls just below T19. It must read as probable close relatives,
+    # not as a duplicate, and the report must not tell the director to fix the sample sheet.
+    rng = np.random.default_rng(30)
+    haps, _ = founders(rng, 21)
+    genotypes = counts(haps)
+    copy = genotypes[:, 0].copy()
+    changed = rng.random(N_SITES) < 0.06
+    copy[changed] = (copy[changed] + 1) % 3
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], np.column_stack([genotypes, copy]))
+
+    result = run(tmp_path, vcf, sheet)
+
+    the_pair = pair(result, "g1", "g22")
+    assert the_pair.degree == "duplicate"
+    assert 0.90 < the_pair.concordance < 0.95  # the planted case is where it should be
+    assert flags(result, "duplicate") == []
+    (found,) = flags(result, "duplicate-level pair with low concordance")
+    assert (found.sample_a, found.sample_b, found.kind) == ("g1", "g22", "needs review")
+    assert found.threshold == "concordance < 0.95 (T19)"
+    assert "probably close relatives, check against the pedigree" in found.evidence
+    assert "contamination" not in found.evidence  # neither sample is more heterozygous
+    report = result.report_path.read_text(encoding="utf-8")
+    assert "not declared as replicates" not in report
+    assert "fix the sample sheet" not in report
+
+
 def test_close_relatives_of_a_sample_without_a_group_are_listed(tmp_path, plink2):
     vcf, sheet = family_dataset(tmp_path)
     sheet.write_text(
@@ -364,3 +394,63 @@ def test_report_explains_the_kinship_figure_y_axis(tmp_path, plink2):
 
     section = result.report_path.read_text(encoding="utf-8").split("## 7. Relatedness")[1]
     assert "spread vertically" in section.split("## 8.")[0]
+
+
+def test_section_8_states_the_t19_rule_and_makes_no_sensitivity_claim(tmp_path, plink2):
+    # B1 and review finding C7 (ticket 30): section 8 names T19 with its label and basis,
+    # and does not claim that T10 or T11 are in the sensitivity analysis
+    # (evals/sensitivity.toml varies neither). It names the thresholds as T1 to T19.
+    vcf, sheet = family_dataset(tmp_path)
+
+    text = run(tmp_path, vcf, sheet).report_path.read_text(encoding="utf-8")
+    section_8 = text.split("## 8. Analytical choices")[1].split("## 9.")[0]
+
+    assert (
+        "- PARAMETER (DECISION, director, 2026-11-28, ticket 30): an undeclared pair is a "
+        "duplicate only with KING at duplicate level and concordance >= T19 (0.95)"
+    ) in section_8
+    assert "in the sensitivity analysis" not in section_8
+    assert "This version uses T1 to T19" in section_8
+
+
+def test_contamination_is_offered_only_with_a_heterozygosity_flag(tmp_path, plink2):
+    # C3 (DECISION, director, 2026-11-28, ticket 30). Planted contamination: g22 copies g1,
+    # but 15% of g1's homozygous genotypes are heterozygous in g22 (a mixture of two birds'
+    # DNA adds heterozygous calls). KING stays at duplicate level, concordance falls below
+    # T19, and g22 is flagged as more heterozygous than its group, so contamination is
+    # offered alongside close relatives.
+    rng = np.random.default_rng(31)
+    haps, _ = founders(rng, 21)
+    genotypes = counts(haps)
+    copy = genotypes[:, 0].copy()
+    homozygous = np.flatnonzero(copy != 1)
+    copy[rng.choice(homozygous, size=int(0.15 * len(homozygous)), replace=False)] = 1
+    vcf, sheet = write_dataset(tmp_path, [("g", 22)], np.column_stack([genotypes, copy]))
+
+    result = run(tmp_path, vcf, sheet)
+
+    assert pair(result, "g1", "g22").degree == "duplicate"
+    het_flagged = [f.sample for f in result.sample_checks.flags if f.check == "heterozygosity"]
+    assert "g22" in het_flagged  # the planted case is where it should be
+    (found,) = flags(result, "duplicate-level pair with low concordance")
+    assert "probably close relatives, check against the pedigree" in found.evidence
+    assert "or contamination: g22 is more heterozygous than its group" in found.evidence
+
+
+def test_a_config_without_t19_uses_t10_for_undeclared_pairs(tmp_path):
+    # Code review (ticket 30): configs written before ticket 30 have no T19. They still load,
+    # and T19 takes T10's value, so they behave exactly as before (and `check provenance`
+    # can still read the config of an older report).
+    from sciagent.config import load_config
+
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8")
+    lines = [x for x in text.splitlines() if not x.startswith("duplicate_min_concordance")]
+    old = tmp_path / "old.toml"
+    old.write_text(
+        "\n".join(lines).replace(
+            "min_replicate_concordance = 0.95", "min_replicate_concordance = 0.9"
+        ),
+        encoding="utf-8",
+    )
+
+    assert load_config(old)["duplicate_min_concordance"] == 0.9

@@ -35,6 +35,7 @@ THRESHOLD_TYPES = {
     "het_flag_min_depth": int,  # T16
     "min_shared_sites": int,  # T17
     "extreme_kinship_relative_mads": float,  # T18 (optional)
+    "duplicate_min_concordance": float,  # T19
 }
 
 # The T-number of each threshold in the spec's threshold table, used in reports.
@@ -63,6 +64,7 @@ THRESHOLD_LABELS = {
     "het_flag_min_depth": "T16",
     "min_shared_sites": "T17",
     "extreme_kinship_relative_mads": "T18",
+    "duplicate_min_concordance": "T19",
 }
 
 # The range of values each threshold can possibly take (not a recommended range): a value
@@ -93,6 +95,7 @@ THRESHOLD_RANGES = {
     "het_flag_min_depth": (1, None),  # a read depth
     "min_shared_sites": (1, None),  # a number of sites
     "extreme_kinship_relative_mads": (0, None),  # k scaled MADs; 0 = the absolute rule
+    "duplicate_min_concordance": (0, 1),  # a share of genotypes
 }
 
 
@@ -134,6 +137,14 @@ def load_config(path: Path) -> dict[str, float | int]:
     thresholds = raw.get("thresholds")
     if not isinstance(thresholds, dict):
         raise QcInputError(f"config file {path} needs a [thresholds] section")
+
+    # A config written before ticket 30 has no T19: it takes T10's value, so the config
+    # behaves as before (and an older report's config can still be checked).
+    if "duplicate_min_concordance" not in thresholds and "min_replicate_concordance" in thresholds:
+        thresholds = {
+            **thresholds,
+            "duplicate_min_concordance": thresholds["min_replicate_concordance"],
+        }
 
     # Report missing and unknown names together: a typo usually causes both at once.
     missing = sorted(set(THRESHOLD_TYPES) - set(thresholds) - set(OPTIONAL_THRESHOLDS))

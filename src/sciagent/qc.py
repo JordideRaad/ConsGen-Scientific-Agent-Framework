@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sciagent.chromosomes import load_chromosome_selection, select_chromosomes
 from sciagent.config import load_config, load_expected_groups
+from sciagent.dataset import load_dataset
 from sciagent.figures import (
     depth_figure,
     heterozygosity_figure,
@@ -141,6 +142,12 @@ def _unrelated_pca(variant_qc, pair_checks, pca_result, thresholds, work_dir) ->
         return not_assessed(failed, f"the step failed ({type(error).__name__}: {error})")
 
 
+def _one_site_per_contig(chroms: list[str], retained) -> bool:
+    """True when no two retained sites share a contig (ticket 30, C6)."""
+    kept = [c for c, keep in zip(chroms, retained, strict=True) if keep]
+    return bool(kept) and len(set(kept)) == len(kept)
+
+
 def run_qc(
     vcf: Path,
     sample_sheet: Path,
@@ -148,17 +155,21 @@ def run_qc(
     out_dir: Path,
     pca: bool = True,
     pdf: bool = True,
+    dataset: Path | None = None,
 ) -> QcResult:
     """Run QC on a VCF and its sample sheet, using the thresholds in the config file.
 
     Inputs are only read. All output is written into `out_dir`, which is created if needed.
     pca=False skips the PCA and pdf=False the PDF report (neither is scored): the eval and
     the sensitivity analysis switch both off to save time (DECISION, director, 2026-11-23).
+    dataset: an optional dataset file whose limitations the report lists (ticket 30).
     """
     started = now()
     vcf, sample_sheet, config, out_dir = Path(vcf), Path(sample_sheet), Path(config), Path(out_dir)
+    dataset = Path(dataset) if dataset is not None else None
     thresholds = load_config(config)
     sheet = read_sample_sheet(sample_sheet)
+    dataset_info = load_dataset(dataset) if dataset is not None else None  # ticket 30
     # Chromosome selection first (ticket 16): every later step sees the selected sites only.
     data, chromosome_selection = select_chromosomes(
         read_vcf(vcf), load_chromosome_selection(config)
@@ -228,6 +239,7 @@ def run_qc(
             thresholds=thresholds,
             work_dir=work_dir,
             sample_stats={r.sample: (r.obs_het, r.het_f) for r in sample_checks.rows},
+            het_directions=sample_checks.heterozygosity_flag_directions(),
         )
         pair_checks.figure = kinship_figure(
             pair_checks.pairs,
@@ -294,6 +306,8 @@ def run_qc(
         config=config,
         n_sites=chromosome_selection.n_input,
         chromosome_selection=chromosome_selection,
+        dataset_file=dataset_info,
+        one_site_per_contig=_one_site_per_contig(data.chrom, variant_qc.retained),
         plink_prefixed=[c for c in dict.fromkeys(data.chrom) if plink_contig_name(c) != c],
         sample_missingness=sample_missingness,
         thresholds=thresholds,
@@ -330,7 +344,8 @@ def run_qc(
         outputs_extra["report_pdf"] = pdf_path
     provenance_path = write_provenance(
         report_path.with_name(provenance_name),
-        inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
+        inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config}
+        | ({"dataset": dataset} if dataset is not None else {}),
         thresholds=thresholds,
         tools=tools,
         started=started,
