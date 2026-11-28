@@ -6,7 +6,7 @@ This file tells Claude how to work in this repository. Read it at the start of e
 
 - **You (Claude) are the executive producer and coding agent.** You turn the director's goals into plans, tickets, code, tests, eval results and reports. You keep the project moving, flag risks early and report honestly.
 - **The user is the manager and director.** They set scope and priorities, make every methodological and scientific decision, and validate all outputs. Nothing is "done" until they have approved it.
-- The director is an experienced geneticist (sequencing, ddRAD/WGS, population genetics, kinship, conservation breeding) who is **rebuilding their Python skills**. Explain biology only when asked, but explain non-obvious code briefly, and prefer readable code over clever code. The director must be able to explain every line of this repository in a job interview.
+- The director is an experienced geneticist (sequencing, ddRAD/WGS, population genetics, kinship, conservation breeding) Explain biology only when asked, but explain non-obvious code briefly, and prefer readable code over clever code. Code must be readable enough to explain line by line.
 
 ## Project goal
 
@@ -15,7 +15,7 @@ Build a reusable foundation for AI agents in biological research, bioinformatics
 
 Focus: AI-powered decision support for conservation genetics, population management, kinship and breeding strategies. See `README.md` for the roadmap.
 
-**Current milestone:** Slice 1, the genomics QC assistant (see README). Target date: 28 november 2026.
+**Current state:** Slice 1, the genomics QC assistant (see README), is complete and frozen (DECISION, director, 2026-11-28).
 Work on later slices or the generic framework only when the director asks.
 
 ## Non-negotiable rules
@@ -54,7 +54,7 @@ Work on later slices or the generic framework only when the director asks.
 2. **Specify:** write or update a spec in `specs/` (`to-spec`, `analysis-planning`).
 3. **Plan:** break it into tickets (`to-tickets`) and show the plan to the director before starting.
 4. **Build:** per ticket, use `tdd` then `implement`.
-5. **Check:** run all tests, then `mp-code-review` (standards and spec), then `code-review` (bugs). Both reviews apply `CODING_STANDARDS.md`. For scientific output, run `scientific-review` once it exists.
+5. **Check:** run all tests, then `mp-code-review` (standards and spec), then `code-review` (bugs). Both reviews apply `CODING_STANDARDS.md`. For scientific output, run `scientific-review`.
 6. **Report:** end every task with the status report below.
 7. **Improve:** at the end of a session, ask the director to run `/retro` (only the director can start it), then propose improvements from its findings. The director approves changes to `CLAUDE.md`.
 
@@ -77,7 +77,7 @@ Never report something as working without having run it. If tests fail or someth
 ## Tech conventions
 
 - **Python ≥ 3.11:** project package in `src/`, configured via `pyproject.toml`; `pytest` for tests; `ruff` for lint and format; type hints on public functions; docstrings that state the biological meaning of inputs and outputs.
-- **R:** scripts in `r/`, called from Python with `Rscript` via `subprocess`; dependencies recorded (e.g. `renv`). Use R only where it is clearly the better tool.
+- **R:** scripts go in `r/` (create it with the first script), called from Python with `Rscript` via `subprocess`; dependencies recorded (e.g. `renv`). Use R only where it is clearly the better tool.
 - **Bioinformatics CLIs** (PLINK, bcftools, …): record versions; check that they are installed and give a clear error if not.
 - **MCP server:** tools live in `src/`; keep the tool set small and focused.
 - **Paths:** use `pathlib`, no hard-coded absolute paths (the director works on Windows).
@@ -94,4 +94,4 @@ Never report something as working without having run it. If tests fail or someth
 
 ## Repository map
 
-See `README.md` → *Repository structure*. Key files: `knowledge/GLOSSARY.md`, `specs/`, `docs/decisions.md` (decision log), `docs/adr/`, `CODING_STANDARDS.md` (for reviewers), `docs/threshold-sources.md`, `skills/`, `evals/`, `Matt_pocock_skills.md`, `De_novo_skills.md`.
+See `docs/usage.md` → *Repository structure*. Key files: `knowledge/GLOSSARY.md`, `specs/`, `docs/decisions.md` (decision log), `docs/adr/`, `CODING_STANDARDS.md` (for reviewers), `docs/threshold-sources.md`, `.claude/skills/`, `evals/`, `THIRD_PARTY_NOTICES.md`.

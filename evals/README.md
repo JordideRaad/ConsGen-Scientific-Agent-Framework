@@ -1,4 +1,5 @@
 # Evals
 
-Eval cases with known answers and planted errors (`cases/`), scoring rules and results.
-Each case is run several times; catch rates are reported per error type.
+Configs for the eval and sensitivity runs. The planted-error cases are listed in them
+(`config.toml`); each runs on several simulated datasets, and catch rates are reported per
+error type. Results and notes: [`results/`](results/README.md).
