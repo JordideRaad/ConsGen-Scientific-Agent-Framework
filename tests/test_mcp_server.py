@@ -261,6 +261,20 @@ def test_a_report_path_relative_to_the_root_is_found(tmp_path, plink2):
     assert not answer.is_error, _text(answer)
 
 
+def test_a_path_relative_to_the_working_folder_is_not_joined_to_the_root(
+    tmp_path, plink2, monkeypatch
+):
+    """Found in the demo (2026-11-28): a path given from the repo root, such as
+    data/processed/sim_review/<report>.md, was joined onto the root a second time."""
+    result = report_with_shallow_hets(tmp_path)
+    monkeypatch.chdir(tmp_path.parent)
+    from_cwd = result.report_path.relative_to(tmp_path.parent)
+
+    answer = _ask(_server(tmp_path), ("report_summary", {"report": str(from_cwd)}))
+
+    assert not answer.is_error, _text(answer)
+
+
 def test_a_damaged_summary_file_is_a_clear_tool_error(tmp_path, plink2):
     result = report_with_shallow_hets(tmp_path)
     summary_path = result.report_path.with_name(result.report_path.stem + ".summary.json")

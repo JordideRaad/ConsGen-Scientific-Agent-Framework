@@ -19,9 +19,9 @@ instructions (rule 15).
 
 **Blocked by:** 21
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-28)
 
-- [ ] `sciagent qc` also writes `<report>.summary.json`, recorded in the provenance record
+- [x] `sciagent qc` also writes `<report>.summary.json`, recorded in the provenance record
   with its checksum: the number of samples; per sample check and per pair check the number of
   flags and the flagged samples or pairs (a pair flag keeps its kind, "finding" or "needs
   review"); the open items; approval "pending"; the provenance record's file name. Flag values
@@ -32,18 +32,18 @@ instructions (rule 15).
     open item is worse than an extra line (DECISION, director, 2026-11-28, after review)
   - the checks not assessed, with the reason, so they never look like checks that found
     nothing (DECISION, director, 2026-11-28, after review; CODING_STANDARDS #3)
-- [ ] `report_summary(report)`: reads that file and returns it as compact text, with the
+- [x] `report_summary(report)`: reads that file and returns it as compact text, with the
   provenance record's path where the report is now; a report written before this ticket
   (no summary file) gets a clear message to rerun `sciagent qc`
-- [ ] the four check tools give exactly the text that `sciagent check` prints (one shared
+- [x] the four check tools give exactly the text that `sciagent check` prints (one shared
   formatting function each, used by both)
-- [ ] contract tests without an LLM, through an in-memory MCP client session:
+- [x] contract tests without an LLM, through an in-memory MCP client session:
   - the server lists exactly the five tools, each with a description and marked read-only
   - known answer: `check_overlap` over MCP gives the same text as `sciagent check overlap`
   - planted error: a report path outside `--root` is refused, names the root, and reads
     nothing; a folder without a provenance record gives the existing clear message as a tool
     error, not a crash
   - the tools change nothing in the report folder (checksums before and after)
-- [ ] `.mcp.json` whose `--root` holds simulated reports only
-- [ ] a short demo transcript in `docs/` (Claude Code connected to the server, on a
-  simulated report with a planted error)
+- [x] `.mcp.json` whose `--root` holds simulated reports only
+- [x] a short demo transcript in `docs/` (Claude Code connected to the server, on a
+  simulated report with a planted error): `docs/mcp-demo.md`

@@ -8,16 +8,20 @@ This project focuses on designing and implementing AI-powered decision-support s
 
 **Status:** early development. The first working example (Slice 1: a genomics QC assistant) is done:
 its QC workflow and eval suite were approved by the director on 2026-11-23. Its extension
-(chromosome selection, PCA, a PDF report) is done too; its MCP server and agent come next.
+(chromosome selection, PCA, a PDF report) is done too, and so is a read-only MCP server over
+the reviewer tools (ticket 27); the agent that investigates flagged samples comes next.
 
 **What exists today, and what does not.** Built and tested: the deterministic QC workflow
 (`sciagent qc`), the planted-error eval suite and sensitivity analysis (`sciagent eval`,
-`sciagent sensitivity`), and read-only reviewer tools for an AI reviewer (`sciagent check`).
+`sciagent sensitivity`), read-only reviewer tools for an AI reviewer (`sciagent check`), and
+a read-only MCP server that lets an LLM client such as Claude Code call those tools
+(`sciagent mcp`; one demo run in `docs/mcp-demo.md`).
 The AI side so far is the governed, AI-assisted way this repository is built: an LLM coding
 agent works under `CLAUDE.md` and project skills (`.claude/skills/`: test-first development,
 independent code and scientific review, grilling before decisions), and a human approves every
-methodological choice. **Not built yet:** the MCP server that exposes the tools to an LLM, and
-the agent that investigates flagged samples; the Python package does not call an LLM today.
+methodological choice. **Not built yet:** the agent that investigates flagged samples, and a
+measured eval of an AI reviewer; the Python package itself does not call an LLM (the LLM is
+the MCP client).
 
 ## For reviewers: where to look
 
@@ -65,7 +69,7 @@ This repository explores how to build AI systems for this kind of work so that t
 |---|---|---|
 | Model + context | An LLM, given project instructions (`CLAUDE.md`), the domain glossary and an analysis spec | Yes, for the coding agent that builds this repository |
 | Instructions | `CLAUDE.md` (always loaded) and project skills (loaded when relevant) | Yes (`.claude/skills/`) |
-| Tools | Validated Python/R functions and bioinformatics CLIs, exposed as an MCP server | Tools and CLI yes; MCP server planned |
+| Tools | Validated Python/R functions and bioinformatics CLIs, exposed as an MCP server | Tools, CLI and a read-only MCP server (ticket 27) yes |
 | Orchestration | Fixed workflows by default; a single agent for investigating flagged results; subagents only where measured | Fixed QC workflow yes; agent planned |
 | Quality | Unit tests, known-answer tests, an eval suite with planted errors, an independent review step | Yes, for the deterministic QC; an eval of an LLM reviewer is planned |
 | Oversight | Human approval before any report or recommendation is final | Yes (approval section in every report and eval summary) |
@@ -79,7 +83,7 @@ The framework is built **from working systems outwards**: each slice must work e
 ### Slice 1: Genomics QC assistant (done, 2026-11-23; extension next)
 A QC assistant for population-genomic (e.g. ddRAD/WGS) variant data.
 - Deterministic QC checks (Python, with PLINK 2; R only where it is clearly the better tool): sample missingness, depth, heterozygosity outliers, duplicate and replicate concordance, relatedness sanity checks, sample-sheet validation
-- Later (after the extension below): the tools exposed as an MCP server, and an agent that investigates flagged samples using read-only tools and drafts a QC report
+- The reviewer tools exposed as a read-only MCP server (done, ticket 27); later, an agent that investigates flagged samples using read-only tools and drafts a QC report
 - An eval suite: simulated data with planted problems (public data after 28 November), each case run several times, catch rates reported
 - **Done when:** one command runs QC on a dataset and produces a report, and the eval results are published in this README
 
@@ -121,7 +125,7 @@ knowledge/
   GLOSSARY.md        Canonical biological and technical terminology
 specs/               Analysis specifications (one per analysis)
 skills/              Project skills to share (the skills in use are in .claude/skills/)
-src/                 Python package: QC tools, eval, reviewer tools (MCP server and agent: planned)
+src/                 Python package: QC tools, eval, reviewer tools, MCP server (agent: planned)
 r/                   R scripts called by the Python tools
 tests/               Unit and known-answer tests
 evals/               Eval cases, planted-error datasets, results

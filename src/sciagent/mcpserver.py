@@ -47,9 +47,10 @@ def build_server(roots: Path | list[Path]) -> MCPServer:
         return any(path.resolve().is_relative_to(root) for root in roots)
 
     def find(report: str) -> Path:
-        """A relative report path is taken from the first root that has it."""
+        """A relative report path is taken as given (from the working folder, as a client in
+        the repo writes it) if the file is there, else from the first root that has it."""
         path = Path(report)
-        if path.is_absolute():
+        if path.is_absolute() or path.is_file():
             return path.resolve()
         candidates = [(root / path).resolve() for root in roots]
         return next((c for c in candidates if c.is_file()), candidates[0])
