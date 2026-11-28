@@ -21,8 +21,16 @@ instructions (rule 15).
 
 **Status:** in-progress
 
-- [ ] `report_summary(report)`: the report's title, section 1 (Summary), the list of section
-  headings, and the thresholds from the provenance record
+- [ ] `sciagent qc` also writes `<report>.summary.json`, recorded in the provenance record
+  with its checksum: the number of samples; per sample check and per pair check the number of
+  flags and the flagged samples or pairs (a pair flag keeps its kind, "finding" or "needs
+  review"); the open items; approval "pending"; the provenance record's file name. Flag values
+  and evidence stay in the report (DECISION, director, 2026-11-28, option 2)
+  - open items = the section 8 choices labelled ASSUMPTION or PARAMETER, verbatim (DECISION,
+    director, 2026-11-28)
+- [ ] `report_summary(report)`: reads that file and returns it as compact text, with the
+  provenance record's path where the report is now; a report written before this ticket
+  (no summary file) gets a clear message to rerun `sciagent qc`
 - [ ] the four check tools give exactly the text that `sciagent check` prints (one shared
   formatting function each, used by both)
 - [ ] contract tests without an LLM, through an in-memory MCP client session:

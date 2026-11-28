@@ -6,6 +6,7 @@ exactly as an LLM client would over stdio, and check what comes back.
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 from test_reviewer_tools import _folder_checksums, report_with_shallow_hets
@@ -73,23 +74,64 @@ def test_each_check_tool_gives_the_same_text_as_the_command_line(tmp_path, plink
         assert _text(result).strip() == printed.strip(), tool
 
 
-def test_report_summary_gives_title_summary_headings_and_thresholds(tmp_path, plink2):
-    result_qc = report_with_shallow_hets(tmp_path)
-    lines = result_qc.report_path.read_text(encoding="utf-8").splitlines()
-    record = json.loads(result_qc.provenance_path.read_text(encoding="utf-8"))
+def test_qc_writes_a_summary_file_that_matches_the_run(tmp_path, plink2):
+    """Known answer: the summary file's counts and IDs are the QC result's own flags, its open
+    items are the section 8 ASSUMPTION and PARAMETER lines, and provenance records it."""
+    result = report_with_shallow_hets(tmp_path)
+    summary_path = result.report_path.with_name(result.report_path.stem + ".summary.json")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    record = json.loads(result.provenance_path.read_text(encoding="utf-8"))
+    lines = result.report_path.read_text(encoding="utf-8").splitlines()
 
-    request = ("report_summary", {"report": str(result_qc.report_path)})
+    assert summary["samples"] == len(result.sample_missingness)
+    for flag in result.sample_checks.flags:
+        assert flag.sample in summary["sample_checks"][flag.check]["samples"]
+    for check, entry in summary["sample_checks"].items():
+        assert entry["flags"] == sum(f.check == check for f in result.sample_checks.flags)
+    for flag in result.pair_checks.flags:
+        pair = {"a": flag.sample_a, "b": flag.sample_b, "kind": flag.kind}
+        assert pair in summary["pair_checks"][flag.check]["pairs"]
+    for check, entry in summary["pair_checks"].items():
+        assert entry["flags"] == sum(f.check == check for f in result.pair_checks.flags)
+    start = next(i for i, line in enumerate(lines) if line.endswith("Analytical choices"))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))
+    labelled = [
+        line for line in lines[start + 1 : end] if "ASSUMPTION" in line or "PARAMETER" in line
+    ]
+    assert labelled and summary["open_items"] == labelled
+    assert summary["approval"] == "pending"
+    assert summary["provenance"] == result.provenance_path.name
+    assert summary_path.name in [Path(o["path"]).name for o in record["outputs"]]
+
+
+def test_report_summary_gives_the_counts_flags_open_items_and_provenance_path(tmp_path, plink2):
+    result = report_with_shallow_hets(tmp_path)
+    summary_path = result.report_path.with_name(result.report_path.stem + ".summary.json")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+
+    request = ("report_summary", {"report": str(result.report_path)})
     text = _text(_ask(_server(tmp_path), request))
 
-    assert lines[0] in text  # the title
-    start = lines.index("## 1. Summary")
-    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))
-    for line in lines[start + 1 : end]:
-        assert line in text
-    for heading in (line for line in lines if line.startswith("## ")):
-        assert heading in text
-    for name in record["thresholds"]:
-        assert name in text
+    assert f"samples: {summary['samples']}" in text
+    for check, entry in {**summary["sample_checks"], **summary["pair_checks"]}.items():
+        assert f"{check}: {entry['flags']}" in text
+    for item in summary["open_items"]:
+        assert item in text
+    assert "approval: pending" in text
+    assert str(result.provenance_path.resolve()) in text
+    assert len(text.splitlines()) < 60  # compact (CLAUDE.md rule 13)
+
+
+def test_a_report_without_a_summary_file_is_told_to_rerun_qc(tmp_path, plink2):
+    """Planted error: a report written before ticket 27 has no summary file."""
+    result = report_with_shallow_hets(tmp_path)
+    result.report_path.with_name(result.report_path.stem + ".summary.json").unlink()
+
+    request = ("report_summary", {"report": str(result.report_path)})
+    answer = _ask(_server(tmp_path), request)
+
+    assert answer.is_error
+    assert "summary" in _text(answer) and "sciagent qc" in _text(answer)
 
 
 def test_a_report_outside_the_root_is_refused_and_names_the_root(tmp_path, plink2):
