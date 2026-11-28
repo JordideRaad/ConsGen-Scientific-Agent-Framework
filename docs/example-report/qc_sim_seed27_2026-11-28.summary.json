@@ -1,0 +1,65 @@
+{
+  "dataset": "sim_seed27",
+  "samples": 79,
+  "sample_checks": {
+    "missingness": {
+      "flags": 1,
+      "samples": [
+        "group3_18_L1"
+      ]
+    }
+  },
+  "pair_checks": {
+    "extreme kinship pattern": {
+      "flags": 1,
+      "pairs": [
+        {
+          "a": "group2_07_L1",
+          "b": "",
+          "kind": "needs review"
+        }
+      ]
+    }
+  },
+  "not_assessed": [],
+  "open_items": [
+    {
+      "label": "PARAMETER",
+      "text": "- PARAMETER (DECISION, director, 2026-11-22): floor on the scaled MAD: het_outlier_min_scaled_mad = 0.0; where a group's scaled MAD is smaller, the floor sets the range (0 = no floor)."
+    },
+    {
+      "label": "PARAMETER",
+      "text": "- PARAMETER (DECISION, director, 2026-11-28, ticket 30): an undeclared pair is a duplicate only with KING at duplicate level and concordance >= T19 (0.95); below T19 it is probably close relatives (for example parent and offspring) and needs review against the pedigree. Its basis (concordances measured in ticket 30) is in docs/threshold-sources.md; there is no replicate benchmark for real ddRAD data and no published benchmark yet."
+    },
+    {
+      "label": "ASSUMPTION",
+      "text": "- ASSUMPTION: T10 (concordance 0.95) and T11 (median kinship -0.05; not applied in this run, T18 > 0) have no published basis."
+    },
+    {
+      "label": "PARAMETER",
+      "text": "- PARAMETER (tickets 24 and 26; DECISION, director, 2026-11-24 and 2026-11-25; default k = 3): the extreme kinship pattern uses the relative rule (T18: k = 3; no published basis): a sample is flagged when its median kinship is below its group's median of the per-sample median kinships minus k x scaled MAD (no floor; at least T12 medians), instead of T11."
+    },
+    {
+      "label": "ASSUMPTION",
+      "text": "- ASSUMPTION: samples without a usable sample-sheet row are left out of site statistics."
+    },
+    {
+      "label": "DECISION, with PARAMETER part",
+      "text": "- DECISION (director, 2026-11-23): the PCA is descriptive (no flags), on the retained sites after LD pruning (T14, STANDARD method: Anderson et al. 2010; PARAMETER values), one sample per individual, with allele frequencies from those samples; relatives are kept."
+    },
+    {
+      "label": "DECISION, with ASSUMPTION part",
+      "text": "- DECISION (director, 2026-11-24, ticket 23): a second PCA on unrelated individuals (no pair at KING-robust >= the T9 second-degree bound; per related cluster the sample with the lowest missingness), with the relatives projected (PLINK 2 --score); a not-assessed pair does not link two samples (ASSUMPTION)."
+    },
+    {
+      "label": "ASSUMPTION",
+      "text": "- ASSUMPTION (ticket 23): the 'samples between groups' list (nearest group centre on PC1-PC2 of the unrelated PCA, scores scaled by sqrt(eigenvalue)) is descriptive."
+    },
+    {
+      "label": "DECISION, with ASSUMPTION and PARAMETER parts",
+      "text": "- DECISION (director, 2026-11-23, Q19): with fewer than 50 individuals the PCA still runs (allele frequencies from the PCA samples, LD pruning with PLINK 2's --bad-ld) and the report warns; below T15 (PARAMETER) it is not assessed. ASSUMPTION: the PCs are then less certain."
+    }
+  ],
+  "approval": "pending",
+  "provenance": "qc_sim_seed27_2026-11-28.provenance.json"
+}

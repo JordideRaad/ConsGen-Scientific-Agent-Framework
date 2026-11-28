@@ -37,6 +37,9 @@ client. **Not built:** an agent that investigates flagged samples on its own, a 
 of the AI reviewer, and the shared framework that later slices would be built on.
 
 See it without installing anything: an [example report on simulated data](docs/example-report/README.md).
+One of its figures shows the planted problem there, a sample sequenced at low depth:
+
+![Mean read depth per sample in three simulated sampling groups; one ringed sample in group3 is near 4 reads, the others near 15](docs/example-report/qc_sim_seed27_2026-11-28_depth.png)
 
 ## Results on simulated data
 
