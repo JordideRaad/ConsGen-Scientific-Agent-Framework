@@ -15,6 +15,7 @@ dependencies = [
     "tskit>=1.0",
     "matplotlib>=3.9",
     "fpdf2>=2.8",  # the PDF report (ticket 18; approved by the director, 2026-11-23)
+    "mcp>=2.3,<3",  # the MCP server (ticket 27; approved by the director, 2026-11-25)
 ]
 
 [project.scripts]
