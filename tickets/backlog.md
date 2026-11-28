@@ -30,3 +30,15 @@ Possible skills for later slices: `scientific-grilling`, `analysis-planning`,
 `glossary-guard`, `breeding-scenario-brief` (never selects pairs),
 `human-approval-brief`, `literature-evidence`, `data-steward-audit`,
 `responsible-ai-explainer` and `sensitivity-analysis`.
+
+## Possible later slices (from the earlier roadmap; not agreed work)
+
+- **Slice 2, kinship and pedigree consistency checker:** compares pedigree-based and
+  genomic relatedness, flags inconsistencies (possible sample swaps, parentage errors) and
+  ranks hypotheses with evidence for human review.
+- **Slice 3, breeding decision support:** prepares and checks inputs for established tools
+  (for example mean-kinship-based approaches and optimal contribution selection), compares
+  scenarios and explains trade-offs. The system never chooses breeding pairs.
+- **Later:** a read-only SQL audit of sample and individual records; literature and
+  protocol retrieval with source traceability; extracting the shared foundation
+  (knowledge base, skills, tool wrappers, eval harness) into a reusable template.

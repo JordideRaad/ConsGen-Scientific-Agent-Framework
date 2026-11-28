@@ -79,3 +79,18 @@ Order: B1, then the small fixes, then `code-review`, commit, rerun, review.
   then an outlier rule.
 
 - [x] B1  - [x] C3  - [x] D3  - [x] C6  - [x] docs  - [x] small fixes
+
+## Numbers from the runs (copied from local, uncommitted reports)
+
+From the rerun's report (commit `f791ab8`, clean tree): 141 samples; 26,454 sites in,
+12,005 retained; removed in filter order: 0 not biallelic SNPs, 8,449 site call rate, 35
+minor allele frequency, 1,643 heterozygote excess, 4,322 maximum mean depth; 7 sample
+flags and 7 pair flags. LD pruning removed no sites (every contig holds one retained
+site). The PCA on unrelated individuals was not assessed (2 unrelated individuals,
+minimum 10).
+
+From the AI scientific review of the first run, which recomputed the filters from the
+VCF with its own scripts: without the minimum-genotype-depth mask (T1), no site has a
+call rate below 0.90, so the mask causes every call-rate removal. In that first report,
+the summary and section 3 suggested fixing the sample sheet for all four undeclared
+duplicate-level pairs, including the three that section 7 listed as needing review.

@@ -45,7 +45,8 @@ One of its figures shows the planted problem there, a sample sequenced at low de
 
 Run [`config_20261125T115528`](evals/results/config_20261125T115528.md): 9 planted-error
 cases, 10 simulated datasets each, plus 10 clean datasets (3 sampling groups, 79 samples,
-10,000 SNPs, mean depth 15).
+10,000 SNPs, mean depth 15). It ran before the last code changes; a
+[rerun on the later code](evals/results/config_20261128T155754.md) scored identically.
 
 | Planted error | Catch rate |
 |---|---|
@@ -63,7 +64,7 @@ cases, 10 simulated datasets each, plus 10 clean datasets (3 sampling groups, 79
 On a [simulation where one group is two subpopulations](evals/results/substructure_150_20261125T121619.md),
 the same rules **miss 6 of 13** unlinked swaps between groups. The PCA lists all 6 as lying
 between groups, but that list is descriptive, not a flag. The
-[results notes](evals/results/README.md) explain each run, including threshold sensitivity.
+[results notes](evals/results/README.md) explain each run.
 
 ## First run on real data
 
@@ -73,10 +74,11 @@ observations, not findings about individual birds, the study or its pedigree.
 
 - **It broke the tool first.** PLINK 2 read numeric de novo locus names as human
   chromosomes. This was fixed test-first.
-- **A duplicate rule needed revision.** Three pairs had duplicate-level kinship but
-  concordance of only 0.83 to 0.85. An undeclared pair now counts as a duplicate only if its
-  concordance also reaches 0.95. That threshold was set with these data in view, so this run
-  does not validate it.
+- **The report overstated some pairs.** Three pairs had duplicate-level kinship but
+  concordance of only 0.83 to 0.85, yet the first report's summary suggested a sample-sheet
+  fix for them too. It now does so only for pairs that also reach a concordance threshold
+  (0.95), and reads the others as probably close relatives, to check against a pedigree.
+  The threshold was set with these data in view, so this run does not validate it.
 - **The default filters may not suit this input.** The authors had already filtered it; 12,005
   of 26,454 SNPs were retained. The maximum-depth filter removed 4,322, and the 8,449
   call-rate removals followed from the minimum genotype depth. A sensitivity run is
@@ -90,9 +92,9 @@ Details: [ticket 30](tickets/slice1/30-baers-pochard-first-run.md); data source 
 
 ## How the AI is supervised
 
-- **Standing rules** ([`CLAUDE.md`](CLAUDE.md)): the LLM never calculates genetic statistics
-  in text, stops when a methodological choice has not been made, and never makes management
-  decisions.
+- **Standing rules** ([`CLAUDE.md`](CLAUDE.md)): the LLM is instructed never to calculate
+  genetic statistics in text, to stop when a methodological choice has not been made, and never to make
+  management decisions.
 - **Labelled choices:** analytical choices are marked as decision, standard practice,
   assumption or parameter, and traced in the [decision log](docs/decisions.md),
   [spec](specs/slice1-genomics-qc.md), [threshold sources](docs/threshold-sources.md) and

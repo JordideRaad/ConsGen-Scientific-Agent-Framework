@@ -1,9 +1,9 @@
 # How this project keeps AI honest: a one-page explainer
 
-This project builds AI assistants for genetics in conservation breeding. Their first job is
+This project works towards AI assistants for genetics in conservation breeding. The first job is
 quality control (QC) of DNA data: finding samples that were swapped, duplicated, contaminated
-or poorly sequenced before anyone draws conclusions from them. Three rules make the
-assistant trustworthy. For the general terms (model, tools, agent, evals), see this
+or poorly sequenced before anyone draws conclusions from them. Three rules are meant to
+keep such an assistant trustworthy. For the general terms (model, tools, agent, evals), see this
 [reference card](figures/ai-system-building-blocks.png); it describes AI systems in
 general, not only what this project has built.
 

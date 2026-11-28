@@ -468,7 +468,7 @@ Progress check with the director on 24 November.
 ## Slice 1 extension (DECISION, director, 2026-11-23)
 
 Decided in a grilling round on 2026-11-23, after Slice 1 was approved as done; it comes
-before the MCP server and the agent (README, Roadmap). Three parts, built in this order as
+before the MCP server and the agent. Three parts, built in this order as
 tickets 16, 17 and 18. All decisions below are the director's of 2026-11-23 unless stated.
 
 ### Chromosome selection (ticket 16)

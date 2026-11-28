@@ -1,0 +1,2106 @@
+{
+  "cases": [
+    {
+      "name": "undeclared duplicate",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group1_20_L1",
+            "group1_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_21_L1",
+            "group3_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group2_03_L1",
+            "group2_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group1_01_L1",
+            "group1_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_19_L1",
+            "group3_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_04_L1",
+            "group3_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_16_L1",
+            "group3_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_22_L1",
+            "group3_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group1_15_L1",
+            "group1_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "undeclared duplicate",
+          "samples": [
+            "group3_16_L1",
+            "group3_26_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "swap between groups (linked)",
+      "datasets": 6,
+      "caught": 7,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 2,
+          "type": "swap between groups",
+          "samples": [
+            "group3_21_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "swap between groups",
+          "samples": [
+            "group3_24_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "swap between groups",
+          "samples": [
+            "group2_20_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "swap between groups",
+          "samples": [
+            "group1_09_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "swap between groups",
+          "samples": [
+            "group1_15_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "swap between groups",
+          "samples": [
+            "group3_16_L1",
+            "group1_15_L2"
+          ],
+          "caught": 2,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "swap between groups (unlinked)",
+      "datasets": 9,
+      "caught": 13,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "swap between groups",
+          "samples": [
+            "group1_20_L1",
+            "group3_09_L1"
+          ],
+          "caught": 2,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "swap between groups",
+          "samples": [
+            "group2_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "swap between groups",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "swap between groups",
+          "samples": [
+            "group1_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "swap between groups",
+          "samples": [
+            "group3_19_L1",
+            "group2_08_L1"
+          ],
+          "caught": 2,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "swap between groups",
+          "samples": [
+            "group3_04_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "swap between groups",
+          "samples": [
+            "group3_16_L1",
+            "group2_15_L1"
+          ],
+          "caught": 2,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "swap between groups",
+          "samples": [
+            "group3_22_L1",
+            "group1_09_L1"
+          ],
+          "caught": 2,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "swap between groups",
+          "samples": [
+            "group3_05_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "swap within group (control, linked)",
+      "datasets": 6,
+      "caught": 4,
+      "other_reason": 0,
+      "missed": 5,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 2,
+          "type": "swap within group",
+          "samples": [
+            "group3_21_L1",
+            "group3_12_L2"
+          ],
+          "caught": 2,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "swap within group",
+          "samples": [
+            "group2_25_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "swap within group",
+          "samples": [
+            "group1_11_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "swap within group",
+          "samples": [
+            "group3_04_L1",
+            "group3_06_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 2,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "swap within group",
+          "samples": [
+            "group3_22_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "swap within group",
+          "samples": [
+            "group1_15_L1",
+            "group1_16_L1"
+          ],
+          "caught": 2,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 0.4444444444444444
+    },
+    {
+      "name": "swap within group (control, unlinked)",
+      "datasets": 7,
+      "caught": 0,
+      "other_reason": 0,
+      "missed": 11,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "swap within group",
+          "samples": [
+            "group1_20_L1",
+            "group1_16_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 2,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "swap within group",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "swap within group",
+          "samples": [
+            "group1_01_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "swap within group",
+          "samples": [
+            "group3_19_L1",
+            "group3_16_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 2,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "swap within group",
+          "samples": [
+            "group3_16_L1",
+            "group3_20_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 2,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "swap within group",
+          "samples": [
+            "group3_05_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "swap within group",
+          "samples": [
+            "group3_16_L1",
+            "group3_08_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 2,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 0.0
+    },
+    {
+      "name": "contamination 10%",
+      "datasets": 10,
+      "caught": 7,
+      "other_reason": 0,
+      "missed": 3,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "contamination",
+          "samples": [
+            "group1_20_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "contamination",
+          "samples": [
+            "group3_21_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "contamination",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "contamination",
+          "samples": [
+            "group1_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "contamination",
+          "samples": [
+            "group3_19_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "contamination",
+          "samples": [
+            "group3_04_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "contamination",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "contamination",
+          "samples": [
+            "group3_22_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "contamination",
+          "samples": [
+            "group1_15_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "contamination",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 0,
+          "other_reason": 0,
+          "missed": 1,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 0.7
+    },
+    {
+      "name": "contamination 30%",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "contamination",
+          "samples": [
+            "group1_20_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "contamination",
+          "samples": [
+            "group3_21_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "contamination",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "contamination",
+          "samples": [
+            "group1_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "contamination",
+          "samples": [
+            "group3_19_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "contamination",
+          "samples": [
+            "group3_04_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "contamination",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "contamination",
+          "samples": [
+            "group3_22_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "contamination",
+          "samples": [
+            "group1_15_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "contamination",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "low depth 4",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "low depth",
+          "samples": [
+            "group1_20_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "low depth",
+          "samples": [
+            "group3_21_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "low depth",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "low depth",
+          "samples": [
+            "group1_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "low depth",
+          "samples": [
+            "group3_19_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "low depth",
+          "samples": [
+            "group3_04_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "low depth",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "low depth",
+          "samples": [
+            "group3_22_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "low depth",
+          "samples": [
+            "group1_15_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "low depth",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "low depth 8",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "low depth",
+          "samples": [
+            "group1_20_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "low depth",
+          "samples": [
+            "group3_21_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "low depth",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "low depth",
+          "samples": [
+            "group1_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "low depth",
+          "samples": [
+            "group3_19_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "low depth",
+          "samples": [
+            "group3_04_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "low depth",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "low depth",
+          "samples": [
+            "group3_22_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "low depth",
+          "samples": [
+            "group1_15_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "low depth",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "sheet errors: duplicated_id",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group2_13_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group2_05_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group2_04_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group3_07_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group3_19_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group3_23_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group2_21_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group3_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "sheet error: duplicated_id",
+          "samples": [
+            "group1_10_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "sheet errors: empty_id",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group3_22_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group3_24_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group2_05_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group1_19_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group3_13_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group3_09_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group2_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group3_25_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group2_06_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "sheet error: empty_id",
+          "samples": [
+            "group3_02_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "sheet errors: sheet_only",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group3_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group2_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group3_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group2_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group2_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group1_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group3_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group1_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group2_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "sheet error: sheet_only",
+          "samples": [
+            "group1_27_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "sheet errors: unknown_group",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group3_17_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group3_09_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group1_15_L2"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group2_11_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group3_09_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group1_07_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group2_18_L2"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group3_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group3_07_L2"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "sheet error: unknown_group",
+          "samples": [
+            "group1_09_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "sheet errors: vcf_only",
+      "datasets": 10,
+      "caught": 10,
+      "other_reason": 0,
+      "missed": 0,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group1_20_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group3_21_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group2_03_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group1_01_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group3_19_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group3_04_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group3_22_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group1_15_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "sheet error: vcf_only",
+          "samples": [
+            "group3_16_L1"
+          ],
+          "caught": 1,
+          "other_reason": 0,
+          "missed": 0,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 1.0
+    },
+    {
+      "name": "paralog sites",
+      "datasets": 10,
+      "caught": 1913,
+      "other_reason": 3,
+      "missed": 84,
+      "not_assessed": 0,
+      "details": [
+        {
+          "seed": 1,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 191,
+          "other_reason": 1,
+          "missed": 8,
+          "not_assessed": 0
+        },
+        {
+          "seed": 2,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 193,
+          "other_reason": 1,
+          "missed": 6,
+          "not_assessed": 0
+        },
+        {
+          "seed": 3,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 187,
+          "other_reason": 0,
+          "missed": 13,
+          "not_assessed": 0
+        },
+        {
+          "seed": 4,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 191,
+          "other_reason": 0,
+          "missed": 9,
+          "not_assessed": 0
+        },
+        {
+          "seed": 5,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 192,
+          "other_reason": 0,
+          "missed": 8,
+          "not_assessed": 0
+        },
+        {
+          "seed": 6,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 189,
+          "other_reason": 0,
+          "missed": 11,
+          "not_assessed": 0
+        },
+        {
+          "seed": 7,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 187,
+          "other_reason": 1,
+          "missed": 12,
+          "not_assessed": 0
+        },
+        {
+          "seed": 8,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 196,
+          "other_reason": 0,
+          "missed": 4,
+          "not_assessed": 0
+        },
+        {
+          "seed": 9,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 193,
+          "other_reason": 0,
+          "missed": 7,
+          "not_assessed": 0
+        },
+        {
+          "seed": 10,
+          "type": "paralog sites",
+          "samples": [],
+          "sites": 200,
+          "caught": 194,
+          "other_reason": 0,
+          "missed": 6,
+          "not_assessed": 0
+        }
+      ],
+      "catch_rate": 0.9565
+    }
+  ],
+  "clean": {
+    "datasets": 10,
+    "findings": 14,
+    "needs_review": 16,
+    "samples": 790,
+    "flagged_samples": 26,
+    "not_assessed_samples": 0,
+    "explained": [],
+    "flags": [
+      {
+        "seed": 1,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group2_05_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 1,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group2_18_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 1,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_20_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 2,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_06_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 2,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_22_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 2,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_06_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 2,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_22_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 3,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_03_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 3,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_17_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 4,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_06_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 4,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_23_L2"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 5,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group1_03_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 6,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group3_20_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 6,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group3_22_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_09_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group1_10_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_07_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_20_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 6,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_22_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 8,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group3_02_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 8,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group2_07_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 8,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_13_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 9,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group2_15_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_04_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_15_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_18_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_19_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_21_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 10,
+        "source": "sample",
+        "kind": "finding",
+        "check": "heterozygosity",
+        "samples": [
+          "group2_22_L1"
+        ],
+        "explained": false
+      },
+      {
+        "seed": 10,
+        "source": "pair",
+        "kind": "needs review",
+        "check": "extreme kinship pattern",
+        "samples": [
+          "group3_06_L1"
+        ],
+        "explained": false
+      }
+    ]
+  },
+  "pca_listing": [
+    {
+      "name": "swap between groups (linked)",
+      "samples": 7,
+      "listed": 7,
+      "not_listed": 0,
+      "not_in_pca": 0,
+      "missed_by_swap_checks": 0,
+      "missed_and_listed": 0,
+      "swap_checks_not_assessed": 0
+    },
+    {
+      "name": "swap between groups (unlinked)",
+      "samples": 13,
+      "listed": 13,
+      "not_listed": 0,
+      "not_in_pca": 0,
+      "missed_by_swap_checks": 0,
+      "missed_and_listed": 0,
+      "swap_checks_not_assessed": 0
+    },
+    {
+      "name": "swap within group (control, linked)",
+      "samples": 9,
+      "listed": 0,
+      "not_listed": 7,
+      "not_in_pca": 2,
+      "missed_by_swap_checks": 5,
+      "missed_and_listed": 0,
+      "swap_checks_not_assessed": 0
+    },
+    {
+      "name": "swap within group (control, unlinked)",
+      "samples": 11,
+      "listed": 0,
+      "not_listed": 11,
+      "not_in_pca": 0,
+      "missed_by_swap_checks": 11,
+      "missed_and_listed": 0,
+      "swap_checks_not_assessed": 0
+    },
+    {
+      "name": "clean datasets",
+      "samples": 790,
+      "listed": 0,
+      "not_listed": 750,
+      "not_in_pca": 40,
+      "missed_by_swap_checks": null,
+      "missed_and_listed": null,
+      "swap_checks_not_assessed": null
+    }
+  ],
+  "provenance": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "configs": {
+      "eval": {
+        "path": "evals/config.toml",
+        "sha256": "7bc74982b039fe48e5345a3a6f3a1cbecdab0d98356413904cae7804ec805b33"
+      },
+      "simulation": {
+        "path": "config/sim_default.toml",
+        "sha256": "6ae13a5259e22cd19e6ab0457c082ba977520eecbd31d151c53fae0f9a080d39"
+      },
+      "qc": {
+        "path": "evals/qc_eval.toml",
+        "sha256": "1f812a08ca251ad99b1dd427eb8d9dfd70ae892b9f9dd67b88ee3179f4718ca1"
+      }
+    },
+    "software": {
+      "python": "3.13.14",
+      "packages": {
+        "sciagent": "0.1.0",
+        "numpy": "2.5.5",
+        "msprime": "1.4.5",
+        "tskit": "1.0.4"
+      },
+      "plink2": "PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)"
+    },
+    "git": {
+      "commit": "1d8b8452602357a9580ff1575d0cc0edd7859fe0",
+      "uncommitted_changes": false
+    },
+    "started": "2026-11-28T15:57:54+00:00",
+    "finished": "2026-11-28T16:11:22+00:00"
+  }
+}
