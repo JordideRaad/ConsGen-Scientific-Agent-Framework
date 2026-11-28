@@ -86,3 +86,4 @@ recorded here.
 | 2026-11-28 | Open items: every section 8 line that mentions ASSUMPTION or PARAMETER, shown with its leading label; one label per line is later work (ticket 29) | ticket 27; ticket 29 |
 | 2026-11-28 | `--root` is repeatable; the report and every file its provenance record names must lie inside a root, so the server reads simulated and public data only | ticket 27 |
 | 2026-11-28 | Ticket 27 approved; demo run recorded in `docs/mcp-demo.md` (not blind, one run: a demonstration, not a measurement) | ticket 27; `docs/mcp-demo.md` |
+| 2026-11-28 | A4: the one-page explainer (`docs/explainer.md`) is for readers without a coding background, linked from the README's reviewer guide | conversation, 2026-11-28 |
