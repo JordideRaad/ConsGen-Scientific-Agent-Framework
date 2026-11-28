@@ -25,6 +25,9 @@ the MCP client).
 
 ## For reviewers: where to look
 
+- **In plain language:** [`docs/explainer.md`](docs/explainer.md), one page for readers
+  without a coding background: why code does the maths, how planted-error evals work, and
+  what the AI may not do.
 - **Results first:** [Slice 1 results](#slice-1-results) below, and the notes in
   [`evals/results/README.md`](evals/results/README.md) (catch rates, false positives, what
   each run cannot show).
