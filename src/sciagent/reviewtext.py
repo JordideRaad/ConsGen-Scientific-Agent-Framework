@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from sciagent.errors import QcInputError
+from sciagent.report import summary_file
 from sciagent.reviewtools import (
     check_provenance,
     open_report,
@@ -70,11 +71,11 @@ def provenance_text(report: Path) -> str:
 
 def report_summary_text(report: Path) -> str:
     """A report at a glance, from the summary file `sciagent qc` writes next to it (ticket 27):
-    the number of samples, the flags per check with the samples or pairs flagged, the open
-    items (ASSUMPTION and PARAMETER choices), the approval status and the provenance record's
-    path. The orientation step before the check tools."""
+    the number of samples, the flags per check with the samples or pairs flagged, the checks
+    not assessed, the open items (with their labels), the approval status and the provenance
+    record's path. The orientation step before the check tools."""
     folder = open_report(report)  # stops with a clear message without a provenance record
-    path = folder.report.with_name(folder.report.stem + ".summary.json")
+    path = summary_file(folder.report)
     if not path.is_file():
         raise QcInputError(
             f"no summary file next to {folder.report.name} (expected {path.name}); the report "
@@ -96,8 +97,12 @@ def report_summary_text(report: Path) -> str:
         + ")"
         for check, e in s["pair_checks"].items()
     ] or ["  none"]
-    out.append("open items (ASSUMPTION or PARAMETER, section 8):")
-    out += [f"  {item}" for item in s["open_items"]] or ["  none"]
+    out.append("not assessed (no flags here means not checked, not a pass):")
+    out += [f"  {item}" for item in s["not_assessed"]] or ["  none"]
+    out.append("open items (section 8 lines that mention ASSUMPTION or PARAMETER):")
+    out += [
+        f"  [{item['label']}] {item['text'].removeprefix('- ')}" for item in s["open_items"]
+    ] or ["  none"]
     out.append(f"approval: {s['approval']}")
     out.append(f"provenance: {(folder.report.parent / s['provenance']).resolve()}")
     return "\n".join(out)

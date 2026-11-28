@@ -1178,17 +1178,85 @@ def report_lines(r: ReportInputs) -> list[str]:
     return lines
 
 
-def open_items(r: ReportInputs) -> list[str]:
-    """The analytical choices still open: those labelled ASSUMPTION (not yet validated) or
-    PARAMETER (needs sensitivity analysis), as section 8 prints them (DECISION, director,
-    2026-11-28)."""
-    return [line for line in _choices(r) if "ASSUMPTION" in line or "PARAMETER" in line]
+LABELS = ("DECISION", "STANDARD", "ASSUMPTION", "PARAMETER")  # CLAUDE.md rule 2
+OPEN_LABELS = ("ASSUMPTION", "PARAMETER")
+
+
+def open_label(line: str) -> str:
+    """A section 8 line's leading label, and the open labels it also mentions: for example
+    "ASSUMPTION" or "DECISION, with PARAMETER part". Shows a settled decision with an open
+    part apart from a fully open item (DECISION, director, 2026-11-28)."""
+    body = line.removeprefix("- ")
+    lead = next((label for label in LABELS if body.startswith(label)), "no leading label")
+    parts = [label for label in OPEN_LABELS if label in body and label != lead]
+    if not parts:
+        return lead
+    return f"{lead}, with {' and '.join(parts)} part{'s' if len(parts) > 1 else ''}"
+
+
+def open_items(r: ReportInputs) -> list[dict]:
+    """The section 8 choices that mention ASSUMPTION (not yet validated) or PARAMETER (needs
+    sensitivity analysis), verbatim, each with its label (open_label). Broad on purpose: a
+    missed open item is worse than an extra line (DECISION, director, 2026-11-28)."""
+    return [
+        {"label": open_label(line), "text": line}
+        for line in _choices(r)
+        if any(label in line for label in OPEN_LABELS)
+    ]
+
+
+def not_assessed(r: ReportInputs) -> list[str]:
+    """The checks, or parts of checks, that did not run, with the reason, so that a check
+    that was not assessed is never read as one that found nothing (CODING_STANDARDS #3)."""
+    s, p = r.sample_checks, r.pair_checks
+    items = [f"{check}: not run in this version" for check in r.checks_not_run]
+    if site_status := too_few_sites(r.variant_qc.n_retained, r.thresholds):
+        items.append(f"sample checks and pair checks: {site_status}")
+    items += [
+        f"heterozygosity outliers, group {g}: fewer than T12 individuals"
+        for g in s.groups_too_small
+    ]
+    items += [
+        f"heterozygosity outliers, group {g}: no spread (scaled MAD 0)" for g in s.groups_no_spread
+    ]
+    if p.status != "assessed":
+        items.append(f"pair checks: {p.status}")
+    items += [
+        f"extreme kinship pattern, group {g}: fewer than T12 individuals"
+        for g in p.kinship_pattern_too_small
+    ]
+    items += [
+        f"extreme kinship pattern, group {g}: no spread (scaled MAD 0)"
+        for g in p.kinship_pattern_no_spread
+    ]
+    items += [
+        f"extreme kinship pattern, group {g}: fewer than T12 median kinships"
+        for g in p.kinship_pattern_too_few_medians
+    ]
+    if p.not_in_a_group:
+        items.append(
+            "relatives across groups and extreme kinship pattern: "
+            f"{len(p.not_in_a_group)} samples without a sampling group"
+        )
+    if below := sum(pair.degree == "not assessed" for pair in p.pairs):
+        items.append(f"kinship of {below} pairs: fewer than T17 shared sites")
+    if r.pca is None:
+        items.append("PCA: switched off for this run")
+    elif r.pca.status != "assessed":
+        items.append(f"PCA: {r.pca.status}")
+    return items
+
+
+def summary_file(report: Path) -> Path:
+    """Where the summary file of the report `report` (its .md file) is: next to it."""
+    return report.with_name(report.stem + ".summary.json")
 
 
 def summary_record(r: ReportInputs, provenance_name: str) -> dict:
     """The report at a glance, for `report_summary` (ticket 27): the number of samples; per
-    check the number of flags and the flagged samples or pairs; the open items; the approval
-    status; and the provenance record's file name. Values and evidence stay in the report."""
+    check the number of flags and the flagged samples or pairs; the checks not assessed; the
+    open items; the approval status; and the provenance record's file name. Values and
+    evidence stay in the report."""
     sample_checks: dict[str, dict] = {}
     for f in r.sample_checks.flags:
         entry = sample_checks.setdefault(f.check, {"flags": 0, "samples": []})
@@ -1205,6 +1273,7 @@ def summary_record(r: ReportInputs, provenance_name: str) -> dict:
         "samples": len(r.sample_missingness),
         "sample_checks": sample_checks,
         "pair_checks": pair_checks,
+        "not_assessed": not_assessed(r),
         "open_items": open_items(r),
         "approval": "pending",  # only the director approves a report (CLAUDE.md rule 4)
         "provenance": provenance_name,

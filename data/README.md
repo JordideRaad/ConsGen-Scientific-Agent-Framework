@@ -34,7 +34,10 @@ For each dataset: source, licence, the command that obtains it, file checksums a
 
 - **Source:** simulated as above, with one planted error: one sample's mean depth is 4
   (`low_depth_mean = 4.0`, the only difference from `config/sim_default.toml`). No real
-  animals.
+  animals. ASSUMPTION: one clear planted error (4.0, the strongest low-depth level of the
+  evals; seed 27, the ticket number) suits a demo. The config's header still reads "All
+  off by default", copied from the default; it is left unchanged so its checksum matches
+  the one in this dataset's truth file.
 - **Purpose:** the demo of the MCP server (ticket 27). Its QC report goes to
   `data/processed/sim_review/`, the only folder the project's `.mcp.json` lets the server
   read, so the server never sees other data.

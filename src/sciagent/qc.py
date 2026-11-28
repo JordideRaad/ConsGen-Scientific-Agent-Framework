@@ -21,6 +21,7 @@ from sciagent.provenance import now, sha256, write_provenance
 from sciagent.report import (
     ReportInputs,
     report_lines,
+    summary_file,
     summary_record,
     write_report,
     write_summary,
@@ -309,7 +310,7 @@ def run_qc(
     provenance_name = report_path.stem + ".provenance.json"
     summary_path = write_summary(
         summary_record(report_inputs, provenance_name),
-        report_path.with_name(report_path.stem + ".summary.json"),
+        summary_file(report_path),
     )
     pdf_path, pdf_error = None, None
     if pdf:

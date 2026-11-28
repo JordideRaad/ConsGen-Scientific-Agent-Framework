@@ -8,7 +8,11 @@ import asyncio
 import json
 from pathlib import Path
 
+import numpy as np
+from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 from test_reviewer_tools import _folder_checksums, report_with_shallow_hets
+
+from sciagent.qc import run_qc
 
 TOOLS = {"report_summary", "check_stats", "check_overlap", "check_summary", "check_provenance"}
 
@@ -95,7 +99,8 @@ def test_qc_writes_a_summary_file_that_matches_the_run(tmp_path, plink2):
     labelled = [
         line for line in lines[start + 1 : end] if "ASSUMPTION" in line or "PARAMETER" in line
     ]
-    assert labelled and summary["open_items"] == labelled
+    assert labelled and [item["text"] for item in summary["open_items"]] == labelled
+    assert all(item["label"] for item in summary["open_items"])
     assert summary["approval"] == "pending"
     assert summary["provenance"] == result.provenance_path.name
     assert summary_path.name in [Path(o["path"]).name for o in record["outputs"]]
@@ -113,10 +118,49 @@ def test_report_summary_gives_the_counts_flags_open_items_and_provenance_path(tm
     for check, entry in {**summary["sample_checks"], **summary["pair_checks"]}.items():
         assert f"{check}: {entry['flags']}" in text
     for item in summary["open_items"]:
+        assert f"[{item['label']}] {item['text'].removeprefix('- ')}" in text
+    for item in summary["not_assessed"]:
         assert item in text
     assert "approval: pending" in text
     assert str(result.provenance_path.resolve()) in text
     assert len(text.splitlines()) < 60  # compact (CLAUDE.md rule 13)
+
+
+def test_open_items_carry_their_leading_label():
+    """Known answer: a settled DECISION with an open part is told apart from an open item
+    (DECISION, director, 2026-11-28)."""
+    from sciagent.report import open_label
+
+    assert open_label("- ASSUMPTION: x") == "ASSUMPTION"
+    assert open_label("- PARAMETER (DECISION, director, 2026-11-22): x") == "PARAMETER"
+    assert open_label("- DECISION (director): LD pruning; PARAMETER values") == (
+        "DECISION, with PARAMETER part"
+    )
+    assert open_label("- DECISION: a (ASSUMPTION); b (PARAMETER)") == (
+        "DECISION, with ASSUMPTION and PARAMETER parts"
+    )
+    assert open_label("- T12 counts the tested individuals (PARAMETER)") == (
+        "no leading label, with PARAMETER part"
+    )
+
+
+def test_checks_not_assessed_are_listed_not_shown_as_no_flags(tmp_path, plink2):
+    """Planted error: a sampling group below T12 (3 < 5 individuals) and a run without PCA.
+    Neither may look like a check that ran and found nothing (CODING_STANDARDS #3)."""
+    rng = np.random.default_rng(27)
+    genotypes = hwe_genotypes(rng, 23, 300, 0.2, 0.8)
+    chroms = [f"c{i + 1}" for i in range(300)]
+    vcf, sheet = write_dataset(tmp_path, [("g", 20), ("t", 3)], genotypes, chroms=chroms)
+    result = run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False, pdf=False)
+    summary_path = result.report_path.with_name(result.report_path.stem + ".summary.json")
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+
+    assert "PCA: switched off for this run" in summary["not_assessed"]
+    assert (
+        "heterozygosity outliers, group t: fewer than T12 individuals" in (summary["not_assessed"])
+    )
+    text = _text(_ask(_server(tmp_path), ("report_summary", {"report": str(result.report_path)})))
+    assert "group t: fewer than T12 individuals" in text
 
 
 def test_a_report_without_a_summary_file_is_told_to_rerun_qc(tmp_path, plink2):
@@ -151,6 +195,11 @@ def test_a_report_outside_the_root_is_refused_and_names_the_root(tmp_path, plink
 
             assert result.is_error, (tool, path)
             assert "outside" in _text(result) and str(allowed.resolve()) in _text(result)
+
+    # Nothing is read: a report that does not exist outside the root is refused for being
+    # outside, before any tool looks for its provenance record.
+    missing = _ask(server, ("check_provenance", {"report": str(tmp_path / "none.md")}))
+    assert "outside" in _text(missing) and "no provenance record" not in _text(missing)
 
 
 def test_a_folder_without_provenance_is_a_clear_tool_error(tmp_path):

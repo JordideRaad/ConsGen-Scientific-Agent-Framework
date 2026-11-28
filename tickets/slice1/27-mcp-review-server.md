@@ -26,8 +26,12 @@ instructions (rule 15).
   flags and the flagged samples or pairs (a pair flag keeps its kind, "finding" or "needs
   review"); the open items; approval "pending"; the provenance record's file name. Flag values
   and evidence stay in the report (DECISION, director, 2026-11-28, option 2)
-  - open items = the section 8 choices labelled ASSUMPTION or PARAMETER, verbatim (DECISION,
-    director, 2026-11-28)
+  - open items = the section 8 lines that mention ASSUMPTION or PARAMETER, verbatim, each
+    with its leading label (for example "DECISION, with PARAMETER part"), so a settled
+    decision with an open part is told apart from an open item; broad on purpose, as a missed
+    open item is worse than an extra line (DECISION, director, 2026-11-28, after review)
+  - the checks not assessed, with the reason, so they never look like checks that found
+    nothing (DECISION, director, 2026-11-28, after review; CODING_STANDARDS #3)
 - [ ] `report_summary(report)`: reads that file and returns it as compact text, with the
   provenance record's path where the report is now; a report written before this ticket
   (no summary file) gets a clear message to rerun `sciagent qc`
