@@ -8,12 +8,9 @@ import asyncio
 import json
 from pathlib import Path
 
-import pytest
 from test_reviewer_tools import _folder_checksums, report_with_shallow_hets
 
 TOOLS = {"report_summary", "check_stats", "check_overlap", "check_summary", "check_provenance"}
-
-pytestmark = pytest.mark.xfail(strict=True, reason="ticket 27: not built yet")
 
 
 def _server(root):

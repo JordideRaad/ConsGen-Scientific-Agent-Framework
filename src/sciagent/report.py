@@ -3,6 +3,7 @@
 This module only formats results; it does no calculations of its own.
 """
 
+import json
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1175,6 +1176,45 @@ def report_lines(r: ReportInputs) -> list[str]:
     for heading, build in SECTIONS:
         lines += [f"## {heading}", "", *build(r), ""]
     return lines
+
+
+def open_items(r: ReportInputs) -> list[str]:
+    """The analytical choices still open: those labelled ASSUMPTION (not yet validated) or
+    PARAMETER (needs sensitivity analysis), as section 8 prints them (DECISION, director,
+    2026-11-28)."""
+    return [line for line in _choices(r) if "ASSUMPTION" in line or "PARAMETER" in line]
+
+
+def summary_record(r: ReportInputs, provenance_name: str) -> dict:
+    """The report at a glance, for `report_summary` (ticket 27): the number of samples; per
+    check the number of flags and the flagged samples or pairs; the open items; the approval
+    status; and the provenance record's file name. Values and evidence stay in the report."""
+    sample_checks: dict[str, dict] = {}
+    for f in r.sample_checks.flags:
+        entry = sample_checks.setdefault(f.check, {"flags": 0, "samples": []})
+        entry["flags"] += 1
+        if f.sample not in entry["samples"]:
+            entry["samples"].append(f.sample)
+    pair_checks: dict[str, dict] = {}
+    for f in r.pair_checks.flags:
+        entry = pair_checks.setdefault(f.check, {"flags": 0, "pairs": []})
+        entry["flags"] += 1
+        entry["pairs"].append({"a": f.sample_a, "b": f.sample_b, "kind": f.kind})
+    return {
+        "dataset": r.dataset,
+        "samples": len(r.sample_missingness),
+        "sample_checks": sample_checks,
+        "pair_checks": pair_checks,
+        "open_items": open_items(r),
+        "approval": "pending",  # only the director approves a report (CLAUDE.md rule 4)
+        "provenance": provenance_name,
+    }
+
+
+def write_summary(record: dict, path: Path) -> Path:
+    """Write the summary record (from summary_record) as JSON to `path`; return the path."""
+    write_text_lf(path, json.dumps(record, indent=2) + "\n")
+    return path
 
 
 def write_report(lines: list[str], path: Path) -> Path:

@@ -1,21 +1,17 @@
 """Command line (DECISION G-Q22): `sciagent qc --vcf ... --samples ... --config ... --out ...`
-`sciagent eval --config ...`, `sciagent sensitivity --config ...` and
-`sciagent simulate --seed ... --out ...`."""
+`sciagent eval --config ...`, `sciagent sensitivity --config ...`,
+`sciagent simulate --seed ... --out ...`, `sciagent check <tool> ...` and
+`sciagent mcp --root ...` (ticket 27)."""
 
 import argparse
 import json
 import sys
 from pathlib import Path
 
+from sciagent import reviewtext
 from sciagent.errors import QcInputError, SimConfigError, ToolNotFoundError, ToolRunError
 from sciagent.evaluate import run_eval
 from sciagent.qc import run_qc
-from sciagent.reviewtools import (
-    check_provenance,
-    pair_overlap,
-    recompute_sample_stats,
-    summarise_by,
-)
 from sciagent.sensitivity import run_sensitivity
 from sciagent.simulate import simulate
 
@@ -90,6 +86,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prov.add_argument("--report", type=Path, required=True, help="the report's .md file")
 
+    # The read-only MCP server over the reviewer tools (ticket 27; DECISIONS, director,
+    # 2026-11-28): stdio only, and every report must lie inside --root.
+    mcp_cmd = commands.add_parser(
+        "mcp",
+        help="serve the reviewer tools to an LLM client over MCP (stdio, read-only)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=CHECK_DESCRIPTION,
+    )
+    mcp_cmd.add_argument(
+        "--root", type=Path, required=True, help="folder of QC reports the tools may read"
+    )
+
     # A clean dataset for a first `sciagent qc` run (DECISION, director, 2026-11-23).
     simulate_cmd = commands.add_parser(
         "simulate", help="simulate one dataset (clean with the default config)"
@@ -105,45 +113,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _number(value: float | None, digits: int = 3) -> str:
-    return "n/a" if value is None or value != value else f"{value:.{digits}f}"
-
-
 def _run_check(args: argparse.Namespace) -> None:
-    """Run one reviewer tool and print its compact summary."""
+    """Run one reviewer tool and print its compact summary (the same text the MCP server
+    returns, ticket 27)."""
     if args.tool == "stats":
-        print(f"sample\tgroup\tmissingness (T1 -> DP>={args.min_dp})\tH_O\tF_HOM")
-        for s in recompute_sample_stats(args.report, args.min_dp):
-            print(
-                f"{s.sample}\t{s.group}\t{_number(s.missingness_report)} -> "
-                f"{_number(s.missingness_new)}\t{_number(s.obs_het_report)} -> "
-                f"{_number(s.obs_het_new)}\t{_number(s.f_hom_report)} -> {_number(s.f_hom_new)}"
-            )
+        print(reviewtext.stats_text(args.report, args.min_dp))
     elif args.tool == "overlap":
-        o = pair_overlap(args.report, args.a, args.b)
-        print(
-            f"{o.sample_a} - {o.sample_b}: shared sites {o.shared_sites}; heterozygous calls "
-            f"{o.het_a} / {o.het_b}; double heterozygotes {o.double_het}; opposite homozygotes "
-            f"{o.opposite_hom}; KING-robust recomputed {_number(o.king, 4)} ({o.king_note}), "
-            f"in the report {_number(o.king_report, 4)}"
-        )
+        print(reviewtext.overlap_text(args.report, args.a, args.b))
     elif args.tool == "summary":
-        result = summarise_by(args.report, args.column)
-        print(f"{result.column}\tsamples\tmean missingness\tmean depth")
-        for g in result.groups:
-            print(
-                f"{g.value}\t{g.samples}\t{_number(g.mean_missingness)}\t{_number(g.mean_depth, 1)}"
-            )
-        for individual, copies in result.replicate_copies.items():
-            cells = "; ".join(
-                f"{c.sample} missingness {_number(c.missingness)}, depth {_number(c.mean_depth, 1)}"
-                for c in copies
-            )
-            print(f"replicates of {individual}: {cells}")
+        print(reviewtext.summary_text(args.report, args.column))
     elif args.tool == "provenance":
-        for c in check_provenance(args.report):
-            label = "note" if c.ok is None else "ok  " if c.ok else "FAIL"
-            print(f"{label}\t{c.item}\t{c.detail}")
+        print(reviewtext.provenance_text(args.report))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -169,6 +149,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"details: {analysis.summary_json}")
         elif args.command == "check":
             _run_check(args)
+        elif args.command == "mcp":
+            if not args.root.is_dir():
+                raise QcInputError(f"--root {args.root} is not a folder")
+            # Imported here so the other commands do not load the MCP package.
+            from sciagent.mcpserver import build_server
+
+            build_server(args.root).run()  # stdio: the client starts and stops the server
         elif args.command == "simulate":
             # Never replace an existing dataset (raw data is read-only, CLAUDE.md rule 7).
             if args.out.exists() and not args.out.is_dir():
