@@ -28,6 +28,8 @@ Work on later slices or the generic framework only when the director asks.
    - `ASSUMPTION`: not yet validated
    - `PARAMETER`: a threshold or setting that needs sensitivity analysis
    If a choice is needed and not decided, **stop and ask** rather than pick one silently.
+   *Trace* every number in a basis to a file before recording it, and run
+   `tests/test_eval.py` right after a threshold changes.
 3. **Use the glossary.** Use terms exactly as defined in `knowledge/GLOSSARY.md`. Never treat related measures as interchangeable (e.g. F_PED vs F_ROH, kinship vs relatedness, biological vs management population). If a term is missing or ambiguous, propose an entry for the director to approve.
 4. **The AI never makes management decisions.** The system may prepare, check, compare and explain, but never selects breeding pairs, removes animals or samples, or issues final recommendations. Reports end with a section that needs the director's approval.
 5. **Biological plausibility.** After any analysis, check the results against plausible ranges and flag anything surprising. A script that runs is not a result that is correct.
@@ -79,7 +81,7 @@ Never report something as working without having run it. If tests fail or someth
 - **Bioinformatics CLIs** (PLINK, bcftools, …): record versions; check that they are installed and give a clear error if not.
 - **MCP server:** tools live in `src/`; keep the tool set small and focused.
 - **Paths:** use `pathlib`, no hard-coded absolute paths (the director works on Windows).
-- **Scripted edits:** write a multi-line script to the scratchpad with Write and run the file; Bash heredocs here mangle `\n` escapes and quotes.
+- **Scripted edits:** write a multi-line script to the scratchpad with Write and run the file; Bash heredocs here mangle `\n` escapes and quotes. Run scripts with `.venv/Scripts/python -I` (a bare `python` can hang on the Windows Store alias), set `PYTHONIOENCODING=utf-8` when printing non-ASCII text, and write files with `newline="\n"`.
 - **Commands** (from the repo root, Git Bash):
   - Install: `py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e . pytest pytest-xdist pytest-timeout pypdf ruff`
   - Test: `.venv/Scripts/python -m pytest`

@@ -5,4 +5,6 @@
 set -e
 "$PY" -m ruff check .
 "$PY" -m ruff format --check .
+# The repository rules first: they take seconds (retro, 2026-11-28).
+"$PY" -m pytest -q -x -p no:xdist tests/test_repo_rules.py
 run_tests pre-commit -m "not slow"

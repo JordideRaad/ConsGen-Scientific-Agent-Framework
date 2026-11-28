@@ -42,7 +42,8 @@ Cut order if time runs short (spec, DECISION G-Q21): 13; then the second strengt
 in 09, 10 and 12; then the figures in 05 and 06; then the paralog parts of 10 and 12.
 Never cut: known-answer tests, planted-error tests, provenance, the approval section.
 
-Status values: `ready-for-agent`, `in-progress`, `done` (done = approved by the director).
+Status values (checked by `tests/test_repo_rules.py`): `ready-for-agent`, `in-progress`, or
+`done (approved by the director, YYYY-MM-DD)`.
 
 **Slice 1 is frozen after ticket 30** (DECISION, director, 2026-11-28). Agreed later work is
 in `tickets/backlog.md`.

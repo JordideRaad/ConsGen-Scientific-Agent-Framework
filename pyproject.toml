@@ -29,8 +29,9 @@ packages = ["src/sciagent"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# -rs lists every skipped test with its reason, so a missing tool is never hidden.
-addopts = "-rs"
+# -rs lists every skipped test with its reason, so a missing tool is never hidden; -rf
+# lists the failed tests at the very end, so `| tail` still shows them (retro, 2026-11-28).
+addopts = "-rsf"
 # "slow" = full-size simulations and mini evals (10 s to 2 min each, longer under load).
 # While iterating: pytest -m "not slow".
 markers = ["slow: full-size simulation tests and mini evals (10 s to 2 min each)"]
