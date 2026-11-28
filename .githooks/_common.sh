@@ -11,7 +11,7 @@ if [ -x .venv/Scripts/python ]; then
 elif [ -x .venv/bin/python ]; then
     PY=.venv/bin/python
 else
-    echo "hook: no .venv found; create it first (see README, Development set-up)" >&2
+    echo "hook: no .venv found; create it first (see docs/usage.md, Development set-up)" >&2
     exit 1
 fi
 #

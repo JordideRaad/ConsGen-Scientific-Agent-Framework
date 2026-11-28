@@ -59,6 +59,9 @@ For each dataset: source, licence, the command that obtains it, file checksums a
   doi:10.1093/jhered/esad069 (online 2023). Data: Dryad, doi:10.5061/dryad.6t1g1jx3m.
   Public, real data: 141 captive Baer's pochard (*Aythya baeri*) from 21 North American
   facilities, identified by studbook number. No wild birds.
+- **Reading the notes on this dataset:** pair and sample results recorded in this
+  repository are unresolved QC observations, not findings about individual birds, the
+  study or its pedigree. There is no truth file, and no pedigree was used to resolve them.
 - **Licence:** CC0 1.0 (Dryad README).
 - **How obtained:** the director downloaded `populations.snps.vcf` and `PopulationMap.txt`
   (saved as `PopulationMap`) from the Dryad record; both were copied unchanged into this
@@ -83,4 +86,4 @@ For each dataset: source, licence, the command that obtains it, file checksums a
 
   141 rows; the IDs match the VCF's 141 sample columns. SHA-256:
   `2475d37877f574fd2fec526334eaed1ae83707b5ce447ff8a6879eeb77a3cc26`.
-- **QC run** (ticket 30): `.venv/Scripts/sciagent qc --vcf data/raw/baers_pochard/populations.snps.vcf --samples data/intermediate/baers_pochard/samples.csv --config config/qc_default.toml --out data/processed/qc_baers_pochard`
+- **QC run** (ticket 30): `.venv/Scripts/sciagent qc --vcf data/raw/baers_pochard/populations.snps.vcf --samples data/intermediate/baers_pochard/samples.csv --config config/qc_default.toml --dataset config/datasets/baers_pochard.toml --out data/processed/qc_baers_pochard_rerun`

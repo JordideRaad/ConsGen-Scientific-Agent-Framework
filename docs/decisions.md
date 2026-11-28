@@ -96,3 +96,9 @@ recorded here.
 | 2026-11-28 | Later tickets: C1 sensitivity run of T1 and T2 on the Baer's Pochard data (after the rerun); rare-allele count and PCA evidence for the explanations | ticket 30 |
 | 2026-11-28 | Baer's Pochard 185–199 (concordance 0.953, just above T19 = 0.95) is borderline: not resolvable without a replicate benchmark or the studbook; noted in the dataset file and ticket 30 | ticket 30 |
 | 2026-11-28 | Backlog after ticket 30 (not now): duplicates vs close relatives in inbred populations with a real replicate benchmark; T1/T2 sensitivity run; rare-allele count and PCA on unrelated individuals; chromosome naming (X, MT, chrZ); blind pilot of the AI reviewer; literature source for T19. Slice 1 is then frozen | conversation, 2026-11-28 |
+| 2026-11-28 | The repository becomes public with its history unchanged; personal wording is neutralised in current files only | conversation, 2026-11-28 |
+| 2026-11-28 | The README states: Claude Code wrote the code under the director's direction; the director set the scope, methods and thresholds and approved the results; verification rests primarily on known-answer tests, planted-error evals and AI code review | `README.md` |
+| 2026-11-28 | Working files stay visible; placeholder folders and the two skill-planning files are removed; copied skills are credited with their licence | `THIRD_PARTY_NOTICES.md`; `tickets/backlog.md` |
+| 2026-11-28 | The README reports the first real-data run with overall numbers and limits, naming no birds; detailed notes are unresolved QC observations | `README.md`; `data/README.md` |
+| 2026-11-28 | Exception to G-Q20: one example report from simulated data is committed, without its filtered VCF and work files | spec: Git and files; `docs/example-report/` |
+| 2026-11-28 | CI on GitHub (Windows, pinned PLINK 2): lint and fast tests | `.github/workflows/ci.yml` |

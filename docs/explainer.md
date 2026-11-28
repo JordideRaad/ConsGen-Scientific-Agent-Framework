@@ -3,7 +3,9 @@
 This project builds AI assistants for genetics in conservation breeding. Their first job is
 quality control (QC) of DNA data: finding samples that were swapped, duplicated, contaminated
 or poorly sequenced before anyone draws conclusions from them. Three rules make the
-assistant trustworthy.
+assistant trustworthy. For the general terms (model, tools, agent, evals), see this
+[reference card](figures/ai-system-building-blocks.png); it describes AI systems in
+general, not only what this project has built.
 
 ## 1. Code does the maths, the AI does not
 
@@ -45,7 +47,8 @@ Results from the approved run ([`config_20261125T115528`](../evals/results/confi
 
 The negative control matters. A swap between two unrelated animals of the same group leaves
 no trace in the data, so a check that "caught" it would be suspicious. The results are
-measurements on simulated data only. They do not yet show performance on real data.
+measurements on simulated data only. They do not show performance on real data: the one
+run on real data so far had no known answers.
 
 ## 3. The AI may prepare, never decide
 
@@ -67,4 +70,4 @@ measurements on simulated data only. They do not yet show performance on real da
 The AI reviewer has been demonstrated once, not measured. In that demo it correctly called
 the planted problem real, and it left a flag on a clean sample open for a person to judge,
 rather than calling it an error. It also knew in advance which sample was planted, so this
-was not a blind test. A blind, repeated measurement of the AI reviewer is the next step.
+was not a blind test. A blind, repeated measurement of the AI reviewer has not been done.

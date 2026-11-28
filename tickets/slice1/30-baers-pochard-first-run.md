@@ -4,6 +4,9 @@
 (J Hered 115(1):19–31, doi:10.1093/jhered/esad069; Dryad doi:10.5061/dryad.6t1g1jx3m, CC0),
 then run it and review the report as a first observation (no truth file, so no catch rates).
 
+These are unresolved QC observations on data the authors had already filtered, not
+findings about individual birds, the study or its pedigree: there is no truth file.
+
 Facts from the files (checked 2026-11-28): Stacks v2.41 de novo; 141 captive birds from 21
 North American facilities, no wild birds; 26,454 SNPs, all `PASS`, already filtered by the
 authors (MAF ≥ 0.02, r = 0.90) and one SNP per catalog locus; CHROM is the Stacks catalog

@@ -186,8 +186,8 @@ server over the reviewer tools was moved into Slice 1 as ticket 27 (DECISION, di
 50. As the director, I want tests that need PLINK 2 to be skipped with a clear message
     (not passed) when PLINK 2 is missing, with the skip count visible, so that a missing
     tool never looks like a passing test.
-51. As the director, I want the code to be readable enough to explain line by line in a job
-    interview, so that I fully own the analysis.
+51. As the director, I want the code to be readable enough to explain line by line, so that I
+    can fully own the analysis.
 
 ## Implementation Decisions
 
@@ -427,6 +427,9 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
 Reports, data and tool binaries are not committed. Eval summary tables, simulation configs
 and seeds are committed, so every dataset can be regenerated.
 
+One exception (DECISION, director, 2026-11-28): one example report from simulated data is
+committed in `docs/example-report/`, without its filtered VCF and work files.
+
 ### Order of cuts if time runs short (DECISION, G-Q21)
 
 1. Sensitivity analysis; 2. second strength level; 3. figures; 4. the paralog error type.
@@ -601,9 +604,10 @@ mapping to a reference genome, removal of Z-linked loci and genetic sexing.
 
 ## Out of Scope
 
-- The MCP server and the agent that investigates flagged samples (after 28 November).
-- The Baer's Pochard dataset (after 28 November; Chaille et al. 2024, Dryad
-  doi:10.5061/dryad.6t1g1jx3m, CC0).
+- The agent that investigates flagged samples (after Slice 1). The read-only MCP server
+  was out of scope at first and moved into Slice 1 as ticket 27.
+- The Baer's Pochard dataset (Chaille et al. 2024, Dryad doi:10.5061/dryad.6t1g1jx3m,
+  CC0) was out of scope at first; its first run is ticket 30.
 - One SNP per RAD locus; LD pruning for the QC checks (it is applied to the PCA only).
 - Genetic sex checks (for example Z-linked heterozygosity in birds); `sex` is only validated.
 - Batch-effect testing; `batch` is only validated and summarised.
