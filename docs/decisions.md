@@ -102,3 +102,4 @@ recorded here.
 | 2026-11-28 | The README reports the first real-data run with overall numbers and limits, naming no birds; detailed notes are unresolved QC observations | `README.md`; `data/README.md` |
 | 2026-11-28 | Exception to G-Q20: one example report from simulated data is committed, without its filtered VCF and work files | spec: Git and files; `docs/example-report/` |
 | 2026-11-28 | CI on GitHub (Windows, pinned PLINK 2): lint and fast tests | `.github/workflows/ci.yml` |
+| 2026-11-28 | The eval check run `config_20261128T155754` is approved as a check run (scored identically to the baseline, which is unchanged) | `evals/results/README.md` |

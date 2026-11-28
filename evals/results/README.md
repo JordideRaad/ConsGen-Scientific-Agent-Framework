@@ -5,7 +5,7 @@ the details with provenance (`.json`: configs with checksums, software versions,
 
 | Run | What it is |
 |---|---|
-| [`config_20261128T155754`](config_20261128T155754.md) | Check run before publication: the main eval config at git commit `1d8b845`, clean tree. Its cases, clean-data results and PCA listing are identical to the current baseline's. **Awaiting the director's review.** |
+| [`config_20261128T155754`](config_20261128T155754.md) | Check run before publication: the main eval config at git commit `1d8b845`, clean tree. Its cases, clean-data results and PCA listing are identical to the current baseline's. Approved by the director, 2026-11-28, as a check run; the baseline is unchanged. |
 | [`config_20261125T115528`](config_20261125T115528.md) | **Current baseline** (approved by the director, 2026-11-25). Ticket 26: every planted error type, 10 seeds, the relative T11 rule at k = 3 (the new default), the PCA on in the swap cases and the clean datasets; git commit `7e6715d`, clean tree. Notes at the end of this file. |
 | [`substructure_150_20261125T121619`](substructure_150_20261125T121619.md) | Ticket 26: the swap cases on the substructured simulation (split 150), relative rule k = 3, PCA on; git commit `76c3f30`, clean tree. Approved as a measurement of this design (2026-11-25). Notes at the end of this file. |
 | [`config_20261122T124834`](config_20261122T124834.md) | Earlier baseline (absolute T11 rule). Ticket 12: every planted error type, 10 seeds, git commit `7c441e5`, clean tree. Kept for history; notes below. |
