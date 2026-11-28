@@ -81,3 +81,8 @@ recorded here.
 | 2026-11-23 | PDF report with fpdf2, from the same content as the Markdown, on every QC run, off in the eval and sensitivity analysis | spec: Slice 1 extension; ticket 18 |
 | 2026-11-25 | Priorities to 30 November: an honest README with a reviewer guide, a read-only MCP server over the existing tools (new dependency `mcp` approved), a pilot eval of the AI reviewer on planted-error reports, a one-page explainer | conversation, 2026-11-25 |
 | 2026-11-25 | Ticket 26 results: the main eval (`config_20261125T115528`) is the published baseline; the substructure_150 run is approved as a measurement of that design only; the PCA's between-groups list stays descriptive; later, section 7 may point to it when a group's centre is low | `evals/results/README.md`; ticket 26 |
+| 2026-11-28 | Ticket 27: a read-only MCP server (`sciagent mcp`, stdio, server `sciagent-qc-review`) with `report_summary` and the four reviewer checks; moved into Slice 1 | ticket 27; spec |
+| 2026-11-28 | `sciagent qc` writes `<report>.summary.json` (flags per check, checks not assessed, open items, approval pending), recorded in provenance; `report_summary` reads it | ticket 27 |
+| 2026-11-28 | Open items: every section 8 line that mentions ASSUMPTION or PARAMETER, shown with its leading label; one label per line is later work (ticket 29) | ticket 27; ticket 29 |
+| 2026-11-28 | `--root` is repeatable; the report and every file its provenance record names must lie inside a root, so the server reads simulated and public data only | ticket 27 |
+| 2026-11-28 | Ticket 27 approved; demo run recorded in `docs/mcp-demo.md` (not blind, one run: a demonstration, not a measurement) | ticket 27; `docs/mcp-demo.md` |

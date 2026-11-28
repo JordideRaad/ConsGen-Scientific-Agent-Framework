@@ -33,8 +33,10 @@ A second command runs an eval suite: it simulates datasets with known relatives 
 deliberately planted errors, runs the QC workflow on each, and reports per error type how
 often the problem was caught, and how often clean data was flagged by mistake.
 
-The MCP server and the agent that investigates flagged samples are not part of this spec;
-they come after 28 November and will be measured against this baseline (DECISION, G-Q1).
+The agent that investigates flagged samples is not part of this spec; it comes after
+28 November and will be measured against this baseline (DECISION, G-Q1). A read-only MCP
+server over the reviewer tools was moved into Slice 1 as ticket 27 (DECISION, director,
+2026-11-28).
 
 ## User Stories
 
@@ -440,7 +442,9 @@ Progress check with the director on 24 November.
   (CLAUDE.md rule 10).
 - **Seams** (confirmed by the director, 2026-11-20):
   1. **QC run** (main seam): inputs are a VCF, a sample sheet and a config; outputs are the
-     QC result and the files written. All tests of sample-sheet validation, variant QC,
+     QC result and the files written (among them, since ticket 27, `<report>.summary.json`:
+     the flags per check, the checks not assessed and the open items, for `report_summary`).
+     All tests of sample-sheet validation, variant QC,
      sample checks, pair checks, the report and provenance go through here. One smoke test
      covers the `sciagent qc` command.
   2. **Simulation:** input is a simulation config and a seed; outputs are the VCF, the

@@ -29,3 +29,26 @@ For each dataset: source, licence, the command that obtains it, file checksums a
   - `sim_seed1_samples.csv`: `36038da7b4c03eec67769e8cfc5301dc831d6b594fc41b71854622ac50040a9d`
   - `config/sim_default.toml` at the time: `6ae13a5259e22cd19e6ab0457c082ba977520eecbd31d151c53fae0f9a080d39`
 - **Date:** 2026-11-23 (ticket 15).
+
+### Simulated MCP demo dataset, seed 27 (`data/raw/sim_demo_low_depth/`)
+
+- **Source:** simulated as above, with one planted error: one sample's mean depth is 4
+  (`low_depth_mean = 4.0`, the only difference from `config/sim_default.toml`). No real
+  animals. ASSUMPTION: one clear planted error (4.0, the strongest low-depth level of the
+  evals; seed 27, the ticket number) suits a demo. The config's header still reads "All
+  off by default", copied from the default; it is left unchanged so its checksum matches
+  the one in this dataset's truth file.
+- **Purpose:** the demo of the MCP server (ticket 27). Its QC report goes to
+  `data/processed/sim_review/`. The project's `.mcp.json` lets the server read only that
+  folder, this dataset's raw folder and `config/`; it refuses a report whose provenance
+  record names a file anywhere else.
+- **Commands:**
+  - `.venv/Scripts/sciagent simulate --seed 27 --config config/sim_demo_low_depth.toml --out data/raw/sim_demo_low_depth`
+  - `.venv/Scripts/sciagent qc --vcf data/raw/sim_demo_low_depth/sim_seed27.vcf --samples data/raw/sim_demo_low_depth/sim_seed27_samples.csv --config config/qc_default.toml --out data/processed/sim_review`
+- **Contents:** 79 samples, as seed 1; the truth file names the planted sample
+  (`group3_18_L1`).
+- **SHA-256:**
+  - `sim_seed27.vcf`: `98bb4de89f282a2433de5357ad57640d48e8bf32b5598cb01e84b94791eac260`
+  - `sim_seed27_samples.csv`: `1fa8249050a64c2ea43faffcd55544d37a96f0942d1ba359ebef66161cdf6915`
+  - `config/sim_demo_low_depth.toml`: `350e483a30ead01976f01f28d281f27e013493b86c3e350b2e794f2bad742964`
+- **Date:** 2026-11-28 (ticket 27).

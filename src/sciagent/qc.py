@@ -18,7 +18,14 @@ from sciagent.pca import PcaResult, not_assessed, run_pca, run_unrelated_pca
 from sciagent.pdfreport import write_pdf
 from sciagent.plink import find_plink2, plink2_version
 from sciagent.provenance import now, sha256, write_provenance
-from sciagent.report import ReportInputs, report_lines, write_report
+from sciagent.report import (
+    ReportInputs,
+    report_lines,
+    summary_file,
+    summary_record,
+    write_report,
+    write_summary,
+)
 from sciagent.samplechecks import SampleChecksResult, run_sample_checks
 from sciagent.samplesheet import (
     SheetValidation,
@@ -300,6 +307,11 @@ def run_qc(
     # made from them, so the two cannot disagree.
     lines = report_lines(report_inputs)
     report_path = write_report(lines, report_path)
+    provenance_name = report_path.stem + ".provenance.json"
+    summary_path = write_summary(
+        summary_record(report_inputs, provenance_name),
+        summary_file(report_path),
+    )
     pdf_path, pdf_error = None, None
     if pdf:
         # DECISION (director, 2026-11-23, after the ticket 18 review): the
@@ -315,7 +327,7 @@ def run_qc(
     if pdf_path:
         outputs_extra["report_pdf"] = pdf_path
     provenance_path = write_provenance(
-        report_path.with_name(report_path.stem + ".provenance.json"),
+        report_path.with_name(provenance_name),
         inputs={"vcf": vcf, "sample_sheet": sample_sheet, "config": config},
         thresholds=thresholds,
         tools=tools,
@@ -323,6 +335,7 @@ def run_qc(
         chromosome_selection=chromosome_selection.record(),
         outputs={
             "report_markdown": report_path,
+            "report_summary": summary_path,
             "filtered_vcf": variant_qc.filtered_vcf,
             "figure_heterozygosity": sample_checks.figures[0],
             "figure_depth": sample_checks.figures[1],
