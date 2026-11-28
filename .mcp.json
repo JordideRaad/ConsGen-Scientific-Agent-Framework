@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sciagent-qc-review": {
+      "command": ".venv/Scripts/sciagent.exe",
+      "args": ["mcp", "--root", "data/processed/sim_review"]
+    }
+  }
+}
