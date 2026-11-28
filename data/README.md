@@ -39,8 +39,9 @@ For each dataset: source, licence, the command that obtains it, file checksums a
   off by default", copied from the default; it is left unchanged so its checksum matches
   the one in this dataset's truth file.
 - **Purpose:** the demo of the MCP server (ticket 27). Its QC report goes to
-  `data/processed/sim_review/`, the only folder the project's `.mcp.json` lets the server
-  read, so the server never sees other data.
+  `data/processed/sim_review/`. The project's `.mcp.json` lets the server read only that
+  folder, this dataset's raw folder and `config/`; it refuses a report whose provenance
+  record names a file anywhere else.
 - **Commands:**
   - `.venv/Scripts/sciagent simulate --seed 27 --config config/sim_demo_low_depth.toml --out data/raw/sim_demo_low_depth`
   - `.venv/Scripts/sciagent qc --vcf data/raw/sim_demo_low_depth/sim_seed27.vcf --samples data/raw/sim_demo_low_depth/sim_seed27_samples.csv --config config/qc_default.toml --out data/processed/sim_review`

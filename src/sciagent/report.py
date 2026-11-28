@@ -1208,9 +1208,15 @@ def open_items(r: ReportInputs) -> list[dict]:
 def not_assessed(r: ReportInputs) -> list[str]:
     """The checks, or parts of checks, that did not run, with the reason, so that a check
     that was not assessed is never read as one that found nothing (CODING_STANDARDS #3)."""
-    s, p = r.sample_checks, r.pair_checks
+    s, p, v = r.sample_checks, r.pair_checks, r.variant_qc
     items = [f"{check}: not run in this version" for check in r.checks_not_run]
-    if site_status := too_few_sites(r.variant_qc.n_retained, r.thresholds):
+    groups = sorted({row.group for row in s.rows if row.group})
+    items += [
+        f"heterozygote excess, group {g}: fewer than T12 individuals"
+        for g in groups
+        if g not in v.hwe_groups
+    ]
+    if site_status := too_few_sites(v.n_retained, r.thresholds):
         items.append(f"sample checks and pair checks: {site_status}")
     items += [
         f"heterozygosity outliers, group {g}: fewer than T12 individuals"
@@ -1219,7 +1225,7 @@ def not_assessed(r: ReportInputs) -> list[str]:
     items += [
         f"heterozygosity outliers, group {g}: no spread (scaled MAD 0)" for g in s.groups_no_spread
     ]
-    if p.status != "assessed":
+    if p.status != "assessed" and not site_status:  # else already listed above
         items.append(f"pair checks: {p.status}")
     items += [
         f"extreme kinship pattern, group {g}: fewer than T12 individuals"
@@ -1243,7 +1249,10 @@ def not_assessed(r: ReportInputs) -> list[str]:
     if r.pca is None:
         items.append("PCA: switched off for this run")
     elif r.pca.status != "assessed":
-        items.append(f"PCA: {r.pca.status}")
+        items.append(f"PCA: {r.pca.status.removeprefix('not assessed: ')}")
+    elif r.pca.unrelated is not None and r.pca.unrelated.status != "assessed":
+        reason = r.pca.unrelated.status.removeprefix("not assessed: ")
+        items.append(f"PCA on unrelated individuals: {reason}")
     return items
 
 

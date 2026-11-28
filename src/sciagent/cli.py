@@ -21,6 +21,11 @@ The AI reviewer uses them on simulated and public data only.
 For your own data, run them locally and read the output yourself
 (CLAUDE.md rule 6; DECISION, director, 2026-11-24)."""
 
+MCP_DESCRIPTION = """Serve the read-only reviewer tools to an LLM client over MCP (stdio).
+Their output goes to the LLM, so every --root must hold simulated and public data only
+(CLAUDE.md rule 6; DECISION, director, 2026-11-24). The report and every file its
+provenance record names must lie inside a --root (ticket 27)."""
+
 EXIT_INPUT_ERROR = 2
 EXIT_TOOL_ERROR = 3
 
@@ -92,10 +97,14 @@ def build_parser() -> argparse.ArgumentParser:
         "mcp",
         help="serve the reviewer tools to an LLM client over MCP (stdio, read-only)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=CHECK_DESCRIPTION,
+        description=MCP_DESCRIPTION,
     )
     mcp_cmd.add_argument(
-        "--root", type=Path, required=True, help="folder of QC reports the tools may read"
+        "--root",
+        type=Path,
+        action="append",
+        required=True,
+        help="a folder the tools may read (repeat for the report, data and config folders)",
     )
 
     # A clean dataset for a first `sciagent qc` run (DECISION, director, 2026-11-23).
@@ -150,8 +159,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "check":
             _run_check(args)
         elif args.command == "mcp":
-            if not args.root.is_dir():
-                raise QcInputError(f"--root {args.root} is not a folder")
+            for root in args.root:
+                if not root.is_dir():
+                    raise QcInputError(f"--root {root} is not a folder")
             # Imported here so the other commands do not load the MCP package.
             from sciagent.mcpserver import build_server
 

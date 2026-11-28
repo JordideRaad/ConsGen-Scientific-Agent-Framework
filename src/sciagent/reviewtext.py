@@ -14,6 +14,16 @@ from sciagent.reviewtools import (
     summarise_by,
 )
 
+SUMMARY_KEYS = (
+    "dataset",
+    "samples",
+    "sample_checks",
+    "pair_checks",
+    "not_assessed",
+    "open_items",
+    "approval",
+)
+
 
 def _number(value: float | None, digits: int = 3) -> str:
     """A value rounded for display; "n/a" for None or NaN (NaN is the only value != itself)."""
@@ -81,7 +91,19 @@ def report_summary_text(report: Path) -> str:
             f"no summary file next to {folder.report.name} (expected {path.name}); the report "
             "was written before ticket 27: rerun `sciagent qc` to get one"
         )
-    s = json.loads(path.read_text(encoding="utf-8"))
+    rerun = "rerun `sciagent qc` to write a new one"
+    try:
+        s = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise QcInputError(
+            f"summary file {path.name} is not valid JSON ({error}); {rerun}"
+        ) from None
+    missing = [key for key in SUMMARY_KEYS if key not in s]
+    if missing:
+        raise QcInputError(
+            f"summary file {path.name} lacks {', '.join(missing)} (damaged, or from an older "
+            f"version); {rerun}"
+        )
     out = [f"dataset: {s['dataset']}", f"samples: {s['samples']}", "sample-check flags:"]
     out += [
         f"  {check}: {e['flags']} ({', '.join(e['samples'])})"
@@ -104,5 +126,7 @@ def report_summary_text(report: Path) -> str:
         f"  [{item['label']}] {item['text'].removeprefix('- ')}" for item in s["open_items"]
     ] or ["  none"]
     out.append(f"approval: {s['approval']}")
-    out.append(f"provenance: {(folder.report.parent / s['provenance']).resolve()}")
+    # The record the tools actually opened, not a name read from the summary file.
+    record = folder.report.with_name(folder.report.stem + ".provenance.json")
+    out.append(f"provenance: {record.resolve()}")
     return "\n".join(out)

@@ -9,18 +9,22 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 from conftest import QC_TEST_CONFIG, hwe_genotypes, write_dataset
 from test_reviewer_tools import _folder_checksums, report_with_shallow_hets
 
 from sciagent.qc import run_qc
 
+CONFIG_ROOT = Path(QC_TEST_CONFIG).parent
 TOOLS = {"report_summary", "check_stats", "check_overlap", "check_summary", "check_provenance"}
 
 
-def _server(root):
+def _server(root, *more_roots):
+    """The server with `root` and the test config's folder as allowed roots (the reports'
+    provenance records name that config as an input), unless other roots are given."""
     import sciagent.mcpserver as mcpserver
 
-    return mcpserver.build_server(root)
+    return mcpserver.build_server([root, *more_roots] if more_roots else [root, CONFIG_ROOT])
 
 
 def _ask(server, request):
@@ -225,3 +229,96 @@ def test_the_tools_change_nothing_in_the_report_folder(tmp_path, plink2):
     _ask(server, ("check_provenance", {"report": report}))
 
     assert _folder_checksums(folder) == before
+
+
+# --- Code-review findings (2026-11-28) -----------------------------------------------------
+
+
+def test_inputs_outside_every_root_are_refused_before_a_tool_runs(tmp_path, plink2):
+    """Planted error: the report lies inside the root, but its inputs (VCF, sample sheet,
+    config) do not. The tools would read them, so the server refuses and names them."""
+    result = report_with_shallow_hets(tmp_path)
+    server = _server(tmp_path / "out", tmp_path / "out")  # the report's folder only
+
+    for tool, extra in (("check_summary", {"column": "batch"}), ("report_summary", {})):
+        answer = _ask(server, (tool, {"report": str(result.report_path), **extra}))
+        assert answer.is_error
+        assert "outside" in _text(answer) and "sample_sheet" in _text(answer)
+
+    allowed = _server(tmp_path / "out", tmp_path, CONFIG_ROOT)  # every input inside a root
+    answer = _ask(
+        allowed, ("check_summary", {"report": str(result.report_path), "column": "batch"})
+    )
+    assert not answer.is_error, _text(answer)
+
+
+def test_a_report_path_relative_to_the_root_is_found(tmp_path, plink2):
+    result = report_with_shallow_hets(tmp_path)
+    relative = result.report_path.relative_to(tmp_path)
+
+    answer = _ask(_server(tmp_path), ("report_summary", {"report": str(relative)}))
+
+    assert not answer.is_error, _text(answer)
+
+
+def test_a_damaged_summary_file_is_a_clear_tool_error(tmp_path, plink2):
+    result = report_with_shallow_hets(tmp_path)
+    summary_path = result.report_path.with_name(result.report_path.stem + ".summary.json")
+    for damage in ("{", '{"samples": 3}'):
+        summary_path.write_text(damage, encoding="utf-8")
+
+        answer = _ask(_server(tmp_path), ("report_summary", {"report": str(result.report_path)}))
+
+        assert answer.is_error
+        assert summary_path.name in _text(answer) and "sciagent qc" in _text(answer)
+
+
+def test_not_assessed_lists_the_unrelated_pca_and_untested_heterozygote_excess():
+    """Known answer on a hand-made report: two groups too small for the heterozygote-excess
+    test, an unrelated PCA not assessed; and with too few sites, the pair checks are listed
+    once, not twice."""
+    from types import SimpleNamespace as NS
+
+    from sciagent.report import not_assessed
+
+    def report(n_retained, pair_status):
+        return NS(
+            checks_not_run=[],
+            thresholds={"min_retained_sites": 100},
+            variant_qc=NS(n_retained=n_retained, hwe_groups=["c"]),
+            sample_checks=NS(
+                rows=[NS(group=g) for g in ("a", "b", "c")],
+                groups_too_small=[],
+                groups_no_spread=[],
+            ),
+            pair_checks=NS(
+                status=pair_status,
+                kinship_pattern_too_small=[],
+                kinship_pattern_no_spread=[],
+                kinship_pattern_too_few_medians=[],
+                not_in_a_group=[],
+                pairs=[],
+            ),
+            pca=NS(status="assessed", unrelated=NS(status="not assessed: too few unrelated")),
+        )
+
+    items = not_assessed(report(500, "assessed"))
+    assert "heterozygote excess, group a: fewer than T12 individuals" in items
+    assert "heterozygote excess, group b: fewer than T12 individuals" in items
+    assert not any("group c" in item for item in items)
+    assert "PCA on unrelated individuals: too few unrelated" in items
+
+    few = not_assessed(report(50, "not assessed: too few sites"))
+    assert sum("pair checks" in item for item in few) == 1
+
+
+def test_the_mcp_command_takes_several_roots_and_warns_about_private_data(capsys):
+    from sciagent.cli import build_parser, main
+
+    args = build_parser().parse_args(["mcp", "--root", "a", "--root", "b"])
+    assert args.root == [Path("a"), Path("b")]
+    with pytest.raises(SystemExit):
+        main(["mcp", "--help"])
+    help_text = capsys.readouterr().out
+    assert "simulated and public data only" in help_text
+    assert "run them locally" not in help_text

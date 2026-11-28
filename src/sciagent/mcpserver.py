@@ -2,10 +2,11 @@
 
 MCP (Model Context Protocol) is how an LLM client such as Claude Code calls tools. This server
 offers five tools: `report_summary` and the four ticket-21 checks. Each returns the same
-compact text as `sciagent check`. Started with `sciagent mcp --root <folder>` over stdio, so it
-is local only and opens no network port. Every report path must lie inside the root, so a
-client cannot point the tools at other folders (CLAUDE.md rule 6). The tools only read
-(rule 14); the maths is in `reviewtools` (rule 1).
+compact text as `sciagent check`. Started with `sciagent mcp --root <folder> [--root ...]`
+over stdio, so it is local only and opens no network port. The report, and every input and
+output its provenance record names (the files the tools read), must lie inside a root, so a
+client cannot make the tools read other folders (CLAUDE.md rule 6; DECISION, director,
+2026-11-28). The tools only read (rule 14); the maths is in `reviewtools` (rule 1).
 """
 
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from mcp.types import ToolAnnotations
 
 from sciagent import reviewtext
 from sciagent.errors import QcInputError, ToolNotFoundError, ToolRunError
+from sciagent.reviewtools import open_report
 
 SERVER_NAME = "sciagent-qc-review"
 
@@ -35,17 +37,39 @@ READ_ONLY = ToolAnnotations(
 )
 
 
-def build_server(root: Path) -> MCPServer:
-    """The MCP server; every report it reads must lie inside `root` (a folder)."""
-    root = Path(root).resolve()
+def build_server(roots: Path | list[Path]) -> MCPServer:
+    """The MCP server; a report, and every file its provenance record names, must lie inside
+    one of `roots` (folders)."""
+    roots = [Path(r).resolve() for r in ([roots] if isinstance(roots, (str, Path)) else roots)]
+    shown = ", ".join(str(r) for r in dict.fromkeys(roots))
+
+    def inside(path: Path) -> bool:
+        return any(path.resolve().is_relative_to(root) for root in roots)
+
+    def find(report: str) -> Path:
+        """A relative report path is taken from the first root that has it."""
+        path = Path(report)
+        if path.is_absolute():
+            return path.resolve()
+        candidates = [(root / path).resolve() for root in roots]
+        return next((c for c in candidates if c.is_file()), candidates[0])
 
     def read_inside_root(report: str, tool: Callable[..., str], *args: object) -> str:
-        """Refuse a report outside the root; turn our expected errors into tool errors, so
-        the client sees the clear message instead of a crash."""
-        path = Path(report).resolve()
-        if not path.is_relative_to(root):
-            raise ToolError(f"report {path} is outside the allowed root {root}; not read")
+        """Refuse a report, or a file its record names, outside the roots; turn our expected
+        errors into tool errors, so the client sees the clear message instead of a crash."""
+        path = find(report)
+        if not inside(path):
+            raise ToolError(f"report {path} is outside the allowed roots ({shown}); not read")
         try:
+            folder = open_report(path)
+            named = {**folder.inputs, **folder.outputs}
+            outside = [f"{role} {p.resolve()}" for role, p in named.items() if not inside(p)]
+            if outside:
+                raise ToolError(
+                    "the report's provenance record names files outside the allowed roots "
+                    f"({shown}), which the tools would read: {'; '.join(outside)}; not read. "
+                    "Start the server with a --root for each folder"
+                )
             return tool(path, *args)
         except (QcInputError, ToolNotFoundError, ToolRunError) as error:
             raise ToolError(str(error)) from None
