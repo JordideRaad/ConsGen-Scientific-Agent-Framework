@@ -23,6 +23,7 @@ king_first_degree_min = 0.177     # T9
 king_second_degree_min = 0.0884   # T9
 king_third_degree_min = 0.0442    # T9
 min_replicate_concordance = 0.95  # T10: share of identical non-missing genotypes for "same individual"
+duplicate_min_concordance = 0.95  # T19: an undeclared duplicate-level pair is a duplicate only at this concordance or above; below it, probably close relatives (PARAMETER, equal to T10 for now: DECISION, director, 2026-11-28, ticket 30)
 extreme_kinship_median = -0.05    # T11: with T18 = 0, flag samples whose median kinship to the others of their own sampling group is below this; always used for the report's descriptive count per group
 extreme_kinship_relative_mads = 3.0  # T18: k > 0 = flag below the group's median of median kinships - k x scaled MAD (the default, k = 3: DECISION, director, 2026-11-25, ticket 26); 0 = the absolute rule (T11) instead (PARAMETER)
 min_group_size = 5                # T12: sampling groups with fewer individuals are "too small to assess"

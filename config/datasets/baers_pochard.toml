@@ -1,0 +1,22 @@
+# Dataset file for the Baer's Pochard ddRAD data (ticket 30; see data/README.md).
+# Pass it with: sciagent qc ... --dataset config/datasets/baers_pochard.toml
+# Each [[limitation]] appears in section 9 of the report with its label.
+
+[dataset]
+name = "Baer's Pochard ddRAD, Chaille et al. 2024 (Dryad doi:10.5061/dryad.6t1g1jx3m, CC0)"
+
+[[limitation]]
+label = "DECISION"
+text = "The input VCF was already filtered by its authors (Stacks v2.41 de novo; MAF >= 0.02, loci in at least 90% of birds (r = 0.90), one SNP per catalog locus). This QC runs its site filters on already-filtered data with the default thresholds, so its site counts are not a QC of the raw data (director, 2026-11-28, ticket 30)."
+
+[[limitation]]
+label = "ASSUMPTION"
+text = "Z/W-linked loci cannot be identified: the VCF is de novo (CHROM is a Stacks catalog locus, not a chromosome) and the sex of every bird is unknown. All loci are kept; Z/W-linked loci, if present, can make females look less heterozygous (higher F_HOM) and affect kinship (director, 2026-11-28, ticket 30)."
+
+[[limitation]]
+label = "DECISION"
+text = "One sampling group (captive_NA) for all 141 captive birds, sex unknown, one batch (one NovaSeq lane), from the authors' population map (director, 2026-11-28, ticket 30)."
+
+[[limitation]]
+label = "DECISION"
+text = "The pair 185-199 is borderline: KING 0.463 and concordance 0.953 in the first run, just above T19 = 0.95, so it is reported as a duplicate. It cannot be resolved without a replicate benchmark for this study's ddRAD data or the studbook (director, 2026-11-28, ticket 30)."

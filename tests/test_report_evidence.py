@@ -63,7 +63,7 @@ def test_an_undeclared_duplicate_is_named_in_the_sheet_section_and_the_summary(t
 
     text = report(run_qc(vcf, sheet, QC_TEST_CONFIG, tmp_path / "out", pca=False, pdf=False))
 
-    message = "1 duplicate-level pair is not declared as replicates"
+    message = "1 undeclared pair is flagged as a duplicate"
     assert message in section(text, 3) and message in summary(text)
     assert "count them as separate individuals" in section(text, 3)
     assert "fix the sample sheet and rerun" in section(text, 3)
@@ -94,6 +94,33 @@ def with_dropout(tmp_path):
     return unlinked(tmp_path, genotypes)
 
 
+def test_without_a_heterozygosity_flag_another_source_comes_first(tmp_path, plink2):
+    # C3 (DECISION, director, 2026-11-28, ticket 30): explanations are ordered by evidence.
+    # With T8 = 50 no sample is flagged for heterozygosity, so low heterozygosity has no
+    # supporting flag: a founder from another source population or lineage comes first.
+    vcf, sheet = with_dropout(tmp_path)
+    text = QC_TEST_CONFIG.read_text(encoding="utf-8")
+    config = tmp_path / "wide_t8.toml"
+    config.write_text(
+        re.sub(r"(?m)^het_outlier_mads = [0-9.]+", "het_outlier_mads = 50.0", text),
+        encoding="utf-8",
+    )
+
+    result = run_qc(vcf, sheet, config, tmp_path / "out", pca=False, pdf=False)
+
+    assert result.sample_checks.flags == []
+    (flag,) = [
+        f
+        for f in result.pair_checks.flags
+        if f.check == "extreme kinship pattern" and f.sample_a == "g5"
+    ]
+    evidence = flag.evidence
+    first = evidence.index("a founder from another source population or lineage")
+    assert "(not flagged as less heterozygous)" in evidence
+    assert "within its group's range" not in evidence
+    assert first < evidence.index("low heterozygosity") < evidence.index("chance")
+
+
 def test_the_t11_flag_names_low_heterozygosity_first_and_shows_h_o_and_f_hom(tmp_path, plink2):
     vcf, sheet = with_dropout(tmp_path)
 
@@ -106,7 +133,7 @@ def test_the_t11_flag_names_low_heterozygosity_first_and_shows_h_o_and_f_hom(tmp
         if f.check == "extreme kinship pattern" and f.sample_a == "g5"
     ]
     evidence = flag.evidence
-    assert evidence.index("low heterozygosity") < evidence.index("another population")
+    assert evidence.index("low heterozygosity") < evidence.index("another source population")
     assert "chance" in evidence and "contamination" not in evidence
     assert re.search(r"H_O 0\.\d{3}", evidence) and re.search(r"F_HOM -?0\.\d{3}", evidence)
 

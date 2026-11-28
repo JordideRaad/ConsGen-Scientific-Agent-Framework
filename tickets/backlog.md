@@ -1,0 +1,23 @@
+# Backlog
+
+Work agreed but not started. Each item becomes a ticket only when the director asks for it.
+Added by the director on 2026-11-28, after ticket 30 (the first run on real public data).
+Slice 1 is frozen after ticket 30 (DECISION, director, 2026-11-28).
+
+1. **Duplicates and close relatives in inbred populations, with a real replicate benchmark.**
+   In the Baer's Pochard data, parent–offspring pairs reach the KING duplicate bin (concordance
+   0.83–0.85) and 185–199 sits just above T19 = 0.95 (0.953). Concordance alone does not
+   separate them; candidates include the share of opposite homozygotes (IBS0). Needs declared
+   replicates of real ddRAD data to set T19 (ticket 30, B1).
+2. **Sensitivity run of T1 and T2 on the Baer's Pochard data** (review finding C1): the depth
+   mask causes all 8,449 call-rate removals and T2 removes 4,322 sites without a paralog
+   signal. Add T19 variants to `evals/sensitivity.toml` (T19 is a PARAMETER not yet varied).
+3. **Rare-allele count per sample, and PCA evidence for the candidate explanations** (C3):
+   the PCA on unrelated individuals (KING below second degree) with relatives projected onto
+   it, and only then an outlier rule.
+4. **Chromosome naming beyond numbers**: names such as `X`, `Y`, `MT` or `chrZ` in
+   reference-mapped VCFs, and `chr` plus digits (`chr27`), are still read as human chromosomes by PLINK 2 (ticket 30 covers names
+   made only of digits).
+5. **Blind pilot of the AI reviewer** (A3): which LLM and how it is called, how many reports,
+   scoring, and how blindness is enforced.
+6. **A literature source for T19** (`docs/threshold-sources.md`, T19).

@@ -40,6 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
     qc.add_argument("--samples", type=Path, required=True, help="sample sheet (CSV)")
     qc.add_argument("--config", type=Path, required=True, help="QC thresholds (TOML)")
     qc.add_argument("--out", type=Path, required=True, help="output folder")
+    qc.add_argument(
+        "--dataset", type=Path, help="optional dataset file: its limitations go in the report"
+    )
 
     evaluation = commands.add_parser("eval", help="run the eval suite (simulated planted errors)")
     evaluation.add_argument("--config", type=Path, required=True, help="eval config (TOML)")
@@ -141,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "qc":
-            result = run_qc(args.vcf, args.samples, args.config, args.out)
+            result = run_qc(args.vcf, args.samples, args.config, args.out, dataset=args.dataset)
             print(f"report: {result.report_path}")
             print(f"provenance: {result.provenance_path}")
             if result.pdf_path:

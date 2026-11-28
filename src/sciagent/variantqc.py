@@ -21,7 +21,7 @@ import numpy as np
 from sciagent.errors import QcInputError, ToolRunError
 from sciagent.plink import plink_number, read_plink_table, run_plink2, write_keep_file
 from sciagent.samplesheet import SampleRecord, SampleSheet, first_rows
-from sciagent.vcf import MISSING, VcfData
+from sciagent.vcf import MISSING, VcfData, plink_contig_name
 
 BASES = {"A", "C", "G", "T"}
 
@@ -136,12 +136,13 @@ def _write_vcf(
                 gt = "./." if a == MISSING else f"{a}/{b}"
                 dp = "." if data.depths[i, j] == MISSING else str(data.depths[i, j])
                 cells.append(f"{gt}:{dp}")
+            chrom = plink_contig_name(data.chrom[i]) if for_plink else data.chrom[i]
             if for_plink:
                 site_id, qual, filt, info = f"v{i}", ".", ".", "."
             else:
                 site_id, qual, filt, info = data.ids[i], data.qual[i], data.filter[i], data.info[i]
             out.write(
-                f"{data.chrom[i]}\t{data.pos[i]}\t{site_id}\t{data.ref[i]}\t{data.alt[i]}\t"
+                f"{chrom}\t{data.pos[i]}\t{site_id}\t{data.ref[i]}\t{data.alt[i]}\t"
                 f"{qual}\t{filt}\t{info}\tGT:DP\t" + "\t".join(cells) + "\n"
             )
 

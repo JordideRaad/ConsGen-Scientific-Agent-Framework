@@ -127,7 +127,8 @@ def _qc_with(tmp_path, old, new, name="qc_changed.toml"):
 def test_a_duplicate_flagged_only_by_another_check_is_other_reason(tmp_path, plink2):
     # Concordance of 1.0 required: the planted pair (independent reads, about 0.98) is not a
     # duplicate finding, but it is flagged as a duplicate-level pair with low concordance.
-    qc = _qc_with(tmp_path, "min_replicate_concordance = 0.95", "min_replicate_concordance = 1.0")
+    # Undeclared pairs use T19 since ticket 30 (T10 checks declared replicates only).
+    qc = _qc_with(tmp_path, "duplicate_min_concordance = 0.95", "duplicate_min_concordance = 1.0")
 
     result = run_eval(eval_config(tmp_path, qc_config=qc))
 

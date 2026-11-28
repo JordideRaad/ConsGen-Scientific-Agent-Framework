@@ -182,14 +182,24 @@ def concordance(genotypes: np.ndarray, a: int, b: int) -> float | None:
 
 
 def _pair_flags(
-    pair: PairRow, group: dict[str, str], individual: dict[str, str], t: dict[str, float | int]
+    pair: PairRow,
+    group: dict[str, str],
+    individual: dict[str, str],
+    t: dict[str, float | int],
+    het_directions: dict[str, str],
 ) -> list[PairFlag]:
-    """Flags a, b and c, and the three 'nothing silent' flags, for one pair."""
+    """Flags a, b and c, and the three 'nothing silent' flags, for one pair.
+    het_directions: see run_pair_checks."""
     a, b, kinship, conc = pair.sample_a, pair.sample_b, pair.kinship, pair.concordance
     evidence = f"KING {kinship:.3f}" + (f", concordance {conc:.3f}" if conc is not None else "")
-    min_conc = t["min_replicate_concordance"]
+    min_conc = t["min_replicate_concordance"]  # T10: declared replicates
+    # T19 (PARAMETER, DECISION, director, 2026-11-28, ticket 30): an undeclared pair is a
+    # duplicate only at a higher concordance; parent-offspring pairs can reach the KING
+    # duplicate bin with concordance well below it.
+    dup_conc = t["duplicate_min_concordance"]
     duplicate_level = pair.degree == "duplicate"
     matches = duplicate_level and conc is not None and conc >= min_conc
+    is_duplicate = duplicate_level and conc is not None and conc >= dup_conc
     flags = []
     if pair.declared_replicates:
         if pair.degree == NOT_ASSESSED or conc is None:
@@ -222,7 +232,7 @@ def _pair_flags(
     below_t17 = _duplicate_below_t17(pair, t)
     if below_t17:
         flags.append(below_t17)
-    if matches:
+    if is_duplicate:
         unsheeted = not individual[a] or not individual[b]
         why = (
             "a sample is not in the sheet" if unsheeted else "the sheet gives different individuals"
@@ -234,11 +244,17 @@ def _pair_flags(
                 "duplicate",
                 FINDING,
                 kinship,
-                f"KING >= {t['king_duplicate_min']} and concordance >= {min_conc}",
+                f"KING >= {t['king_duplicate_min']} and concordance >= {dup_conc} (T19)",
                 f"{evidence}; {why}",
             )
         )
     elif duplicate_level:
+        # DECISION (director, 2026-11-28, ticket 30, C3): contamination is offered only when
+        # a sample of the pair is flagged as more heterozygous than its group.
+        mixed = [s for s in (a, b) if het_directions.get(s) == "more"]
+        contamination = "".join(
+            f"; or contamination: {s} is more heterozygous than its group" for s in mixed
+        )
         flags.append(
             PairFlag(
                 a,
@@ -246,8 +262,8 @@ def _pair_flags(
                 "duplicate-level pair with low concordance",
                 NEEDS_REVIEW,
                 kinship,
-                f"concordance < {min_conc}",
-                f"{evidence}; can reflect contamination or a poor library",
+                f"concordance < {dup_conc} (T19)",
+                f"{evidence}; probably close relatives, check against the pedigree" + contamination,
             )
         )
     if pair.degree in CLOSE and group[a] and group[b] and group[a] != group[b]:
@@ -371,6 +387,7 @@ def _extreme_kinship_pattern(
     site_stat_samples: list[str],
     t: dict[str, float | int],
     stats: dict[str, tuple[float | None, float | None]] | None = None,
+    het_directions: dict[str, str] | None = None,
 ) -> tuple[dict[str, float], list[PairFlag], list[str], list[str], list[str]]:
     """Check d. DECISION (director, 2026-11-21): a sample's median KING kinship to the
     site-statistic samples of its own sampling group, leaving out its declared replicates
@@ -408,9 +425,8 @@ def _extreme_kinship_pattern(
             medians[s],
             limits[group[s]].text,
             f"median KING kinship to the {len(within[s])} other samples of group "
-            f"{group[s]}{_stats_note(stats, s)}; usually low heterozygosity (inbreeding, or "
-            "allelic dropout at low depth; KING-robust divides by the heterozygous calls), or "
-            "chance near the threshold; less often a sample from another population",
+            f"{group[s]}{_stats_note(stats, s)}; "
+            + _kinship_pattern_causes((het_directions or {}).get(s) == "less"),
         )
         for s in samples
         if s in medians and group[s] in limits and medians[s] < limits[group[s]].limit
@@ -456,6 +472,31 @@ def _limits(
     return limits, no_spread, too_few
 
 
+# Candidate explanations of the extreme kinship pattern (ASSUMPTION: candidates, not a
+# diagnosis). KING-robust divides by the heterozygous calls, so low heterozygosity lowers it.
+LOW_HETEROZYGOSITY = (
+    "low heterozygosity (inbreeding, or allelic dropout at low depth; KING-robust divides by "
+    "the heterozygous calls)"
+)
+ANOTHER_SOURCE = "a founder from another source population or lineage"
+CHANCE = "chance near the threshold"
+
+
+def _kinship_pattern_causes(less_heterozygous: bool) -> str:
+    """The candidate explanations, ordered by evidence (DECISION, director, 2026-11-28,
+    ticket 30, C3): low heterozygosity first only when the sample is flagged as less
+    heterozygous than its group; otherwise another source first."""
+    if less_heterozygous:
+        causes = [f"{LOW_HETEROZYGOSITY} (flagged less heterozygous)", ANOTHER_SOURCE, CHANCE]
+    else:
+        causes = [
+            f"{ANOTHER_SOURCE} (not flagged as less heterozygous)",
+            LOW_HETEROZYGOSITY,
+            CHANCE,
+        ]
+    return "candidate explanations, by evidence: " + "; ".join(causes)
+
+
 def _stats_note(stats: dict[str, tuple[float | None, float | None]] | None, s: str) -> str:
     """The sample's H_O and F_HOM for a T11 flag (ticket 20), or nothing if unknown."""
     if not stats or s not in stats:
@@ -475,6 +516,7 @@ def run_pair_checks(
     thresholds: dict[str, float | int],
     work_dir: Path,
     sample_stats: dict[str, tuple[float | None, float | None]] | None = None,
+    het_directions: dict[str, str] | None = None,
 ) -> PairChecksResult:
     """Run the pair checks on the retained sites.
 
@@ -483,6 +525,8 @@ def run_pair_checks(
     samples: VCF order; rows: sample_id -> its first sample-sheet row.
     site_stat_samples: one sample per individual; counts the individuals per group (T12).
     sample_stats: sample -> (H_O, F_HOM), shown in a T11 flag's evidence (ticket 20).
+    het_directions: sample -> "more" or "less" heterozygous than its group, for samples
+        with a heterozygosity flag; orders the candidate explanations (ticket 30).
     thresholds: uses T9 (king_*_min), T10 (min_replicate_concordance), T11
         (extreme_kinship_median), T12 (min_group_size), T17 (min_shared_sites) and T18
         (extreme_kinship_relative_mads).
@@ -509,7 +553,7 @@ def run_pair_checks(
         needs_concordance = declared or degree == "duplicate"
         conc = concordance(genotypes, position[a], position[b]) if needs_concordance else None
         pair = PairRow(a, b, kinship, degree, conc, declared, shared_sites=shared)
-        pair_flags = _pair_flags(pair, group, individual, t)
+        pair_flags = _pair_flags(pair, group, individual, t, het_directions or {})
         pair.flags = [f.check for f in pair_flags]
         pairs.append(pair)
         flags += pair_flags
@@ -534,7 +578,14 @@ def run_pair_checks(
     ]
 
     medians, pattern_flags, too_small, no_spread, too_few = _extreme_kinship_pattern(
-        pairs, samples, group, individual, site_stat_samples, t, sample_stats
+        pairs,
+        samples,
+        group,
+        individual,
+        site_stat_samples,
+        t,
+        sample_stats,
+        het_directions or {},
     )
     flags += pattern_flags
     assessed_groups = {group[s] for s in samples if group[s]} - set(too_small)

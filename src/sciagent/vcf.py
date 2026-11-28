@@ -20,6 +20,32 @@ MAX_ALLELE_INDEX = 127  # largest allele number that fits in the int8 genotype a
 FIXED_COLUMNS = ["#CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER", "INFO", "FORMAT"]
 
 
+# DECISION (director, 2026-11-28, ticket 30): PLINK 2 assumes human chromosomes, so a CHROM
+# of 23-26 is read as X, Y, XY or MT and a number above 26 stops the run. Stacks de novo
+# VCFs name each catalog locus by a number. In PLINK 2's working files only, a contig name
+# made only of digits gets this prefix; every other file keeps the original names.
+PLINK_CONTIG_PREFIX = "loc"
+
+
+def plink_contig_name(name: str) -> str:
+    """The contig name to write in a PLINK 2 working file: "29" -> "loc29", others unchanged."""
+    return PLINK_CONTIG_PREFIX + name if name.isdigit() else name
+
+
+def check_plink_contig_names(chroms: list[str]) -> None:
+    """Stop if a prefixed name equals another contig's name (e.g. "29" and "loc29"): PLINK 2
+    would then merge two contigs into one."""
+    names = set(chroms)
+    for name in dict.fromkeys(chroms):
+        renamed = plink_contig_name(name)
+        if renamed != name and renamed in names:
+            raise QcInputError(
+                f"contig '{name}' would be named '{renamed}' in PLINK 2's working files, but "
+                f"the VCF already has a contig '{renamed}'; rename one of them in a copy of "
+                "the VCF (the raw file stays unchanged)"
+            )
+
+
 @dataclass
 class VcfData:
     """Genotypes from a VCF.
@@ -261,6 +287,7 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
 def write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) -> None:
     """Write a GT-only VCF of the given ALT counts (sites x samples, -1 = missing) with the
     given site IDs, for PLINK 2 (the sample checks at T16, the reviewer tools)."""
+    check_plink_contig_names(data.chrom)  # ticket 30: also for the reviewer tools
     code = {MISSING: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
     header = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(data.samples)
     with open(path, "w", encoding="utf-8", newline="\n") as out:
@@ -268,5 +295,6 @@ def write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) 
         out.write(header + "\n")
         for i in range(len(data.pos)):
             cells = "\t".join(code[int(c)] for c in counts[i])
-            site = f"{data.chrom[i]}\t{data.pos[i]}\t{ids[i]}\t{data.ref[i]}\t{data.alt[i]}"
+            chrom = plink_contig_name(data.chrom[i])
+            site = f"{chrom}\t{data.pos[i]}\t{ids[i]}\t{data.ref[i]}\t{data.alt[i]}"
             out.write(f"{site}\t.\t.\t.\tGT\t{cells}\n")

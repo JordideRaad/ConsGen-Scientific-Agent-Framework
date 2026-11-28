@@ -93,6 +93,18 @@ class SampleChecksResult:
     figures: list[Path] = field(default_factory=list)
     group_ranges: dict[str, tuple[float, float]] = field(default_factory=dict)
 
+    def heterozygosity_flag_directions(self) -> dict[str, str]:
+        """Sample -> "more" or "less" heterozygous than its group, for the samples with a
+        heterozygosity flag (F_HOM below or above the group's range). Used to order the
+        candidate explanations of pair flags by evidence (ticket 30)."""
+        flagged = {f.sample for f in self.flags if f.check == "heterozygosity"}
+        directions = {}
+        for row in self.rows:
+            if row.sample in flagged and row.group in self.group_ranges and row.het_f is not None:
+                low, _ = self.group_ranges[row.group]
+                directions[row.sample] = "more" if row.het_f < low else "less"
+        return directions
+
 
 def _missingness(plink_vcf: Path, work_dir: Path) -> dict[str, float]:
     """PLINK 2 --missing on the retained sites, all samples."""

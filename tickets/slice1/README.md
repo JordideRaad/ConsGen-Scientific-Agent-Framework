@@ -33,6 +33,7 @@ director on 2026-11-20. Numbered in dependency order (blockers first).
 | 26 | The relative T11 rule as the default, with group spread in the report (added 2026-11-25) | 25 |
 | 27 | A read-only MCP server over the reviewer tools (added 2026-11-28) | 21 |
 | 29 | One label per line in the report's analytical choices (added 2026-11-28) | 27 |
+| 30 | First QC run on real public data: Baer's Pochard ddRAD (added 2026-11-28) | None |
 
 Two tracks: QC (01 → 02, 03 → 04 → 05, 06) and simulation (07 → 08 → 09, 10). They join
 at 11.
@@ -42,3 +43,6 @@ in 09, 10 and 12; then the figures in 05 and 06; then the paralog parts of 10 an
 Never cut: known-answer tests, planted-error tests, provenance, the approval section.
 
 Status values: `ready-for-agent`, `in-progress`, `done` (done = approved by the director).
+
+**Slice 1 is frozen after ticket 30** (DECISION, director, 2026-11-28). Agreed later work is
+in `tickets/backlog.md`.
