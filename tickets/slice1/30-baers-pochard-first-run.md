@@ -25,7 +25,7 @@ Decisions (director, 2026-11-28, conversation):
 
 **Blocked by:** None
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-28)
 
 - [x] test (known answer): numeric contig names are prefixed in every PLINK 2 working VCF;
   other names are unchanged
@@ -37,7 +37,7 @@ Decisions (director, 2026-11-28, conversation):
 - [x] raw files in `data/raw/baers_pochard/` (read-only, not committed), documented in
   `data/README.md` with source, licence, SHA-256 and date; sample sheet in
   `data/intermediate/baers_pochard/`
-- [ ] QC run, `scientific-review` on the report, first-observation summary for the director
+- [x] QC run, `scientific-review` on the report, first-observation summary for the director
 
 ## Review fixes (director, 2026-11-28, after the scientific review of the first run)
 
