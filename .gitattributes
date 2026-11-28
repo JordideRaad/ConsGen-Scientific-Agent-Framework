@@ -4,3 +4,4 @@
 *.png binary
 *.npz binary
 *.exe binary
+*.pdf binary

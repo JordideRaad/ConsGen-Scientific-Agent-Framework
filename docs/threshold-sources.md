@@ -57,3 +57,6 @@ Basis: measured concordance: declared replicates in the full-size simulation (se
 without a replicate benchmark or the studbook. **Open:** no published benchmark for replicate
 concordance in RAD/ddRAD data has been read yet (backlog). To be included in the sensitivity
 analysis.
+
+The Baer's Pochard values above are unresolved QC observations, not findings about individual
+birds, the study or its pedigree.

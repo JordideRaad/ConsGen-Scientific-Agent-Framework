@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "sciagent"
 version = "0.1.0"
-description = "Scientific Agent Framework: AI decision support for conservation genetics"
+description = "Tested genomics QC for conservation genetics, with planted-error evals and read-only MCP tools"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"

@@ -4,6 +4,9 @@
 (J Hered 115(1):19–31, doi:10.1093/jhered/esad069; Dryad doi:10.5061/dryad.6t1g1jx3m, CC0),
 then run it and review the report as a first observation (no truth file, so no catch rates).
 
+These are unresolved QC observations on data the authors had already filtered, not
+findings about individual birds, the study or its pedigree: there is no truth file.
+
 Facts from the files (checked 2026-11-28): Stacks v2.41 de novo; 141 captive birds from 21
 North American facilities, no wild birds; 26,454 SNPs, all `PASS`, already filtered by the
 authors (MAF ≥ 0.02, r = 0.90) and one SNP per catalog locus; CHROM is the Stacks catalog
@@ -76,3 +79,18 @@ Order: B1, then the small fixes, then `code-review`, commit, rerun, review.
   then an outlier rule.
 
 - [x] B1  - [x] C3  - [x] D3  - [x] C6  - [x] docs  - [x] small fixes
+
+## Numbers from the runs (copied from local, uncommitted reports)
+
+From the rerun's report (commit `f791ab8`, clean tree): 141 samples; 26,454 sites in,
+12,005 retained; removed in filter order: 0 not biallelic SNPs, 8,449 site call rate, 35
+minor allele frequency, 1,643 heterozygote excess, 4,322 maximum mean depth; 7 sample
+flags and 7 pair flags. LD pruning removed no sites (every contig holds one retained
+site). The PCA on unrelated individuals was not assessed (2 unrelated individuals,
+minimum 10).
+
+From the AI scientific review of the first run, which recomputed the filters from the
+VCF with its own scripts: without the minimum-genotype-depth mask (T1), no site has a
+call rate below 0.90, so the mask causes every call-rate removal. In that first report,
+the summary and section 3 suggested fixing the sample sheet for all four undeclared
+duplicate-level pairs, including the three that section 7 listed as needing review.

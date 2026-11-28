@@ -1,0 +1,341 @@
+{
+  "inputs": [
+    {
+      "role": "vcf",
+      "path": "data\\raw\\sim_demo_low_depth\\sim_seed27.vcf",
+      "sha256": "98bb4de89f282a2433de5357ad57640d48e8bf32b5598cb01e84b94791eac260"
+    },
+    {
+      "role": "sample_sheet",
+      "path": "data\\raw\\sim_demo_low_depth\\sim_seed27_samples.csv",
+      "sha256": "1fa8249050a64c2ea43faffcd55544d37a96f0942d1ba359ebef66161cdf6915"
+    },
+    {
+      "role": "config",
+      "path": "config\\qc_default.toml",
+      "sha256": "834ad1061e5d9b11dc3486ed808e4cb6cc2e7fa9053328dbf918e493e4edab17"
+    }
+  ],
+  "outputs": [
+    {
+      "role": "report_markdown",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28.md",
+      "sha256": "864a954b5bb4637d7dd2b14ad5732736d2c52705c480cf6e940e3a26b9ac94b3"
+    },
+    {
+      "role": "report_summary",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28.summary.json",
+      "sha256": "046c62a3829250d595b1b698a749cfa46c0f370fceea43feef94b13ff0b1e030"
+    },
+    {
+      "role": "filtered_vcf",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28.filtered.vcf",
+      "sha256": "6e23fa220beb2281d474f74656c1fd86cd67d4156324919959456146a724084d"
+    },
+    {
+      "role": "figure_heterozygosity",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_heterozygosity.png",
+      "sha256": "8a6af2932e52ae5c9dcc9689f556713a787fc2812223a26481492863be3a74ab"
+    },
+    {
+      "role": "figure_depth",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_depth.png",
+      "sha256": "504865c87871c6975421f439b8ebad694272bf4617409181480b4346f53bdd1f"
+    },
+    {
+      "role": "figure_kinship",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_kinship.png",
+      "sha256": "f38a43b053a9d80fa9623801b9f097df2ea7c1eb9b41414598bfe03a2c9d78bf"
+    },
+    {
+      "role": "figure_kinship_heterozygosity",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_kinship_heterozygosity.png",
+      "sha256": "819edb26b2aac0f9aaf6192df4553e961f7152d1c6b577600e3b7ec407a3ed08"
+    },
+    {
+      "role": "figure_pca_1_2",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_pca_1_2.png",
+      "sha256": "a982ec89f37c5e5adf7f4c0e69c41a3d603d5dbd659c5d9764d78314b4afb80f"
+    },
+    {
+      "role": "figure_pca_1_3",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_pca_1_3.png",
+      "sha256": "0e8406e37af38b59736f34bd8f904a0ff771ed05192b937ea15a883ad4cd2c78"
+    },
+    {
+      "role": "report_pdf",
+      "path": "data\\processed\\example_report\\qc_sim_seed27_2026-11-28.pdf",
+      "sha256": "f8ffce6df2cc5e8b6b241af5bf73ab42155278ca0323faea943c533de6c6df06"
+    }
+  ],
+  "thresholds": {
+    "het_outlier_min_scaled_mad": 0.0,
+    "extreme_kinship_relative_mads": 3.0,
+    "min_genotype_depth": 5,
+    "max_site_depth_multiplier": 2.0,
+    "min_site_call_rate": 0.9,
+    "min_maf": 0.02,
+    "het_excess_p": 0.001,
+    "lax_sample_missingness": 0.5,
+    "max_sample_missingness": 0.2,
+    "het_outlier_mads": 3.0,
+    "king_duplicate_min": 0.354,
+    "king_first_degree_min": 0.177,
+    "king_second_degree_min": 0.0884,
+    "king_third_degree_min": 0.0442,
+    "min_replicate_concordance": 0.95,
+    "duplicate_min_concordance": 0.95,
+    "extreme_kinship_median": -0.05,
+    "min_group_size": 5,
+    "min_retained_sites": 1000,
+    "pca_ld_window": 50,
+    "pca_ld_step": 5,
+    "pca_ld_max_r2": 0.2,
+    "pca_min_individuals": 10,
+    "het_flag_min_depth": 10,
+    "min_shared_sites": 1000
+  },
+  "chromosome_selection": {
+    "include": [],
+    "exclude": [],
+    "n_input": 10000,
+    "n_selected": 10000,
+    "rows": []
+  },
+  "pca": {
+    "status": "assessed",
+    "warning": null,
+    "n_individuals": 74,
+    "n_sites_before": 6237,
+    "n_sites_pruned": 4654,
+    "eigenvalues": [
+      4.24967,
+      4.20153,
+      1.91803,
+      1.83686,
+      1.81067,
+      1.29796,
+      1.24867,
+      1.22033,
+      1.21716,
+      1.19383
+    ],
+    "variance_share": [
+      0.0549737558194886,
+      0.05435101649969431,
+      0.024811647227773855,
+      0.023761631636006048,
+      0.02342283764378726,
+      0.016790418103867694,
+      0.016152802377389495,
+      0.015786195972674704,
+      0.015745188834250363,
+      0.015443391818654171
+    ],
+    "commands": [
+      [
+        "--vcf",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+        "--allow-extra-chr",
+        "--keep",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_samples.txt",
+        "--freq"
+      ],
+      [
+        "--vcf",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+        "--allow-extra-chr",
+        "--keep",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_samples.txt",
+        "--read-freq",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_freq.afreq",
+        "--indep-pairwise",
+        "50",
+        "5",
+        "0.2"
+      ],
+      [
+        "--vcf",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+        "--allow-extra-chr",
+        "--keep",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_samples.txt",
+        "--read-freq",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_freq.afreq",
+        "--extract",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_prune.prune.in",
+        "--pca",
+        "10"
+      ],
+      [
+        "--vcf",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+        "--allow-extra-chr",
+        "--keep",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_samples.txt",
+        "--read-freq",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_freq.afreq",
+        "--extract",
+        "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_prune.prune.in",
+        "--make-rel",
+        "square"
+      ]
+    ],
+    "unrelated": {
+      "status": "assessed",
+      "warning": null,
+      "n_individuals": 62,
+      "n_sites_before": 6237,
+      "n_sites_pruned": 4504,
+      "eigenvalues": [
+        3.55078,
+        3.44843,
+        1.2328,
+        1.20357,
+        1.18979,
+        1.18198,
+        1.1572,
+        1.152,
+        1.14196,
+        1.12575
+      ],
+      "variance_share": [
+        0.054997220617370356,
+        0.053411944838474494,
+        0.019094557696363663,
+        0.018641820900886126,
+        0.018428385627479334,
+        0.01830741832085328,
+        0.01792360655924078,
+        0.017843064946634443,
+        0.017687557679217595,
+        0.017436484690688998
+      ],
+      "commands": [
+        [
+          "--vcf",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+          "--allow-extra-chr",
+          "--keep",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_samples.txt",
+          "--freq"
+        ],
+        [
+          "--vcf",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+          "--allow-extra-chr",
+          "--keep",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_samples.txt",
+          "--read-freq",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_freq.afreq",
+          "--mac",
+          "1",
+          "--indep-pairwise",
+          "50",
+          "5",
+          "0.2"
+        ],
+        [
+          "--vcf",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+          "--allow-extra-chr",
+          "--keep",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_samples.txt",
+          "--read-freq",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_freq.afreq",
+          "--extract",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_prune.prune.in",
+          "--pca",
+          "10",
+          "allele-wts"
+        ],
+        [
+          "--vcf",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+          "--allow-extra-chr",
+          "--keep",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_samples.txt",
+          "--read-freq",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_freq.afreq",
+          "--extract",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_prune.prune.in",
+          "--make-rel",
+          "square"
+        ],
+        [
+          "--vcf",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\retained.vcf",
+          "--allow-extra-chr",
+          "--keep",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_score_samples.txt",
+          "--read-freq",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_freq.afreq",
+          "--extract",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca_prune.prune.in",
+          "--score",
+          "data\\processed\\example_report\\qc_sim_seed27_2026-11-28_work\\pca_unrelated\\pca.eigenvec.allele",
+          "2",
+          "5",
+          "header-read",
+          "variance-standardize",
+          "cols=+scoresums",
+          "--score-col-nums",
+          "6-15"
+        ]
+      ],
+      "projected": [
+        "group1_01_L1",
+        "group1_03_L1",
+        "group1_04_L1",
+        "group1_06_L1",
+        "group2_01_L1",
+        "group2_02_L1",
+        "group2_04_L1",
+        "group2_06_L1",
+        "group3_02_L1",
+        "group3_03_L1",
+        "group3_04_L1",
+        "group3_05_L1"
+      ],
+      "projected_why": {
+        "group1_01_L1": "group1_02_L1",
+        "group1_03_L1": "group1_02_L1",
+        "group1_04_L1": "group1_02_L1",
+        "group1_06_L1": "group1_05_L1",
+        "group2_01_L1": "group2_03_L1",
+        "group2_02_L1": "group2_03_L1",
+        "group2_04_L1": "group2_03_L1",
+        "group2_06_L1": "group2_05_L1",
+        "group3_02_L1": "group3_01_L1",
+        "group3_03_L1": "group3_01_L1",
+        "group3_04_L1": "group3_01_L1",
+        "group3_05_L1": "group3_06_L1"
+      }
+    }
+  },
+  "pdf_error": null,
+  "software": {
+    "python": "3.13.14",
+    "packages": {
+      "sciagent": "0.1.0",
+      "numpy": "2.5.5",
+      "msprime": "1.4.5",
+      "tskit": "1.0.4",
+      "matplotlib": "3.11.2",
+      "fpdf2": "2.9.0"
+    },
+    "tools": {
+      "plink2": {
+        "version": "PLINK v2.0.0-b.1.4 64-bit (7 Nov 2026)",
+        "path": "tools\\plink2\\plink2.exe",
+        "sha256": "b57537f14734f15325bf2dd5d2de431308e025a66cabc1b1494249ee1d7142b9"
+      }
+    }
+  },
+  "git": {
+    "commit": "48369d9527aa1dca9b416fa81720c4f165a3194f",
+    "uncommitted_changes": false
+  },
+  "started": "2026-11-28T15:41:25+00:00",
+  "finished": "2026-11-28T15:41:42+00:00"
+}
