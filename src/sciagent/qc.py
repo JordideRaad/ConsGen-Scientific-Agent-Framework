@@ -34,7 +34,7 @@ from sciagent.samplesheet import (
     validate_sample_sheet,
 )
 from sciagent.variantqc import VariantQcResult, run_variant_qc
-from sciagent.vcf import read_vcf
+from sciagent.vcf import check_plink_contig_names, plink_contig_name, read_vcf
 
 # Checks from the spec that this version does not run yet. Listed in the result and the
 # report so that a check that did not run is never mistaken for one that found nothing.
@@ -163,6 +163,7 @@ def run_qc(
     data, chromosome_selection = select_chromosomes(
         read_vcf(vcf), load_chromosome_selection(config)
     )
+    check_plink_contig_names(data.chrom)  # ticket 30: before any PLINK 2 working file
     sheet_check = validate_sample_sheet(
         sheet, data.samples, thresholds["min_group_size"], load_expected_groups(config)
     )
@@ -293,6 +294,7 @@ def run_qc(
         config=config,
         n_sites=chromosome_selection.n_input,
         chromosome_selection=chromosome_selection,
+        plink_prefixed=[c for c in dict.fromkeys(data.chrom) if plink_contig_name(c) != c],
         sample_missingness=sample_missingness,
         thresholds=thresholds,
         checks_not_run=CHECKS_NOT_RUN,

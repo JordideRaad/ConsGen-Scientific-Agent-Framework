@@ -22,6 +22,7 @@ from sciagent.samplechecks import (
 from sciagent.samplesheet import SampleRecord, SheetValidation
 from sciagent.textfiles import write_text_lf
 from sciagent.variantqc import VariantQcResult
+from sciagent.vcf import PLINK_CONTIG_PREFIX, plink_contig_name
 
 NOT_YET = "_Not yet implemented in this version. Nothing has been checked here._"
 
@@ -45,6 +46,8 @@ class ReportInputs:
     pair_checks: PairChecksResult
     pca: PcaResult | None = None
     sheet_rows: dict[str, SampleRecord] = field(default_factory=dict)  # batch, individual
+    # Contig names made only of digits, prefixed in PLINK 2's working files (ticket 30).
+    plink_prefixed: list[str] = field(default_factory=list)
 
 
 MAX_LISTED_CHROMOSOMES = 10  # names shown for the include row (DECISION, director, 2026-11-23)
@@ -239,6 +242,26 @@ def _chromosome_selection(r: ReportInputs) -> list[str]:
     return lines
 
 
+def _plink_contig_names(r: ReportInputs) -> list[str]:
+    """The prefix given to numeric contig names in PLINK 2's working files (ticket 30), when
+    it was used."""
+    names = r.plink_prefixed
+    if not names:
+        return []
+    count = (
+        "1 contig name made only of digits was"
+        if len(names) == 1
+        else f"{len(names)} contig names made only of digits were"
+    )
+    return [
+        "Contig names in PLINK 2's working files (DECISION, director, 2026-11-28, ticket 30): "
+        f"{count} given the prefix `{PLINK_CONTIG_PREFIX}` (for example {_code(names[0])} -> "
+        f"{_code(plink_contig_name(names[0]))}), so that PLINK 2 does not read them as human "
+        "chromosomes. All other files and this report keep the original names.",
+        "",
+    ]
+
+
 # Below this, the heterozygote-excess test is said to have low power (DECISION, director,
 # 2026-11-24, Q10e; that 10 is where power becomes low is an ASSUMPTION).
 LOW_POWER_INDIVIDUALS = 10
@@ -266,15 +289,19 @@ def _low_power_note(r: ReportInputs) -> str:
 
 def _variant_qc(r: ReportInputs) -> list[str]:
     v = r.variant_qc
-    lines = _chromosome_selection(r) + [
-        "Filters in the order applied; each removed site is counted under the first filter "
-        "it fails. Genotypes with depth below T1 (or without depth) were set to missing first.",
-        "",
-        "| Step | Threshold | Sites removed | Sites remaining |",
-        "|---|---|---|---|",
-        f"| {'after chromosome selection' if r.chromosome_selection.applied else 'input VCF'}"
-        f" | | | {v.n_input} |",
-    ]
+    lines = (
+        _chromosome_selection(r)
+        + _plink_contig_names(r)
+        + [
+            "Filters in the order applied; each removed site is counted under the first filter "
+            "it fails. Genotypes with depth below T1 (or without depth) were set to missing first.",
+            "",
+            "| Step | Threshold | Sites removed | Sites remaining |",
+            "|---|---|---|---|",
+            f"| {'after chromosome selection' if r.chromosome_selection.applied else 'input VCF'}"
+            f" | | | {v.n_input} |",
+        ]
+    )
     remaining = v.n_input
     for step in v.steps:
         remaining -= step.removed

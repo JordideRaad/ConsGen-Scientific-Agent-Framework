@@ -52,3 +52,23 @@ For each dataset: source, licence, the command that obtains it, file checksums a
   - `sim_seed27_samples.csv`: `1fa8249050a64c2ea43faffcd55544d37a96f0942d1ba359ebef66161cdf6915`
   - `config/sim_demo_low_depth.toml`: `350e483a30ead01976f01f28d281f27e013493b86c3e350b2e794f2bad742964`
 - **Date:** 2026-11-28 (ticket 27).
+
+### Baer's Pochard ddRAD, Chaille et al. 2024 (`data/raw/baers_pochard/`)
+
+- **Source:** Chaille, Lacy, Putnam, Toste & Ivy (2024), J Hered 115(1):19–31,
+  doi:10.1093/jhered/esad069 (online 2023). Data: Dryad, doi:10.5061/dryad.6t1g1jx3m.
+  Public, real data: 141 captive Baer's pochard (*Aythya baeri*) from 21 North American
+  facilities, identified by studbook number. No wild birds.
+- **Licence:** CC0 1.0 (Dryad README).
+- **How obtained:** the director downloaded `populations.snps.vcf` and `PopulationMap.txt`
+  (saved as `PopulationMap`) from the Dryad record; both were copied unchanged into this
+  folder and made read-only (ticket 30). The raw FASTQ archives, the kinship matrices and
+  the PMx projects were not copied.
+- **Contents:** Stacks v2.41 de novo output, 26,454 SNPs (all `PASS`), 141 samples,
+  FORMAT `GT:DP:AD:GQ:GL`. Already filtered by the authors (MAF ≥ 0.02, loci in ≥ 90% of
+  birds, r = 0.90) and one SNP per catalog locus. CHROM is the Stacks catalog locus number,
+  not a chromosome, so Z/W loci cannot be identified. No sex or batch information.
+- **SHA-256:**
+  - `populations.snps.vcf`: `6c1ee6cb6fd26b9b1ff24cd252ece9e752838281bffb2c6fd4b2e0c6d35ed2cc`
+  - `PopulationMap`: `c01cfef9c9899547b01bdda4cba7fb12cee51f735fae50f4ba3ac989bf8f7875`
+- **Date:** 2026-11-28.
