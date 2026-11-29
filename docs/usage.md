@@ -70,26 +70,35 @@ dataset file. Pass it with `--dataset`, and the report lists them as limitations
 
 ### Chromosome names
 
-PLINK 2 assumes human chromosomes. These names were tested on 2026-11-29 by giving one
-chromosome of a simulated dataset (500 of 10,000 sites) each name in turn:
+PLINK 2 assumes human chromosomes. For some names it leaves that chromosome's sites out of
+some analyses **without a warning**: for example `chr24`, which is an autosome in many birds.
+So the QC checks the names first. If PLINK 2 would treat one as a human chromosome other than 1
+to 22, **the QC stops and lists every such name**. Upper and lower case make no difference:
 
-| Name | What happens |
+| Name | QC |
 |---|---|
-| `X`, `chrX`, `chr23`, `chr27` | PLINK 2 stops the run |
-| `Y`, `MT`, `chr24`, `chr26` | **No warning**, but the sites are left out of the kinship analysis |
-| `24` (only a number), `contig_24`, `chrZ`, `chrW`, `chr25` | All sites are used for kinship |
+| `X`, `Y`, `M`, `0X`, `0Y`, `0M`, `MT`, `XY`, `PAR1`, `PAR2`, with or without `chr` | Stops |
+| `chr` and only digits, such as `chr0`, `chr24`, `chr39` or `chr001`; but not `chr1` to `chr22` or `chr01` to `chr09` | Stops |
+| A name with a space | Stops: PLINK 2 reads only the part before the space |
+| `chr1` to `chr22`, `chrZ`, `chrW`, `chr1A`, `chr24_random`, `contig_24`, accessions | Runs |
+| Only a number, such as `24` | Runs: the QC adds a prefix before it calls PLINK 2, and the report says so |
 
-Only the effect on kinship was measured; other checks that use PLINK 2 may be affected too.
-Although `chr25` ran normally, rename it as well: PLINK 2 gives 25 a special meaning. What to do:
+What to do when the QC stops:
 
-- **Autosomes** called `chr23` or higher: rename them in a copy of the VCF, for example to
-  `contig_24` or to only the number. Plain numbers are safe because the QC adds a prefix to them
-  before it calls PLINK 2, and the report says so.
+- **Autosomes:** rename them in a copy of the VCF, for example `chr24` to `contig_24`. The QC
+  doesn't do this for you, because it can't know whether `chr24` is an autosome in your species.
 - **Sex chromosomes and mitochondria:** exclude them in the config, for example
-  `exclude = ["chrX"]`. This happens before PLINK 2 runs. `chrZ` and `chrW` don't stop the run,
-  but exclude them too: females have only one Z.
+  `exclude = ["chrX", "chrM"]`. List only names that are in your VCF: others stop the run. The
+  name check runs after this step.
 
-A fix in the code is in the [backlog](../tickets/backlog.md).
+`chrZ` and `chrW` don't stop the run, but exclude them too: females have only one Z.
+
+Two limits remain. `check kinship` rereads the whole input VCF, so it stops if that VCF has one
+of these names, even if your QC run excluded the contig. And use one spelling per chromosome:
+PLINK 2 merges names such as `chr1` and `Chr1`.
+
+The effect of each name on each PLINK 2 analysis, and the version tested, are in
+[ticket 32](../tickets/slice1/32-human-chromosome-names.md).
 
 ### Common errors
 
@@ -97,7 +106,7 @@ A fix in the code is in the [backlog](../tickets/backlog.md).
 |---|---|
 | `missing required columns: sample_id, ...` | The sample sheet uses semicolons (common when Excel uses Dutch or other European settings) or has other column names |
 | `no sample can be used for site statistics` | The VCF has no `DP`, so every genotype was set to missing; or the sample IDs in the VCF and the sheet don't match |
-| `chrX is present in the input file` or `Invalid chromosome code` | A chromosome name that PLINK 2 reads as human (see above) |
+| `PLINK 2 treats these contig names as human chromosomes` | See [chromosome names](#chromosome-names) |
 
 ## Checking a report (reviewer tools)
 

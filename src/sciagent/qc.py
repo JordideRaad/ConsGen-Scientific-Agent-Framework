@@ -174,7 +174,7 @@ def run_qc(
     data, chromosome_selection = select_chromosomes(
         read_vcf(vcf), load_chromosome_selection(config)
     )
-    check_plink_contig_names(data.chrom)  # ticket 30: before any PLINK 2 working file
+    check_plink_contig_names(data.chrom)  # tickets 30, 32: before any PLINK 2 file
     sheet_check = validate_sample_sheet(
         sheet, data.samples, thresholds["min_group_size"], load_expected_groups(config)
     )

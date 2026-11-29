@@ -32,9 +32,52 @@ def plink_contig_name(name: str) -> str:
     return PLINK_CONTIG_PREFIX + name if name.isdigit() else name
 
 
+# Names that PLINK 2 (tested with v2.0.0-b.1.4) reads as human chromosomes other than the
+# autosomes 1 to 22, after an optional "chr" and in any case (ticket 32). Some stop PLINK 2;
+# for others it leaves the sites out of KING, --het, --hardy, sample missingness or the LD
+# pruning without a warning. Ticket 32 has the full table.
+# ASSUMPTION (ticket 32): XY, 25, PAR1 and PAR2 are included because PLINK 2 gives them a
+# special meaning, although it used their sites in every step tested.
+HUMAN_NON_AUTOSOMES = {"X", "Y", "M", "0X", "0Y", "0M", "MT", "XY", "PAR1", "PAR2"}
+HUMAN_AUTOSOME = re.compile(r"0?[1-9]|1[0-9]|2[0-2]")  # 1 to 22, also written 01 to 09
+
+
+def is_human_non_autosome(name: str) -> bool:
+    """True if PLINK 2 would read this contig as a human chromosome other than 1 to 22, for
+    example "chrX", "MT" or "chr24" (which can be an autosome in another species)."""
+    if name.isdigit():
+        return False  # gets the prefix "loc" (plink_contig_name), so PLINK 2 never sees it
+    bare = re.sub(r"^chr", "", name, flags=re.IGNORECASE).upper()
+    return bare in HUMAN_NON_AUTOSOMES or (bare.isdigit() and not HUMAN_AUTOSOME.fullmatch(bare))
+
+
 def check_plink_contig_names(chroms: list[str]) -> None:
-    """Stop if a prefixed name equals another contig's name (e.g. "29" and "loc29"): PLINK 2
-    would then merge two contigs into one."""
+    """Stop if PLINK 2 would misread a contig (called before any PLINK 2 working file).
+
+    Three cases: a name with a space, where PLINK 2 would end the name, so "chr24 " would
+    be read as chr24; a name that PLINK 2 reads as a human chromosome other than 1 to 22, so
+    it could leave out that contig's sites (both ticket 32); and a prefixed name that equals
+    another contig's name (e.g. "29" and "loc29"), so it would merge them (ticket 30)."""
+    spaced = [name for name in dict.fromkeys(chroms) if re.search(r"\s", name)]
+    if spaced:
+        raise QcInputError(
+            "these contig names contain spaces, and PLINK 2 would read only the part before "
+            f"the space: {', '.join(repr(name) for name in spaced)}. Remove the spaces in a "
+            "copy of the VCF"
+        )
+    human = [name for name in dict.fromkeys(chroms) if is_human_non_autosome(name)]
+    if human:
+        # DECISION (director, 2026-11-29, ticket 32): stop and list the names; nothing is
+        # renamed automatically, because chr24 can be an autosome or a sex chromosome.
+        listed = ", ".join(f"'{name}'" for name in human)
+        raise QcInputError(
+            "PLINK 2 treats these contig names as human chromosomes other than 1 to 22: it "
+            f"can stop, or leave out their sites without a warning: {listed}. If a contig is "
+            "an autosome in your species, rename it in a copy of the VCF (for example 'chr24' "
+            "to 'contig_24') and run the QC on that copy. In a QC run, leave out sex "
+            "chromosomes and mitochondria with 'exclude' in the [chromosomes] table of the "
+            "config. See docs/usage.md, Chromosome names"
+        )
     names = set(chroms)
     for name in dict.fromkeys(chroms):
         renamed = plink_contig_name(name)
@@ -287,7 +330,7 @@ def _parse_lines(handle: TextIO, path: Path) -> VcfData:
 def write_gt_vcf(path: Path, data: VcfData, counts: np.ndarray, ids: list[str]) -> None:
     """Write a GT-only VCF of the given ALT counts (sites x samples, -1 = missing) with the
     given site IDs, for PLINK 2 (the sample checks at T16, the reviewer tools)."""
-    check_plink_contig_names(data.chrom)  # ticket 30: also for the reviewer tools
+    check_plink_contig_names(data.chrom)  # tickets 30, 32: also for the reviewer tools
     code = {MISSING: "./.", 0: "0/0", 1: "0/1", 2: "1/1"}
     header = "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t" + "\t".join(data.samples)
     with open(path, "w", encoding="utf-8", newline="\n") as out:

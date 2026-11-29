@@ -650,15 +650,29 @@ the estimator.
      or close relative in their true group: agreed.
   4. Paralog scoring as the share of planted sites removed (no pass mark), and a duplicate
      requiring both KING at duplicate level and concordance at or above T10: agreed.
-- **Open, deferred to the Baer's Pochard work (director, 2026-11-21): sex chromosomes and
-  chromosome names.** PLINK 2 assumes human chromosomes: chrX stops a run, and chromosomes
-  named 23-26, X, Y or MT are treated as sex chromosomes or mitochondria. Needed before
-  real data (for example ZW birds); not relevant for the simulated data.
-  - *Partly settled (DECISION, director, 2026-11-28, ticket 30):* in PLINK 2's working
+- **Sex chromosomes and chromosome names (raised by the director, 2026-11-21).** The original
+  problem: PLINK 2 assumes human chromosomes, so chrX stopped a run, and chromosomes named
+  23-26, X, Y or MT were treated as sex chromosomes or mitochondria. Chromosome names are
+  settled by tickets 30 and 32, below.
+  - *Names made only of digits (DECISION, director, 2026-11-28, ticket 30):* in PLINK 2's working
     files only, a contig name made only of digits (a Stacks de novo catalog locus) gets the
     prefix `loc`; a clash with an existing contig name stops the run; the report says when
-    the prefix was used. Still open: names such as `X`, `Y`, `MT` or `chrZ` in
-    reference-mapped VCFs (a later ticket).
+    the prefix was used.
+  - *Other names (DECISION, director, 2026-11-29, ticket 32; an exception to the Slice 1
+    freeze):* PLINK 2 stops on some names, and leaves the sites of others out of KING,
+    `--het`, `--hardy`, sample missingness or the LD pruning without a warning. So before any
+    PLINK 2 working file is written, the QC stops and lists every name that PLINK 2 would
+    treat as a human chromosome other than 1 to 22. Nothing is renamed automatically: the
+    user renames the contig in a copy of the VCF, or excludes it in the config. The names, in
+    upper or lower case, are: `X`, `Y`, `M`, `0X`, `0Y`, `0M`, `MT`, `XY`, `PAR1` and `PAR2`,
+    with or without `chr`; and `chr` followed by only digits, except `chr1` to `chr22` and
+    `chr01` to `chr09`. ASSUMPTION: the rule includes `XY`, `chr25`, `PAR1` and `PAR2`,
+    although PLINK 2 used their sites in every step tested. `chrZ` and `chrW` are not
+    affected. A name with a space also stops the run, because PLINK 2 reads only the part
+    before the space.
+  - *Known limits (backlog):* `check kinship` rereads the whole input VCF, so it stops if
+    that VCF has one of these names, even if the QC run excluded the contig. PLINK 2 also
+    merges different spellings of one autosome (such as `chr1` and `Chr1`) in the same VCF.
   - *Baer's Pochard (DECISION, director, 2026-11-28, ticket 30):* Z/W loci cannot be
     identified (de novo, sex unknown); all loci are kept and the limitation comes from the
     dataset file (`--dataset`, `config/datasets/baers_pochard.toml`).

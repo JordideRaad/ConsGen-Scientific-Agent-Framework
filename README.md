@@ -125,18 +125,20 @@ bird01_L2,bird01,captive,F,lane2
 bird02_L1,bird02,wild,unknown,lane1
 ```
 
-**2. Check the chromosome names.**
+**2. Check the chromosome names.** This lists each name and its number of sites:
 
 ```bash
 gzip -cdf ../my_project/my_variants.vcf.gz | grep -v '^#' | cut -f1 | sort | uniq -c
 ```
 
-> [!WARNING]
-> PLINK 2 reads some names as human chromosomes: `X`, `Y`, `MT`, and `chr` followed by 23 or
-> higher. Some of these stop the run. Others, such as `chr24` and `chr26`, **run without a
-> warning, but their sites are left out of the kinship analysis.** Before you run the QC,
-> rename them in a copy of your VCF (for example `chr24` to `contig_24`). Exclude sex
-> chromosomes and mitochondria in the config. Names that are only a number (`24`) are safe.
+> [!IMPORTANT]
+> PLINK 2 assumes human chromosomes, and can silently leave out sites on chromosomes such as
+> `chr24`. **The QC checks for this: it stops and lists any such names.** These are `X`, `Y`,
+> `M` and `MT` (also as `chrX` and so on), `chr` with a number outside 1 to 22, and a few rarer
+> ones. Rename autosomes in a
+> copy of your VCF (for example `chr24` to `contig_24`), and exclude sex chromosomes and
+> mitochondria in the config. The QC can't recognise every sex chromosome: `chrZ` and `chrW`
+> don't stop the run. Names that are only a number (`24`) are safe.
 > See [chromosome names](docs/usage.md#chromosome-names).
 
 **3. Copy the config and run the QC** from the repository folder. Review the thresholds in your
@@ -246,8 +248,6 @@ Details: [ticket 30](tickets/slice1/30-baers-pochard-first-run.md); data source 
 - Catch rates come from one simulation design. They do not show performance on real data, or
   on populations with weaker structure between groups.
 - Several thresholds are assumptions or parameters without a published benchmark.
-- Some chromosome names, such as `chr24`, silently lose their sites in the kinship analysis
-  unless you rename them first ([details](docs/usage.md#chromosome-names)).
 - Only Windows is tested.
 - This is a research prototype. Its flags need review by someone who knows the data.
 
