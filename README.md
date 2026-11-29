@@ -15,7 +15,11 @@ unsuitable filter does not crash a script. Slice 1 checks population-genomic var
 also **measures how often it catches them**, using simulated data with planted errors.
 
 The rule behind it: **code does the maths, AI checks, explains and drafts, a human decides.**
-For a version without coding background, read the [one-page explainer](docs/explainer.md).
+For a version without coding background, read the [short explainer](docs/explainer.md).
+
+**Start here:** [see an example](#example-same-kinship-different-meaning) ·
+[quickstart](#quickstart) · [**run it on your own data**](#run-it-on-your-own-data) ·
+[results](#results-on-simulated-data)
 
 ## Who did what
 
@@ -81,7 +85,82 @@ The config and seed were committed before the data were generated, and this was 
 It also put a "needs review" flag on two samples with nothing planted. Read the
 [full example report](docs/example-report-duplicate/README.md), or a
 [second one](docs/example-report/README.md) with a low-depth sample. Both can be read without
-installing anything. One example is not a catch rate; those come next.
+installing anything. One example is not a catch rate: for those, see the
+[results](#results-on-simulated-data).
+
+## Quickstart
+
+This runs the QC on simulated data. You need Windows with Git Bash and Python 3.11 or later.
+Clone this repository, and put PLINK 2 in `tools/plink2/`
+([build, link and checksum](tools/README.md)). Then, from the repository folder:
+
+```bash
+py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e .
+.venv/Scripts/sciagent simulate --seed 1 --out data/raw/sim_seed1
+.venv/Scripts/sciagent qc --vcf data/raw/sim_seed1/sim_seed1.vcf \
+  --samples data/raw/sim_seed1/sim_seed1_samples.csv \
+  --config config/qc_default.toml --out data/processed/qc_sim_seed1
+```
+
+## Run it on your own data
+
+After the installation above (the first command and PLINK 2), one command runs the whole QC:
+sample-sheet checks, variant filters, sample checks, PCA, kinship and the report. It runs on
+your computer and sends no data anywhere. **If your data are private, keep the data and
+reports outside this repository, and don't give an AI agent access to them.**
+
+**1. Prepare two files** in a folder outside the repository, here `../my_project`:
+
+- **A VCF** (`.vcf` or `.vcf.gz`) with a genotype (`GT`) and read depth (`DP`) for each sample.
+  Genotypes without `DP` are set to missing; a VCF with no `DP` at all stops the run.
+- **A sample sheet:** a comma-separated CSV file (in Excel: "CSV UTF-8", and check that the
+  separator is a comma, not a semicolon). `sample_id` must match the sample names in the VCF.
+  Samples from the same individual share an `individual_id`: that is how you declare
+  replicates. `sex` (`M`, `F` or `unknown`) and `batch` are optional columns.
+
+```csv
+sample_id,individual_id,sampling_group,sex,batch
+bird01_L1,bird01,captive,F,lane1
+bird01_L2,bird01,captive,F,lane2
+bird02_L1,bird02,wild,unknown,lane1
+```
+
+**2. Check the chromosome names.**
+
+```bash
+gzip -cdf ../my_project/my_variants.vcf.gz | grep -v '^#' | cut -f1 | sort | uniq -c
+```
+
+> [!WARNING]
+> PLINK 2 reads some names as human chromosomes: `X`, `Y`, `MT`, and `chr` followed by 23 or
+> higher. Some of these stop the run. Others, such as `chr24` and `chr26`, **run without a
+> warning, but their sites are left out of the kinship analysis.** Before you run the QC,
+> rename them in a copy of your VCF (for example `chr24` to `contig_24`). Exclude sex
+> chromosomes and mitochondria in the config. Names that are only a number (`24`) are safe.
+> See [chromosome names](docs/usage.md#chromosome-names).
+
+**3. Copy the config and run the QC** from the repository folder. Review the thresholds in your
+copy first: the defaults are starting points and may not suit your data.
+
+```bash
+cp config/qc_default.toml ../my_project/my_config.toml
+.venv/Scripts/sciagent qc --vcf ../my_project/my_variants.vcf.gz \
+  --samples ../my_project/my_samples.csv \
+  --config ../my_project/my_config.toml --out ../my_project/report
+```
+
+**4. Read the report** (Markdown or PDF) in `../my_project/report`. Start with the summary
+(section 1), then look at the flags for samples (section 5) and pairs (section 7). A flag is a
+reason to look closer, not a verdict. The QC never removes a sample: you decide, and section 10
+is there for your approval. The folder also holds the filtered VCF and a provenance record.
+
+With the default settings, groups of fewer than 5 individuals are not checked for
+heterozygosity, and sample and pair checks need at least 1,000 sites after filtering. The
+largest dataset run so far has 141 samples and 26,454 SNPs; whole-genome VCFs are untested.
+
+More: [all options and common errors](docs/usage.md#running-qc-on-your-own-data),
+[checking a report](docs/usage.md#checking-a-report-reviewer-tools), and
+[evals, tests and the repository structure](docs/usage.md).
 
 ## Results on simulated data
 
@@ -167,6 +246,8 @@ Details: [ticket 30](tickets/slice1/30-baers-pochard-first-run.md); data source 
 - Catch rates come from one simulation design. They do not show performance on real data, or
   on populations with weaker structure between groups.
 - Several thresholds are assumptions or parameters without a published benchmark.
+- Some chromosome names, such as `chr24`, silently lose their sites in the kinship analysis
+  unless you rename them first ([details](docs/usage.md#chromosome-names)).
 - Only Windows is tested.
 - This is a research prototype. Its flags need review by someone who knows the data.
 
@@ -185,22 +266,6 @@ reusable foundation.
    the population manager decides.
 
 Agreed next steps for Slice 1's tools are in the [backlog](tickets/backlog.md).
-
-## Quickstart
-
-Windows with Git Bash and Python 3.11 or later. First put PLINK 2 in `tools/plink2/`
-([build, link and checksum](tools/README.md)). Then:
-
-```bash
-py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e .
-.venv/Scripts/sciagent simulate --seed 1 --out data/raw/sim_seed1
-.venv/Scripts/sciagent qc --vcf data/raw/sim_seed1/sim_seed1.vcf \
-  --samples data/raw/sim_seed1/sim_seed1_samples.csv \
-  --config config/qc_default.toml --out data/processed/qc_sim_seed1
-```
-
-Evals, your own data, reviewer tools, tests and the repository structure:
-[`docs/usage.md`](docs/usage.md).
 
 ## Where to look
 

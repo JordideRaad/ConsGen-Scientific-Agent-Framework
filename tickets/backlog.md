@@ -18,6 +18,10 @@ Slice 1 is frozen after ticket 30 (DECISION, director, 2026-11-28).
 4. **Chromosome naming beyond numbers**: names such as `X`, `Y`, `MT` or `chrZ` in
    reference-mapped VCFs, and `chr` plus digits (`chr27`), are still read as human chromosomes by PLINK 2 (ticket 30 covers names
    made only of digits).
+   Tested on 2026-11-29 (`docs/usage.md`, *Chromosome names*): `Y`, `MT`, `chr24` and `chr26`
+   run without a warning but lose their sites in the kinship analysis; `X`, `chrX`, `chr23` and
+   `chr27` stop the run; `chrZ` and `chrW` are used normally (the line above lists `chrZ` by
+   mistake). The silent loss breaks `CODING_STANDARDS.md` rule 3, so it should come first.
 5. **Blind pilot of the AI reviewer** (A3): which LLM and how it is called, how many reports,
    scoring, and how blindness is enforced.
 6. **A literature source for T19** (`docs/threshold-sources.md`, T19).

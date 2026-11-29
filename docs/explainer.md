@@ -1,4 +1,4 @@
-# How this project keeps AI honest: a one-page explainer
+# How this project keeps AI honest: a short explainer
 
 This project works towards AI assistants for genetics in conservation breeding. The first job is
 quality control (QC) of DNA data: finding samples that were swapped, duplicated, contaminated

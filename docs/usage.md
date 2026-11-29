@@ -43,14 +43,61 @@ The sensitivity analysis runs with
 
 ## Running QC on your own data
 
-`sciagent qc` takes a VCF (plain or gzipped) and a sample sheet (CSV with the columns
-`sample_id`, `individual_id` and `sampling_group`; see the
-[spec](../specs/slice1-genomics-qc.md)). The QC runs entirely on your own computer: no data
-is sent anywhere. Thresholds are in [`config/qc_default.toml`](../config/qc_default.toml);
-copy that file to change them, and do not edit the default. In your copy, the optional
-`[chromosomes]` table chooses which chromosomes or scaffolds enter the QC (for example,
-leaving out the sex chromosomes); the default file shows how. If your data are private, keep
-the data, the reports and the figures out of this repository and out of any AI service.
+The [README](../README.md#run-it-on-your-own-data) has the steps. This section has the details.
+The QC runs entirely on your own computer: no data is sent anywhere. If your data are private,
+keep the data, the reports and the figures out of this repository and out of any AI service.
+
+### Input files
+
+- **VCF** (plain or gzipped): diploid genotypes, with `GT` first in FORMAT and `DP` per sample.
+  Only biallelic SNPs are used. The FILTER column is reported but not used, so remove sites
+  that failed your own filters first if you don't want them in the QC.
+- **Sample sheet** (comma-separated, UTF-8): `sample_id`, `individual_id` and `sampling_group`
+  are required; `sex` (`M`, `F`, `unknown`) and `batch` are optional. Missing and extra
+  samples, and empty or repeated IDs, are reported as findings.
+
+### Config
+
+Thresholds are in [`config/qc_default.toml`](../config/qc_default.toml). Copy that file and edit
+the copy, not the default. The basis of each threshold is in
+[threshold sources](threshold-sources.md). In your copy, the optional `[chromosomes]` table
+chooses which chromosomes or scaffolds enter the QC; the default file shows how. An entry that
+matches no chromosome in the VCF stops the run.
+
+Facts the QC cannot see in the VCF, such as filters that were already applied, can go in a
+dataset file. Pass it with `--dataset`, and the report lists them as limitations
+([example](../config/datasets/baers_pochard.toml)).
+
+### Chromosome names
+
+PLINK 2 assumes human chromosomes. These names were tested on 2026-11-29 by giving one
+chromosome of a simulated dataset (500 of 10,000 sites) each name in turn:
+
+| Name | What happens |
+|---|---|
+| `X`, `chrX`, `chr23`, `chr27` | PLINK 2 stops the run |
+| `Y`, `MT`, `chr24`, `chr26` | **No warning**, but the sites are left out of the kinship analysis |
+| `24` (only a number), `contig_24`, `chrZ`, `chrW`, `chr25` | All sites are used for kinship |
+
+Only the effect on kinship was measured; other checks that use PLINK 2 may be affected too.
+Although `chr25` ran normally, rename it as well: PLINK 2 gives 25 a special meaning. What to do:
+
+- **Autosomes** called `chr23` or higher: rename them in a copy of the VCF, for example to
+  `contig_24` or to only the number. Plain numbers are safe because the QC adds a prefix to them
+  before it calls PLINK 2, and the report says so.
+- **Sex chromosomes and mitochondria:** exclude them in the config, for example
+  `exclude = ["chrX"]`. This happens before PLINK 2 runs. `chrZ` and `chrW` don't stop the run,
+  but exclude them too: females have only one Z.
+
+A fix in the code is in the [backlog](../tickets/backlog.md).
+
+### Common errors
+
+| Message | Likely cause |
+|---|---|
+| `missing required columns: sample_id, ...` | The sample sheet uses semicolons (common when Excel uses Dutch or other European settings) or has other column names |
+| `no sample can be used for site statistics` | The VCF has no `DP`, so every genotype was set to missing; or the sample IDs in the VCF and the sheet don't match |
+| `chrX is present in the input file` or `Invalid chromosome code` | A chromosome name that PLINK 2 reads as human (see above) |
 
 ## Checking a report (reviewer tools)
 
