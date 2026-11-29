@@ -666,7 +666,7 @@ the estimator.
     user renames the contig in a copy of the VCF, or excludes it in the config. The names, in
     upper or lower case, are: `X`, `Y`, `M`, `0X`, `0Y`, `0M`, `MT`, `XY`, `PAR1` and `PAR2`,
     with or without `chr`; and `chr` followed by only digits, except `chr1` to `chr22` and
-    `chr01` to `chr09`. ASSUMPTION: the rule includes `XY`, `chr25`, `PAR1` and `PAR2`,
+    `chr01` to `chr09`. As a precaution (same DECISION), the rule includes `XY`, `chr25`, `PAR1` and `PAR2`,
     although PLINK 2 used their sites in every step tested. `chrZ` and `chrW` are not
     affected. A name with a space also stops the run, because PLINK 2 reads only the part
     before the space.

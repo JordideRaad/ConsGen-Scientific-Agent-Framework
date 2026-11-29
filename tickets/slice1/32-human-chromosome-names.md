@@ -28,8 +28,8 @@ Decisions:
 - DECISION (director, 2026-11-29): stop and list the names; the user renames them in a copy
   of the VCF or excludes them in the config. No automatic renaming: the tool cannot know
   whether `chr24` is an autosome in the species.
-- ASSUMPTION (2026-11-29): the rule also covers `XY`, `chr25`, `PAR1` and `PAR2`, although
-  they were used in every step tested.
+- DECISION (director, 2026-11-29): as a precaution, the rule also covers `XY`, `chr25`,
+  `PAR1` and `PAR2`, although they were used in every step tested.
 - A name with a space stops the run too (found in code review): PLINK 2 ends a name at the
   first space, so it would read `chr24 ` as `chr24`.
 - The check runs after the chromosome selection, so excluded contigs do not stop a **QC run**.
@@ -51,7 +51,7 @@ names lose no sites.
 
 **Blocked by:** 30 (done)
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-29)
 
 - [x] test (planted error): a VCF with several such names stops before any output is
   written, and the message lists all of them and says what to do

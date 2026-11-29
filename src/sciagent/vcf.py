@@ -36,8 +36,9 @@ def plink_contig_name(name: str) -> str:
 # autosomes 1 to 22, after an optional "chr" and in any case (ticket 32). Some stop PLINK 2;
 # for others it leaves the sites out of KING, --het, --hardy, sample missingness or the LD
 # pruning without a warning. Ticket 32 has the full table.
-# ASSUMPTION (ticket 32): XY, 25, PAR1 and PAR2 are included because PLINK 2 gives them a
-# special meaning, although it used their sites in every step tested.
+# DECISION (director, 2026-11-29, ticket 32): as a precaution, XY, 25, PAR1 and PAR2 are
+# included too, because PLINK 2 gives them a special meaning, although it used their sites
+# in every step tested.
 HUMAN_NON_AUTOSOMES = {"X", "Y", "M", "0X", "0Y", "0M", "MT", "XY", "PAR1", "PAR2"}
 HUMAN_AUTOSOME = re.compile(r"0?[1-9]|1[0-9]|2[0-2]")  # 1 to 22, also written 01 to 09
 
