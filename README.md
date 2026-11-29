@@ -75,15 +75,17 @@ This tests the QC, not your data, so you don't need to run it to check your own 
    positives](#results-on-simulated-data).
 
 The controls include clean datasets and swaps that should be undetectable. This evaluates the
-QC software; **the AI reviewer has not been evaluated yet.**
+QC software; **the AI reviewer has not been evaluated yet (will be implemented soon).**
 
 ### AI review
 
 The Python package never calls an LLM. Instead, an LLM client such as Claude Code can call
 read-only tools, on the command line or through the MCP server, to look into a finished report
-and explain the evidence. In [one demo run](docs/mcp-demo.md), the reviewer called the planted
-problem real and left a flag on a clean sample open. It was **not blind**, so it measures
-nothing.
+and explain the evidence. The tools return summaries and derived values from a finished report, 
+not the input files, and only from the folders the server is started with. They are still data about
+your samples, and the LLM client sends them to its provider. Use the AI review only on data you
+may share with that provider. A pseudonymised review, which would replace sample IDs before 
+anything reaches the LLM, is planned but not built. 
 
 ### Not built yet
 
@@ -218,8 +220,9 @@ py -3.13 -m venv .venv && .venv/Scripts/python -m pip install -e .
 
 After the installation above (the first command and PLINK 2), one command runs the whole QC:
 sample-sheet checks, variant filters, sample checks, PCA, kinship and the report. It runs on
-your computer and sends no data anywhere. **If your data are private, keep the data and
-reports outside this repository, and don't give an AI agent access to them.**
+your computer and sends no data anywhere. **If your data are private, the QC is safe to run: 
+it sends nothing. Keep the data and reports outside this repository, and don't use the AI review 
+or give an AI agent access to them**
 
 **1. Prepare two files** in a folder outside the repository, here `../my_project`:
 
