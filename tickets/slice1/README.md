@@ -34,6 +34,7 @@ director on 2026-11-20. Numbered in dependency order (blockers first).
 | 27 | A read-only MCP server over the reviewer tools (added 2026-11-28) | 21 |
 | 29 | One label per line in the report's analytical choices (added 2026-11-28) | 27 |
 | 30 | First QC run on real public data: Baer's Pochard ddRAD (added 2026-11-28) | None |
+| 31 | Agreement with the published kinships, Baer's Pochard (added 2026-11-29; exception to the freeze) | 30 |
 
 Two tracks: QC (01 → 02, 03 → 04 → 05, 06) and simulation (07 → 08 → 09, 10). They join
 at 11.
