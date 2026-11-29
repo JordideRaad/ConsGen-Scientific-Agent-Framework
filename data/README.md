@@ -86,4 +86,10 @@ For each dataset: source, licence, the command that obtains it, file checksums a
 
   141 rows; the IDs match the VCF's 141 sample columns. SHA-256:
   `2475d37877f574fd2fec526334eaed1ae83707b5ce447ff8a6879eeb77a3cc26`.
+- **Published kinship matrix** (ticket 31): `KinshpMatrix_N141_OriginalWithNegativeValues.txt`
+  (the authors' KING-robust matrix before negative values were set to 0), downloaded from the
+  same Dryad record by the director and copied unchanged into `data/raw/baers_pochard/`
+  (read-only) on 2026-11-29. SHA-256:
+  `d803465e11ca994a0d7eb858cdf9c989ff8c74e90d6c9616b6a5a28e86904f8a`.
+- **Kinship agreement** (ticket 31): `.venv/Scripts/sciagent check kinship --report data/processed/qc_baers_pochard_rerun/qc_populations.snps_2026-11-28.md --published data/raw/baers_pochard/KinshpMatrix_N141_OriginalWithNegativeValues.txt --out data/processed/kinship_agreement/<new>.json`
 - **QC run** (ticket 30): `.venv/Scripts/sciagent qc --vcf data/raw/baers_pochard/populations.snps.vcf --samples data/intermediate/baers_pochard/samples.csv --config config/qc_default.toml --dataset config/datasets/baers_pochard.toml --out data/processed/qc_baers_pochard_rerun`

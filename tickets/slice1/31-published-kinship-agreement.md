@@ -18,26 +18,34 @@ PLINK v2.00a on all 26,454 SNPs, not LD-pruned (paper, Empirical kinships).
 
 **Blocked by:** 30 (done)
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 Open questions for the director (to settle before building):
 
-- [ ] Where it lives: a `sciagent check` command (reviewer tool, read-only), or a separate
-  script for this dataset only
-- [ ] What it reports: Pearson r (as in the scratchpad), Spearman, the median and spread of the
-  differences, the share of pairs in the same T9 bin, the pairs that differ most
-- [ ] How the published file enters: copied into `data/raw/baers_pochard/` with its SHA-256 in
-  `data/README.md`, like the VCF
-- [ ] Whether to also compare against PLINK 2 run on the authors' full SNP set, to separate
-  the effect of our filters from that of the estimator
+Settled by the director on 2026-11-29 (conversation):
+
+- [x] DECISION: a `sciagent check` command, `sciagent check kinship` (CLI only, not in the
+  MCP server)
+- [x] DECISION: it reports Pearson r, Spearman, the median and quartiles of the differences,
+  the largest |difference|, the share of pairs in the same T9 bin, and the 10 pairs that differ
+  most
+- [x] DECISION: the published file is copied into `data/raw/baers_pochard/` with its SHA-256
+  in `data/README.md`
+- [x] DECISION: also compared against PLINK 2 on the full input VCF (every biallelic SNP, no
+  filters, no depth mask)
+- [x] DECISION (director, 2026-11-29): pairs below T17 are left out of the same-bin share, as in
+  the report; spec section and glossary entries ("published kinship", "full-set kinship") approved
+- [x] Agreed by the director (2026-11-29): provenance printed always and written to a new JSON
+  file only with `--out`; IDs match exactly or after removing leading zeros (ASSUMPTION)
 
 Acceptance (once the questions are settled):
 
-- [ ] test (known answer): a tiny published matrix and `.kin0` with hand-known values give
-  the expected agreement statistics
-- [ ] test (planted error): IDs that do not match (for example a missing bird or a wrong
-  order), a non-symmetric matrix and a diagonal other than the missing-data code stop with a
-  clear message
-- [ ] the comparison writes a provenance record (inputs and checksums, versions, commit)
+- [x] test (known answer): a constant shift of 0.01 gives median -0.01 and correlations 1;
+  the depth mask separates the QC and full-set comparisons; missing values and the most
+  different pair (`tests/test_published_kinship.py`)
+- [x] test (planted error): a missing bird, an unknown ID, a non-symmetric matrix, a wrong
+  diagonal and a ragged matrix stop with a clear message
+- [x] the comparison prints its provenance (inputs and checksums, versions, commit) and writes
+  it with `--out`
 - [ ] run on the Baer's Pochard rerun; the director approves the numbers before the README
   cites them

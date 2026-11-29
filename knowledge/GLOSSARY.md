@@ -99,6 +99,16 @@ Entry format:
 **Not to be confused with:** Relatedness (r, about twice the kinship coefficient); pedigree kinship (expected from the pedigree, Slice 2); F_HOM (a property of one sample, not of a pair).
 **Source:** Manichaikul et al. 2010 (Bioinformatics 26:2867); PLINK 2. Approved by the director, 2026-11-21.
 
+### Full-set kinship
+**Definition:** KING-robust kinship recomputed by PLINK 2 on every biallelic SNP of a report's input VCF, without the QC's site filters or depth mask (`sciagent check kinship`). Used to separate the effect of the QC's filters from that of the estimator when comparing with a published kinship.
+**Not to be confused with:** KING-robust kinship of the QC run (on the retained sites, after the T1 depth mask).
+**Source:** DECISION (director, 2026-11-29, ticket 31).
+
+### Published kinship
+**Definition:** A kinship matrix published with a dataset by its authors, for example the KING-robust matrix of Chaille et al. 2024 on Dryad. Compared with, never replaced by, this project's own estimates.
+**Not to be confused with:** pedigree kinship (expected from a pedigree); the QC run's KING-robust kinship.
+**Source:** DECISION (director, 2026-11-29, ticket 31).
+
 ### Degree bin
 **Definition:** The class of relationship a KING-robust kinship value indicates, using the thresholds T9: duplicate (same individual), first degree, second degree, third degree, unrelated; or "not assessed" when the kinship could not be computed.
 **Not to be confused with:** A confirmed relationship: realised kinship varies around its expected value, so a true half-sib pair can fall in the third-degree bin.

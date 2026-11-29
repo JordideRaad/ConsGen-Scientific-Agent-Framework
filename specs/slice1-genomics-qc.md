@@ -587,6 +587,28 @@ rule is chosen by measurement (absolute against relative, k = 3, and k = 2 and 4
 sensitivity analysis). Deferred: allele frequencies from unrelated individuals only;
 mapping to a reference genome, removal of Z-linked loci and genetic sexing.
 
+### Agreement with a published kinship matrix (ticket 31; DECISION, director, 2026-11-29)
+
+An exception to the Slice 1 freeze. `sciagent check kinship --report <report>.md --published
+<matrix> [--out <new.json>]`, a read-only reviewer tool on the command line (not in the MCP
+server), compares the report's KING-robust kinships with a *published kinship* matrix
+(glossary) twice: as the QC run computed them (retained sites, T1 depth mask), and as
+*full-set kinship* (glossary), recomputed with PLINK 2 on every biallelic SNP of the report's
+input VCF without filters or depth mask, to separate the effect of the filters from that of
+the estimator.
+
+- It reports Pearson r, Spearman, the median and quartiles of ours minus published, the
+  largest |difference|, the share of pairs in the same T9 bin, and the 10 pairs that differ
+  most.
+- Pairs with fewer than T17 shared sites are left out of the same-bin share, as in the report
+  (DECISION, director, 2026-11-29).
+- The published file: N lines of IDs, then an N x N matrix; -1 on the diagonal and for
+  missing values. IDs match exactly or after removing leading zeros (ASSUMPTION). A missing or
+  unknown ID, a value that is not a number, a wrong diagonal or a non-symmetric matrix stops
+  the comparison, as does an input VCF that has changed since the QC run.
+- Provenance (inputs with checksums, T9 and T17, versions, commit) is always printed, and
+  written to a new JSON file only with `--out`.
+
 ### PDF report (ticket 18)
 
 - Made from the same report content as the Markdown, so the two cannot disagree; the

@@ -54,19 +54,28 @@ the data, the reports and the figures out of this repository and out of any AI s
 
 ## Checking a report (reviewer tools)
 
-Four read-only commands look behind a finished QC report. They read the report's folder and
-print a short summary; they change nothing:
+Five read-only commands look behind a finished QC report. They read the report's folder and
+print a short summary; they change nothing (`check kinship` also recomputes KING-robust on
+the full input VCF in a temporary folder, and with `--out` writes a new record file into an
+existing folder):
 
 ```bash
 .venv/Scripts/sciagent check stats --report <report>.md --min-dp 10     # missingness, H_O, F_HOM at a stricter depth
 .venv/Scripts/sciagent check overlap --report <report>.md --a <sample> --b <sample>   # the sites behind a kinship
 .venv/Scripts/sciagent check summary --report <report>.md --column batch   # missingness and depth per batch
 .venv/Scripts/sciagent check provenance --report <report>.md               # checksums, thresholds, versions
+.venv/Scripts/sciagent check kinship --report <report>.md --published <matrix.txt> [--out <new.json>]   # agreement with a published kinship matrix
 ```
 
 Their output names samples and groups. The AI reviewer (the `scientific-review` skill) uses
 them on simulated and public data only; for your own data, run them yourself and read the
 output ([`CLAUDE.md`](../CLAUDE.md) rule 6).
+
+`check kinship` (ticket 31) compares the report's KING-robust kinships with a published
+matrix (N lines of IDs, then an N x N matrix; -1 on the diagonal and for missing values)
+twice: as the QC run computed them, and recomputed with PLINK 2 on the full input VCF
+without filters or depth mask. IDs match exactly or after removing leading zeros
+(ASSUMPTION). It is a command-line tool only, not part of the MCP server.
 
 ## MCP server
 

@@ -11,6 +11,12 @@ from pathlib import Path
 from sciagent import reviewtext
 from sciagent.errors import QcInputError, SimConfigError, ToolNotFoundError, ToolRunError
 from sciagent.evaluate import run_eval
+from sciagent.published_kinship import (
+    agreement_text,
+    check_out_file,
+    compare_published_kinship,
+    write_agreement,
+)
 from sciagent.qc import run_qc
 from sciagent.sensitivity import run_sensitivity
 from sciagent.simulate import simulate
@@ -93,6 +99,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="compare the provenance record with the files",
     )
     prov.add_argument("--report", type=Path, required=True, help="the report's .md file")
+    # Ticket 31: agreement with a published kinship matrix. CLI only, not in the MCP server.
+    kinship = tools.add_parser(
+        "kinship",
+        description=CHECK_DESCRIPTION,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="agreement of the report's kinships with a published kinship matrix",
+    )
+    kinship.add_argument("--report", type=Path, required=True, help="the report's .md file")
+    kinship.add_argument(
+        "--published", type=Path, required=True, help="published matrix (IDs, then N x N)"
+    )
+    kinship.add_argument(
+        "--out", type=Path, help="also write the result and provenance to this new JSON file"
+    )
 
     # The read-only MCP server over the reviewer tools (ticket 27; DECISIONS, director,
     # 2026-11-28): stdio only, and every report must lie inside --root.
@@ -136,6 +156,15 @@ def _run_check(args: argparse.Namespace) -> None:
         print(reviewtext.summary_text(args.report, args.column))
     elif args.tool == "provenance":
         print(reviewtext.provenance_text(args.report))
+    elif args.tool == "kinship":
+        if args.out is not None:
+            check_out_file(args.out)  # before the comparison, so a bad name costs no work
+        agreement = compare_published_kinship(args.report, args.published)
+        if args.out is not None:
+            write_agreement(agreement, args.out)
+        print(agreement_text(agreement))
+        if args.out is not None:
+            print(f"record: {args.out}")
 
 
 def main(argv: list[str] | None = None) -> int:
