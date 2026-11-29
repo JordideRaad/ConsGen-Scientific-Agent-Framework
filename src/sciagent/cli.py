@@ -38,7 +38,9 @@ EXIT_TOOL_ERROR = 3
 
 def build_parser() -> argparse.ArgumentParser:
     """Define the commands and their options."""
-    parser = argparse.ArgumentParser(prog="sciagent", description="Scientific Agent Framework")
+    parser = argparse.ArgumentParser(
+        prog="sciagent", description="Scientific Agent Framework for Conservation Genetics"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     qc = commands.add_parser("qc", help="run QC on a VCF and its sample sheet")

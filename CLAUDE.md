@@ -1,4 +1,4 @@
-# CLAUDE.md: Scientific Agent Framework
+# CLAUDE.md: Scientific Agent Framework for Conservation Genetics
 
 This file tells Claude how to work in this repository. Read it at the start of every session.
 

@@ -1,3 +1,3 @@
-"""Scientific Agent Framework: AI decision support for conservation genetics."""
+"""Scientific Agent Framework for Conservation Genetics."""
 
 __version__ = "0.1.0"

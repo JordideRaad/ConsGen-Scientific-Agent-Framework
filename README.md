@@ -1,10 +1,10 @@
-# Scientific Agent Framework
+# Scientific Agent Framework for Conservation Genetics
 
-[![CI](https://github.com/JordideRaad/Scientific-Agent-Framework/actions/workflows/ci.yml/badge.svg)](https://github.com/JordideRaad/Scientific-Agent-Framework/actions/workflows/ci.yml)
+[![CI](https://github.com/JordideRaad/ConsGen-Scientific-Agent-Framework/actions/workflows/ci.yml/badge.svg)](https://github.com/JordideRaad/ConsGen-Scientific-Agent-Framework/actions/workflows/ci.yml)
 
-**A foundation for AI agents in biological research and conservation management, built from
-working systems outwards. First working slice: a tested genomics QC assistant for
-conservation genetics, with read-only MCP tools for an LLM reviewer.**
+**A scientific agent framework for conservation genetics, built from working systems
+outwards. First working slice: a tested genomics QC assistant, with read-only MCP tools for
+an LLM reviewer.**
 
 > *How can AI systems perform complex biological and analytical workflows reliably,
 > transparently and with appropriate scientific oversight?*
@@ -101,6 +101,9 @@ and adds a scientific layer. Claude Code writes the code; a human scientist sets
 methods and thresholds, and approves the results.
 
 ![Development workflow. Plan: grill-with-docs, to-spec, to-tickets. Build, per ticket: implement, which runs tdd and mp-code-review. Check: code-review, then scientific-review for scientific output. Decide: human approval. Learn: retro. Review findings go back to the build; approved lessons improve the rules, tests and skills. The scientific layer adds labelled choices and a glossary, known-answer and planted-error tests, evals, no AI decisions on animals or samples, and a backlog of open questions.](docs/figures/how-it-is-built.svg)
+
+The workflow is designed to be reusable for other scientific code. So far, it has only been
+used for conservation genetics.
 
 This is the standard route; smaller [tickets](tickets/slice1/README.md) use fewer steps. The
 [scientific review](.claude/skills/scientific-review/SKILL.md), designed for this project,
