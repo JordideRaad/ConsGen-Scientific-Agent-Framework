@@ -108,8 +108,14 @@ The results above are one of five levels at which the QC is checked:
 
 One run on a public ddRAD dataset of 141 captive Baer's pochards (Chaille et al. 2024;
 Dryad, CC0). There is no truth file, so nothing here is a catch rate. These are unresolved QC
-observations, not findings about individual birds, the study or its pedigree. The run is
-useful for what the oversight caught:
+observations, not findings about individual birds, the study or its pedigree.
+
+**The kinships agree with the authors'.** Recomputed on their full SNP set, our KING-robust
+kinships reproduce the matrix they published (Pearson r = 1.000 over 9,870 pairs). On the
+sites our QC retains, they agree closely (r = 0.993) and run a median 0.036 lower: the effect
+of our filters, not of the method ([ticket 31](tickets/slice1/31-published-kinship-agreement.md)).
+
+The run is also useful for what the oversight caught:
 
 - **A test-first fix before the first run.** PLINK 2 read numeric de novo locus names as
   human chromosomes, so the run stopped. The fix was written test-first.

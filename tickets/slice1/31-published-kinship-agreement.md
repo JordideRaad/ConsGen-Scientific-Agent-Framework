@@ -18,7 +18,7 @@ PLINK v2.00a on all 26,454 SNPs, not LD-pruned (paper, Empirical kinships).
 
 **Blocked by:** 30 (done)
 
-**Status:** in-progress
+**Status:** done (approved by the director, 2026-11-29)
 
 Open questions for the director (to settle before building):
 
@@ -47,5 +47,12 @@ Acceptance (once the questions are settled):
   diagonal and a ragged matrix stop with a clear message
 - [x] the comparison prints its provenance (inputs and checksums, versions, commit) and writes
   it with `--out`
-- [ ] run on the Baer's Pochard rerun; the director approves the numbers before the README
+- [x] run on the Baer's Pochard rerun; the director approves the numbers before the README
   cites them
+
+Result (run at commit cc34b81, record
+`data/processed/kinship_agreement/baers_pochard_2026-11-29_clean.json`, approved by the director
+on 2026-11-29): QC run, 12,005 sites: Pearson 0.993, Spearman 0.993, median ours - published
+-0.036 (quartiles -0.058 to -0.018), 82.2% in the same T9 bin; full input VCF, 26,454 sites:
+Pearson 1.000, largest |difference| 5e-7 (rounding), 100% in the same bin. 9,870 pairs, none
+missing.
