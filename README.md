@@ -2,21 +2,40 @@
 
 [![CI](https://github.com/JordideRaad/Scientific-Agent-Framework/actions/workflows/ci.yml/badge.svg)](https://github.com/JordideRaad/Scientific-Agent-Framework/actions/workflows/ci.yml)
 
-**First working slice: a tested genomics QC assistant for conservation genetics, with read-only MCP tools for an LLM reviewer.**
+**A foundation for AI agents in biological research and conservation management, built from
+working systems outwards. First working slice: a tested genomics QC assistant for
+conservation genetics, with read-only MCP tools for an LLM reviewer.**
+
+> *How can AI systems perform complex biological and analytical workflows reliably,
+> transparently and with appropriate scientific oversight?*
 
 In biology, code that runs without errors can still give wrong results: a swapped sample or an
-unsuitable filter does not crash a script. This project asks how AI systems can do such
-analytical work reliably, transparently and with scientific oversight. Slice 1 checks
-population-genomic variant data (VCF) for problems such as swapped, duplicated, contaminated
-or poorly sequenced samples. It also **measures how often it catches them**, using simulated
-data with planted errors.
+unsuitable filter does not crash a script. Slice 1 checks population-genomic variant data
+(VCF) for problems such as swapped, duplicated, contaminated or poorly sequenced samples. It
+also **measures how often it catches them**, using simulated data with planted errors.
 
 The rule behind it: **code does the maths, AI checks, explains and drafts, a human decides.**
 For a version without coding background, read the [one-page explainer](docs/explainer.md).
 
 ## Who did what
 
-Claude Code wrote the code under my direction. I set the scope, methods and thresholds and approved the results. Verification rests primarily on known-answer tests, planted-error evals and AI code review.
+I directed the project: I set the scope, chose the methods and thresholds, and reviewed and
+approved every result. Claude Code wrote the code under that direction. Verification rests on
+known-answer and planted-error tests, planted-error evals, independent AI code and scientific
+reviews, and my approval of every methodological choice.
+
+## Design principles
+
+1. **Code does the maths.** The LLM never computes kinship, heterozygosity or inbreeding in
+   text; it runs tested code and established tools (PLINK 2) and explains their output.
+2. **Workflow first, agent when justified.** Fixed pipelines wherever the steps are known;
+   autonomy only where measured failures show it is needed.
+3. **Evals are the positive and negative controls.** Planted errors (swaps, duplicates,
+   contamination, low depth) with known answers; catch rates are measured, not assumed.
+4. **No invented methodology.** Every analytical choice is labelled as a decision, standard
+   practice, assumption or parameter, and traced to where it was made.
+5. **Provenance and data limits by default.** Every result records its inputs, parameters,
+   tool versions and commit. Only public and simulated data are used.
 
 ## What is built
 
@@ -33,8 +52,17 @@ flowchart TD
 ```
 
 The QC is a fixed workflow, and the Python package never calls an LLM: the LLM is the MCP
-client. **Not built:** an agent that investigates flagged samples on its own, a measured eval
-of the AI reviewer, and the shared framework that later slices would be built on.
+client. Seen as the building blocks of an AI system
+([one-page reference](docs/figures/ai-system-building-blocks.png)):
+
+| Building block | In this project | Built? |
+|---|---|---|
+| Model and context | An LLM coding agent with project instructions, the glossary and an analysis spec | Yes, for the agent that builds this repository |
+| Instructions | [`CLAUDE.md`](CLAUDE.md) (always loaded) and project skills (loaded when relevant) | Yes |
+| Tools | Tested Python and PLINK 2 behind a command line, and a read-only MCP server | Yes |
+| Orchestration | A fixed QC workflow; an agent that investigates flagged samples | Workflow yes; agent not built |
+| Quality | Known-answer tests, planted-error evals, a sensitivity analysis, independent code and scientific review | Yes for the QC; a measured eval of the AI reviewer is not built |
+| Oversight | An approval section in every report; the director approves every method | Yes |
 
 See it without installing anything: an [example report on simulated data](docs/example-report/README.md).
 One of its figures shows the planted problem there, a sample sequenced at low depth:
@@ -66,26 +94,38 @@ the same rules **miss 6 of 13** unlinked swaps between groups. The PCA lists all
 between groups, but that list is descriptive, not a flag. The
 [results notes](evals/results/README.md) explain each run.
 
+The results above are one of five levels at which the QC is checked:
+
+| Level | Question | How |
+|---|---|---|
+| Computational | Does the code run correctly? | Unit tests, run on every commit and in CI |
+| Statistical | Are the calculations correct? | Known-answer tests on tiny datasets; the VCF reader cross-checked against PLINK 2 |
+| Biological | Are the results plausible? | A clean simulated dataset must come out clean; known relatives must land in the right kinship bin |
+| Data integrity | Are samples, individuals and metadata linked correctly? | Planted swaps, duplicates, contamination and sample-sheet errors |
+| System | How often does the whole system catch the problem? | Catch rates over repeated simulated datasets, and a sensitivity analysis of the thresholds |
+
 ## First run on real data
 
 One run on a public ddRAD dataset of 141 captive Baer's pochards (Chaille et al. 2024;
 Dryad, CC0). There is no truth file, so nothing here is a catch rate. These are unresolved QC
-observations, not findings about individual birds, the study or its pedigree.
+observations, not findings about individual birds, the study or its pedigree. The run is
+useful for what the oversight caught:
 
-- **It broke the tool first.** PLINK 2 read numeric de novo locus names as human
-  chromosomes. This was fixed test-first.
-- **The report overstated some pairs.** Three pairs had duplicate-level kinship but
-  concordance of only 0.83 to 0.85, yet the first report's summary suggested a sample-sheet
-  fix for them too. It now does so only for pairs that also reach a concordance threshold
-  (0.95), and reads the others as probably close relatives, to check against a pedigree.
-  The threshold was set with these data in view, so this run does not validate it.
+- **A test-first fix before the first run.** PLINK 2 read numeric de novo locus names as
+  human chromosomes, so the run stopped. The fix was written test-first.
+- **The independent scientific review caught an overstated summary.** Three pairs had
+  duplicate-level kinship but concordance of only 0.83 to 0.85, yet the first report's
+  summary suggested a sample-sheet fix for them too. The review read them as probable close
+  relatives. The report now suggests a fix only for pairs that also reach a concordance
+  threshold (0.95), and reads the others as probably close relatives, to check against a
+  pedigree. The threshold was set with these data in view, so this run does not validate it.
 - **The default filters may not suit this input.** The authors had already filtered it; 12,005
   of 26,454 SNPs were retained. The maximum-depth filter removed 4,322, and the 8,449
   call-rate removals followed from the minimum genotype depth. A sensitivity run is
   [still to be done](tickets/backlog.md).
-- **Some checks could not work as designed.** With one SNP per locus, LD pruning removed
-  nothing; the PCA on unrelated individuals was not assessed (only 2); Z/W-linked loci could
-  not be identified.
+- **Some checks could not work as designed, and the report says so.** With one SNP per locus,
+  LD pruning removed nothing; the PCA on unrelated individuals was not assessed (only 2);
+  Z/W-linked loci could not be identified.
 
 Details: [ticket 30](tickets/slice1/30-baers-pochard-first-run.md); data source and command:
 [`data/README.md`](data/README.md).
@@ -102,7 +142,8 @@ Details: [ticket 30](tickets/slice1/30-baers-pochard-first-run.md); data source 
 - **Small, tested steps:** [tickets](tickets/slice1/README.md), with tests written first,
   including known-answer and planted-error tests.
 - **Review:** AI code review and an AI
-  [scientific review skill](.claude/skills/scientific-review/SKILL.md); a human approves.
+  [scientific review skill](.claude/skills/scientific-review/SKILL.md) that sees the evidence,
+  not the reasoning that produced it; a human approves.
 - **Read-only tools, public and simulated data only.** The MCP server reads only the folders
   it is given. In [one demo run](docs/mcp-demo.md), the reviewer called the planted problem
   real and left a flag on a clean sample open. It was **not blind**, so it measures nothing.
@@ -114,6 +155,22 @@ Details: [ticket 30](tickets/slice1/30-baers-pochard-first-run.md); data source 
 - Several thresholds are assumptions or parameters without a published benchmark.
 - Only Windows is tested.
 - This is a research prototype. Its flags need review by someone who knows the data.
+
+## Roadmap
+
+Each slice must work end to end and be evaluated before shared parts are extracted into the
+reusable foundation.
+
+1. **Slice 1, genomics QC assistant:** complete and frozen.
+2. **Slice 2, kinship and pedigree consistency:** compare pedigree-based and genomic
+   relatedness, flag possible sample swaps and parentage errors, and rank hypotheses with
+   evidence for human review.
+3. **Slice 3, breeding decision support:** prepare and check inputs for established tools
+   (for example mean kinship and optimal contribution selection), compare scenarios and explain
+   trade-offs. The system never chooses breeding pairs: established algorithms optimise, and
+   the population manager decides.
+
+Agreed next steps for Slice 1's tools are in the [backlog](tickets/backlog.md).
 
 ## Quickstart
 
@@ -139,10 +196,7 @@ Evals, your own data, reviewer tools, tests and the repository structure:
 | How checks are tested | [`tests/`](tests/) |
 | The tools an LLM can call | [`src/sciagent/mcpserver.py`](src/sciagent/mcpserver.py) |
 | What was decided, and why | [`docs/decisions.md`](docs/decisions.md) |
-| What comes next, if the work resumes | [`tickets/backlog.md`](tickets/backlog.md) |
-
-**Status:** Slice 1 is complete and frozen. Possible later slices are a kinship and pedigree
-consistency checker, and breeding decision support that would never choose pairs itself.
+| What comes next | [`tickets/backlog.md`](tickets/backlog.md) |
 
 ## Credits and licence
 
