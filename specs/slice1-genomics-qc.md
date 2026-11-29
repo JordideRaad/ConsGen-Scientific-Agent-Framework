@@ -427,8 +427,10 @@ had uncommitted changes), and the start and end time (CLAUDE.md rule 9).
 Reports, data and tool binaries are not committed. Eval summary tables, simulation configs
 and seeds are committed, so every dataset can be regenerated.
 
-One exception (DECISION, director, 2026-11-28): one example report from simulated data is
-committed in `docs/example-report/`, without its filtered VCF and work files.
+One exception (DECISION, director, 2026-11-28; extended 2026-11-29): two example reports from
+simulated data are committed, in `docs/example-report/` (a low-depth sample) and
+`docs/example-report-duplicate/` (an undeclared duplicate), without their filtered VCFs and
+work files.
 
 ### Order of cuts if time runs short (DECISION, G-Q21)
 
