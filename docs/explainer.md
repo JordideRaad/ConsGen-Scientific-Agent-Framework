@@ -71,3 +71,19 @@ The AI reviewer has been demonstrated once, not measured. In that demo it correc
 the planted problem real, and it left a flag on a clean sample open for a person to judge,
 rather than calling it an error. It also knew in advance which sample was planted, so this
 was not a blind test. A blind, repeated measurement of the AI reviewer has not been done.
+
+## The building blocks of an AI system
+
+This figure shows how the parts of an AI system fit together **in general**, each with an
+analogy from the lab. The table below it shows which parts this project has built.
+
+![How the building blocks of an AI system fit together, each with an analogy from the lab: for example, the model is a smart new postdoc, tools are lab equipment, and evals are positive and negative controls](figures/ai-system-building-blocks-slide.png)
+
+| Building block | In this project | Built? |
+|---|---|---|
+| Model and context | An LLM coding agent with project instructions, the glossary and an analysis spec | Yes, for the agent that builds this repository |
+| Instructions | [`CLAUDE.md`](../CLAUDE.md) (always loaded) and project skills (loaded when relevant) | Yes |
+| Tools | Tested Python and PLINK 2 behind a command line, and a read-only MCP server | Yes |
+| Orchestration | A fixed QC workflow; an agent that investigates flagged samples | Workflow yes; agent not built |
+| Quality | Known-answer tests, planted-error evals, a sensitivity analysis, independent code and scientific review | Yes for the QC; a measured eval of the AI reviewer is not built |
+| Oversight | An approval section in every report; the director approves every method | Yes |

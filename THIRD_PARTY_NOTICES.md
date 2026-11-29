@@ -17,7 +17,7 @@ Changed in this repository: `code-review` was renamed to `mp-code-review`, and t
 the commit above. The other copied files are identical to it.
 
 [`.claude/skills/scientific-review/`](.claude/skills/scientific-review/SKILL.md) is not from
-that repository: it was written for this project.
+that repository: it was designed for this project.
 
 These copies are under the following licence:
 

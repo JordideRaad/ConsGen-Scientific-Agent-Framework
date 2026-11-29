@@ -108,7 +108,7 @@ config/          QC, simulation and dataset settings
 evals/           Eval configs; results and their provenance in evals/results/
 specs/           Analysis specifications
 tickets/         The work in small steps, and the backlog
-docs/            Decision log, decision records, explainer, usage, example report
+docs/            Decision log, decision records, explainer, usage, example reports, figures
 knowledge/       Glossary of biological and technical terms
 .claude/skills/  Instructions the coding and reviewing agents load when needed
 data/            Local data, not committed (see data/README.md)

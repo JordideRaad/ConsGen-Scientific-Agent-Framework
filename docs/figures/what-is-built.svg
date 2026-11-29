@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1312 548" width="1312" height="548" role="img" aria-labelledby="title desc" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <title id="title">What is built</title>
+  <desc id="desc">Quality control: variant data, a sample sheet and a config go through a fixed workflow, which writes a report with a provenance record for a human to review. Measurement: a simulator makes data with planted errors, and evals compare the flags with the truth to give catch rates and false positives. AI review: an LLM client calls read-only tools on the report and explains the evidence to the human, who decides. An agent that investigates flags on its own is not built.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#646A72"/>
+    </marker>
+  </defs>
+  <rect width="1312" height="548" rx="14" fill="#F7F8F4"/>
+
+  <!-- Lane labels and panels -->
+  <text x="36" y="38" font-size="16" font-weight="700" fill="#0B5F5C" text-anchor="start" letter-spacing="1.6">QUALITY CONTROL</text>
+  <text x="214" y="38" font-size="16" font-weight="400" fill="#50555C" text-anchor="start">fixed workflow, no LLM</text>
+  <rect x="20" y="244" width="492" height="284" rx="12" fill="#EBEEE7" stroke="#EBEEE7" stroke-width="1.5"/>
+  <rect x="540" y="244" width="492" height="284" rx="12" fill="#DFEDEA" stroke="#DFEDEA" stroke-width="1.5"/>
+  <text x="266" y="274" font-size="16" font-weight="700" fill="#0B5F5C" text-anchor="middle" letter-spacing="1.6">MEASUREMENT</text>
+  <text x="786" y="274" font-size="16" font-weight="700" fill="#0B5F5C" text-anchor="middle" letter-spacing="1.6">AI REVIEW</text>
+
+  <!-- Quality control -->
+  <rect x="36" y="58" width="200" height="124" rx="12" fill="#FFFFFF" stroke="#D3D8D0" stroke-width="1.5"/>
+  <text x="136.0" y="104.0" font-size="20" font-weight="600" fill="#1B1D22" text-anchor="middle">Input</text>
+  <text x="136.0" y="127.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">VCF, sample sheet,</text>
+  <text x="136.0" y="150.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">config</text>
+  <rect x="296" y="58" width="200" height="124" rx="12" fill="#FFFFFF" stroke="#0B5F5C" stroke-width="3"/>
+  <text x="396.0" y="104.0" font-size="20" font-weight="600" fill="#1B1D22" text-anchor="middle">sciagent qc</text>
+  <text x="396.0" y="127.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">tested Python</text>
+  <text x="396.0" y="150.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">and PLINK 2</text>
+  <rect x="556" y="58" width="200" height="124" rx="12" fill="#FFFFFF" stroke="#D3D8D0" stroke-width="1.5"/>
+  <text x="656.0" y="104.0" font-size="20" font-weight="600" fill="#1B1D22" text-anchor="middle">Report</text>
+  <text x="656.0" y="127.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">flags, figures, PDF,</text>
+  <text x="656.0" y="150.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">provenance record</text>
+  <path d="M236 120 H293" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M496 120 H553" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M756 120 H1073" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="916.0" y="108" font-size="17" font-weight="400" fill="#50555C" text-anchor="middle">a person reviews it</text>
+
+  <!-- Measurement -->
+  <rect x="36" y="300" width="200" height="110" rx="12" fill="#FFFFFF" stroke="#D3D8D0" stroke-width="1.5"/>
+  <text x="136.0" y="339.0" font-size="20" font-weight="600" fill="#1B1D22" text-anchor="middle">Simulator</text>
+  <text x="136.0" y="362.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">plants known</text>
+  <text x="136.0" y="385.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">errors</text>
+  <rect x="296" y="300" width="200" height="110" rx="12" fill="#FFFFFF" stroke="#D3D8D0" stroke-width="1.5"/>
+  <text x="396.0" y="339.0" font-size="20" font-weight="600" fill="#1B1D22" text-anchor="middle">sciagent eval</text>
+  <text x="396.0" y="362.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">compares flags</text>
+  <text x="396.0" y="385.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">with the truth</text>
+  <path d="M136.0 300 V185" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="148.0" y="219" font-size="17" font-weight="400" fill="#50555C" text-anchor="start">simulated data</text>
+  <path d="M396.0 182 V297" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="408.0" y="219" font-size="17" font-weight="400" fill="#50555C" text-anchor="start">flags</text>
+  <path d="M236 355 H293" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="266.0" y="344" font-size="17" font-weight="400" fill="#50555C" text-anchor="middle">truth</text>
+  <rect x="36" y="446" width="460" height="62" rx="12" fill="#FFFFFF" stroke="#D3D8D0" stroke-width="1.5"/>
+  <text x="266.0" y="483.0" font-size="19" font-weight="600" fill="#1B1D22" text-anchor="middle">Catch rates and false positives</text>
+  <path d="M396.0 410 V443" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- AI review -->
+  <rect x="556" y="300" width="200" height="110" rx="12" fill="#FFFFFF" stroke="#D3D8D0" stroke-width="1.5"/>
+  <text x="656.0" y="339.0" font-size="20" font-weight="600" fill="#1B1D22" text-anchor="middle">Read-only tools</text>
+  <text x="656.0" y="362.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">command line</text>
+  <text x="656.0" y="385.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">and MCP server</text>
+  <rect x="816" y="300" width="200" height="110" rx="12" fill="#FFFFFF" stroke="#D3D8D0" stroke-width="1.5"/>
+  <text x="916.0" y="339.0" font-size="20" font-weight="600" fill="#1B1D22" text-anchor="middle">LLM client</text>
+  <text x="916.0" y="362.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">investigates</text>
+  <text x="916.0" y="385.0" font-size="16.5" font-weight="400" fill="#50555C" text-anchor="middle">and explains</text>
+  <path d="M656.0 182 V297" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="668.0" y="219" font-size="17" font-weight="400" fill="#50555C" text-anchor="start">read only</text>
+  <path d="M816 340 H759" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="786.0" y="330" font-size="16" font-weight="400" fill="#50555C" text-anchor="middle">calls</text>
+  <path d="M756 372 H813" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="786.0" y="393" font-size="16" font-weight="400" fill="#50555C" text-anchor="middle">results</text>
+  <path d="M1016 355 H1073" fill="none" stroke="#646A72" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="556" y="446" width="460" height="62" rx="12" fill="none" stroke="#646A72" stroke-width="1.5" stroke-dasharray="7 6"/>
+  <text x="786.0" y="483.0" font-size="17" font-weight="600" fill="#50555C" text-anchor="middle">Not built: an agent that investigates flags on its own</text>
+
+  <!-- The human -->
+  <rect x="1076" y="58" width="200" height="450" rx="12" fill="#1B1D22" stroke="#1B1D22" stroke-width="1.5"/>
+  <text x="1176.0" y="201.0" font-size="20" font-weight="600" fill="#FFFFFF" text-anchor="middle">A human decides</text>
+  <text x="1176.0" y="224.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle"></text>
+  <text x="1176.0" y="247.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle">Reviews the report</text>
+  <text x="1176.0" y="270.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle">and the evidence;</text>
+  <text x="1176.0" y="293.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle">approves or rejects</text>
+  <text x="1176.0" y="316.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle"></text>
+  <text x="1176.0" y="339.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle">The AI never selects</text>
+  <text x="1176.0" y="362.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle">breeding pairs or</text>
+  <text x="1176.0" y="385.0" font-size="16.5" font-weight="400" fill="#D5DAD8" text-anchor="middle">removes samples</text>
+</svg>

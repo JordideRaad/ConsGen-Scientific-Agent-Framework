@@ -53,6 +53,24 @@ For each dataset: source, licence, the command that obtains it, file checksums a
   - `config/sim_demo_low_depth.toml`: `350e483a30ead01976f01f28d281f27e013493b86c3e350b2e794f2bad742964`
 - **Date:** 2026-11-28 (ticket 27).
 
+### Simulated duplicate example, seed 32 (`data/raw/sim_demo_duplicate/`)
+
+- **Source:** simulated as above, with one planted error: one individual sequenced twice under
+  two individual IDs (`undeclared_duplicate = true`, the only setting that differs from
+  `config/sim_default.toml`). No real animals. ASSUMPTION: seed 32, outside the eval seeds (1
+  to 10), chosen and committed (`c247ace`) before the data were generated.
+- **Purpose:** the example report in `docs/example-report-duplicate/`.
+- **Commands:**
+  - `.venv/Scripts/sciagent simulate --seed 32 --config config/sim_demo_duplicate.toml --out data/raw/sim_demo_duplicate`
+  - `.venv/Scripts/sciagent qc --vcf data/raw/sim_demo_duplicate/sim_seed32.vcf --samples data/raw/sim_demo_duplicate/sim_seed32_samples.csv --config config/qc_default.toml --out data/processed/example_report_duplicate`
+- **Contents:** 80 samples; the truth file names the planted sample (`group3_26_L1`, really
+  individual `group3_04`).
+- **SHA-256:**
+  - `sim_seed32.vcf`: `e29f916e0dd8e0020b34178adac3056afa32019fc72579d07558d2d2d5caa892`
+  - `sim_seed32_samples.csv`: `061062ad30548be985097a926555dae20085a07f0e48b2a7b3dd12e9bdddbe44`
+  - `config/sim_demo_duplicate.toml`: `34ed0312b5c2b440e0d74aa9bb86349adf3bd0d50ac98dfb1e3968fa848d1332`
+- **Date:** 2026-11-29.
+
 ### Baer's Pochard ddRAD, Chaille et al. 2024 (`data/raw/baers_pochard/`)
 
 - **Source:** Chaille, Lacy, Putnam, Toste & Ivy (2024), J Hered 115(1):19–31,

@@ -39,35 +39,49 @@ reviews, and my approval of every methodological choice.
 
 ## What is built
 
-```mermaid
-flowchart TD
-    IN["VCF, sample sheet, config"] --> QC["sciagent qc: sample-sheet validation, variant QC,<br/>sample checks, PCA, pair checks"]
-    QC --> REP["Report (Markdown, PDF, figures)<br/>and provenance record"]
-    REP --> HUM["A human reviews and approves"]
-    REP --> MCP["Read-only reviewer tools<br/>(command line and MCP server)"]
-    MCP --> LLM["LLM client, e.g. Claude Code:<br/>investigates and explains"]
-    LLM --> HUM
-    SIM["Simulator with planted errors"] --> EV["sciagent eval:<br/>catch rates and false positives"]
-    EV -. measures .-> QC
-```
+![Architecture. Quality control: input files go through the fixed sciagent qc workflow to a report that a human reviews. Measurement: a simulator plants known errors and sciagent eval compares the flags with the truth. AI review: an LLM client calls read-only tools on the report and explains the evidence to the human, who decides. An agent that investigates flags on its own is not built.](docs/figures/what-is-built.svg)
 
 The QC is a fixed workflow, and the Python package never calls an LLM: the LLM is the MCP
-client. Seen as the building blocks of an AI system
-([one-page reference](docs/figures/ai-system-building-blocks.png)):
+client. **Not built:** an agent that investigates flagged samples on its own, a measured eval
+of the AI reviewer, and the shared framework that later slices would be built on. The
+[explainer](docs/explainer.md#the-building-blocks-of-an-ai-system) shows how these parts map
+to the general building blocks of an AI system.
 
-| Building block | In this project | Built? |
-|---|---|---|
-| Model and context | An LLM coding agent with project instructions, the glossary and an analysis spec | Yes, for the agent that builds this repository |
-| Instructions | [`CLAUDE.md`](CLAUDE.md) (always loaded) and project skills (loaded when relevant) | Yes |
-| Tools | Tested Python and PLINK 2 behind a command line, and a read-only MCP server | Yes |
-| Orchestration | A fixed QC workflow; an agent that investigates flagged samples | Workflow yes; agent not built |
-| Quality | Known-answer tests, planted-error evals, a sensitivity analysis, independent code and scientific review | Yes for the QC; a measured eval of the AI reviewer is not built |
-| Oversight | An approval section in every report; the director approves every method | Yes |
+## How it is built: software engineering with a scientific layer
 
-See it without installing anything: an [example report on simulated data](docs/example-report/README.md).
-One of its figures shows the planted problem there, a sample sequenced at low depth:
+AI-written analysis code needs the discipline of any other software, and more: code can pass
+its tests and still be scientifically wrong. This project builds on
+[Matt Pocock's agent skills](https://github.com/mattpocock/skills) for software engineering
+and adds a scientific layer.
 
-![Mean read depth per sample in three simulated sampling groups; one ringed sample in group3 is near 4 reads, the others near 15](docs/example-report/qc_sim_seed27_2026-11-28_depth.png)
+![Development workflow. Plan: grill-with-docs, to-spec, to-tickets. Build, per ticket: implement, which runs tdd and mp-code-review. Check: code-review, then scientific-review for scientific output. Decide: human approval. Learn: retro. Review findings go back to the build; approved lessons improve the rules, tests and skills. The scientific layer adds labelled choices and a glossary, known-answer and planted-error tests, evals, no AI decisions on animals or samples, and a backlog of open questions.](docs/figures/how-it-is-built.svg)
+
+This is the standard route; smaller [tickets](tickets/slice1/README.md) use fewer steps. The
+[scientific review](.claude/skills/scientific-review/SKILL.md), designed for this project,
+gives a fresh AI agent the evidence but not the reasoning that produced it.
+
+**What the scientific layer caught:** in the [first run on real data](#first-run-on-real-data),
+the scientific review questioned four pairs that the report presented as possible duplicates:
+they could be close relatives. The first fix, a stricter concordance threshold (0.98), then
+failed the eval tests: it missed a simulated duplicate. The threshold is 0.95 for now. One
+pair just above it is unresolved, and [the threshold's basis](docs/threshold-sources.md) is
+still an open question.
+
+## Example: same kinship, different meaning
+
+![KING-robust kinship of every pair of samples. Six pairs lie near 0.48, above the duplicate line; only the two pairs with sample group3_26_L1 are ringed and named.](docs/example-report-duplicate/qc_sim_seed32_2026-11-29_kinship.png)
+
+In this simulated dataset, one individual was sequenced again under another individual's ID.
+Six pairs have the kinship of a duplicate (0.476 to 0.481), but only two are flagged (ringed):
+the extra sample, `group3_26_L1`, matches both libraries of its true individual. The other four
+are replicates declared in the sample sheet. **Kinship alone cannot tell them apart; checking
+the genotypes against the sample sheet can.**
+
+The config and seed were committed before the data were generated, and this was the only run.
+It also put a "needs review" flag on two samples with nothing planted. Read the
+[full example report](docs/example-report-duplicate/README.md), or a
+[second one](docs/example-report/README.md) with a low-depth sample. Both can be read without
+installing anything. One example is not a catch rate; those come next.
 
 ## Results on simulated data
 
@@ -139,17 +153,11 @@ Details: [ticket 30](tickets/slice1/30-baers-pochard-first-run.md); data source 
 ## How the AI is supervised
 
 - **Standing rules** ([`CLAUDE.md`](CLAUDE.md)): the LLM is instructed never to calculate
-  genetic statistics in text, to stop when a methodological choice has not been made, and never to make
-  management decisions.
-- **Labelled choices:** analytical choices are marked as decision, standard practice,
-  assumption or parameter, and traced in the [decision log](docs/decisions.md),
-  [spec](specs/slice1-genomics-qc.md), [threshold sources](docs/threshold-sources.md) and
-  [glossary](knowledge/GLOSSARY.md).
-- **Small, tested steps:** [tickets](tickets/slice1/README.md), with tests written first,
-  including known-answer and planted-error tests.
-- **Review:** AI code review and an AI
-  [scientific review skill](.claude/skills/scientific-review/SKILL.md) that sees the evidence,
-  not the reasoning that produced it; a human approves.
+  genetic statistics in text, to stop when a methodological choice has not been made, and
+  never to make management decisions.
+- **Traceable choices:** decisions, sources and open assumptions are in the
+  [decision log](docs/decisions.md), [spec](specs/slice1-genomics-qc.md),
+  [threshold sources](docs/threshold-sources.md) and [glossary](knowledge/GLOSSARY.md).
 - **Read-only tools, public and simulated data only.** The MCP server reads only the folders
   it is given. In [one demo run](docs/mcp-demo.md), the reviewer called the planted problem
   real and left a flag on a clean sample open. It was **not blind**, so it measures nothing.
@@ -207,5 +215,5 @@ Evals, your own data, reviewer tools, tests and the repository structure:
 ## Credits and licence
 
 My code and documents: MIT, see [LICENSE](LICENSE). Most skills in `.claude/skills/` come from
-[mattpocock/skills](https://github.com/mattpocock/skills); `scientific-review` was written for
+[mattpocock/skills](https://github.com/mattpocock/skills); `scientific-review` was designed for
 this project. See [third-party notices](THIRD_PARTY_NOTICES.md).
